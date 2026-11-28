@@ -42,7 +42,28 @@ export type MessagePart =
   | { type: "tool"; call: ToolCall }
   // Inline runtime notice (provider fallback, token-budget crossing) shown
   // where it happened. "error" = a hard stop (e.g. hard token budget reached).
-  | { type: "notice"; level: "warn" | "info" | "error"; text: string };
+  | { type: "notice"; level: "warn" | "info" | "error"; text: string }
+  // A page the run exposed from its workspace (RFC GW §5.3), shown where the
+  // agent published it.
+  | { type: "surface"; surface: SurfaceItem };
+
+/** A workspace page as the chat shows it. Folded from `surface` (opened, or
+ *  updated when the same id comes again) and `surface_closed`. Holds no
+ *  credential: the page is opened with the caller's own one. */
+export interface SurfaceItem {
+  exposureId: string;
+  title?: string;
+  /** `panel` asks to be shown beside the chat; anything else is a page shown
+   *  in the message. */
+  kind: "page" | "panel";
+  workspace?: string;
+  basePath?: string;
+  /** The idle deadline when last told (RFC 3339). */
+  expiresAt?: string;
+  state: "live" | "closed";
+  /** `unexposed`, `released`, `idle` or `lost`, once closed. */
+  closedReason?: string;
+}
 
 export interface UserMessage {
   role: "user";
@@ -134,13 +155,106 @@ function postNotice(
   level: "warn" | "info" | "error",
   text: string,
 ): ChatMessage[] {
+  return postPart(messages, { type: "notice", level, text });
+}
+
+/** postNotice's placement rule for any part: join the open turn, else stand
+ *  alone as a finished message. */
+function postPart(messages: ChatMessage[], part: MessagePart): ChatMessage[] {
   if (openAssistant(messages)) {
-    return updateOpenAssistant(messages, (m) => addNotice(m, level, text));
+    return updateOpenAssistant(messages, (m) => ({ ...m, parts: [...m.parts, part] }));
   }
-  return [
-    ...messages,
-    { role: "assistant", status: "done", parts: [{ type: "notice", level, text }] },
-  ];
+  return [...messages, { role: "assistant", status: "done", parts: [part] }];
+}
+
+/** Replace the surface part for `exposureId`, wherever it is. A page's close
+ *  usually lands turns after its open (an idle sweep, the run's end), so the
+ *  search covers the whole transcript, newest first. Null when there is none. */
+function mapSurface(
+  messages: ChatMessage[],
+  exposureId: string,
+  update: (s: SurfaceItem) => SurfaceItem,
+): ChatMessage[] | null {
+  for (let mi = messages.length - 1; mi >= 0; mi--) {
+    const m = messages[mi];
+    if (m.role !== "assistant") continue;
+    const pi = m.parts.findIndex((p) => p.type === "surface" && p.surface.exposureId === exposureId);
+    if (pi < 0) continue;
+    const part = m.parts[pi] as Extract<MessagePart, { type: "surface" }>;
+    const parts = m.parts.slice();
+    parts[pi] = { type: "surface", surface: update(part.surface) };
+    const next = messages.slice();
+    next[mi] = { ...m, parts };
+    return next;
+  }
+  return null;
+}
+
+type SurfacePayload = NonNullable<ChatEvent["surface"]>;
+
+function openSurface(messages: ChatMessage[], info: SurfacePayload): ChatMessage[] {
+  const fields = {
+    ...(info.title !== undefined && { title: info.title }),
+    ...(info.workspace !== undefined && { workspace: info.workspace }),
+    ...(info.base_path !== undefined && { basePath: info.base_path }),
+    ...(info.expires_at !== undefined && { expiresAt: info.expires_at }),
+  };
+  // The same id again is an update (a new deadline, RFC HI). A close is final,
+  // so an update never reopens a closed page.
+  const updated = mapSurface(messages, info.exposure_id, (s) => ({ ...s, ...fields }));
+  if (updated) return updated;
+  return postPart(messages, {
+    type: "surface",
+    surface: {
+      exposureId: info.exposure_id,
+      kind: info.kind === "panel" ? "panel" : "page",
+      state: "live",
+      ...fields,
+    },
+  });
+}
+
+function closeSurface(messages: ChatMessage[], info: SurfacePayload): ChatMessage[] {
+  // A close for a page this chat never saw (a sub-agent's, or one opened
+  // before a transcript's window) has nothing to mark.
+  return (
+    mapSurface(messages, info.exposure_id, (s) => ({
+      ...s,
+      state: "closed",
+      ...(info.reason !== undefined && { closedReason: info.reason }),
+    })) ?? messages
+  );
+}
+
+/** Every page in the transcript, in the order they were published. */
+export function surfacesOf(messages: readonly ChatMessage[]): SurfaceItem[] {
+  const out: SurfaceItem[] = [];
+  for (const m of messages) {
+    if (m.role !== "assistant") continue;
+    for (const p of m.parts) if (p.type === "surface") out.push(p.surface);
+  }
+  return out;
+}
+
+/** The pages in `next` that are new since `prev` or changed in any field —
+ *  what a host's onSurface is told. Pure. */
+export function changedSurfaces(
+  prev: readonly SurfaceItem[],
+  next: readonly SurfaceItem[],
+): SurfaceItem[] {
+  const before = new Map(prev.map((s) => [s.exposureId, s]));
+  return next.filter((s) => {
+    const p = before.get(s.exposureId);
+    return (
+      !p ||
+      p.state !== s.state ||
+      p.closedReason !== s.closedReason ||
+      p.title !== s.title ||
+      p.expiresAt !== s.expiresAt ||
+      p.basePath !== s.basePath ||
+      p.workspace !== s.workspace
+    );
+  });
 }
 
 /** Mark the open assistant message done (no-op if none open). */
@@ -474,6 +588,14 @@ function applyEvent(state: ChatState, ev: ChatEvent): ChatState {
         messages: postNotice(state.messages, "info", describeOverride(ev.override)),
       };
     }
+
+    case "surface":
+      if (!ev.surface?.exposure_id) return state;
+      return { ...state, messages: openSurface(state.messages, ev.surface) };
+
+    case "surface_closed":
+      if (!ev.surface?.exposure_id) return state;
+      return { ...state, messages: closeSurface(state.messages, ev.surface) };
 
     case "interruption_pending":
       return { ...state, pendingInterrupt: ev.interruption ?? null };
