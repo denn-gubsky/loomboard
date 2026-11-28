@@ -1,10 +1,15 @@
 import { describe, it, expect } from "vitest";
+import type { TranscriptResponse } from "@loomcycle/client";
 import {
+  changedSurfaces,
   chatReducer,
+  foldTranscript,
   initialChatState,
+  surfacesOf,
   type AssistantMessage,
   type ChatState,
   type MessagePart,
+  type SurfaceItem,
 } from "./eventReducer";
 import type { ChatEvent } from "./events";
 
@@ -640,5 +645,106 @@ describe("chatReducer — capability_inert", () => {
     const s = run([ev("text", { text: "working" }), ev("capability_inert", { capability_inert: acl })]);
     expect(s.messages).toHaveLength(1);
     expect(assistant(s, 0).parts.map((p) => p.type)).toEqual(["text", "notice"]);
+  });
+});
+
+describe("chatReducer — workspace pages (surface)", () => {
+  const opened = (id: string, extra: Record<string, unknown> = {}): ChatEvent =>
+    ev("surface", {
+      surface: { exposure_id: id, workspace: "app", title: "Sales chart", kind: "page", base_path: `/v1/workspaces/exposures/${id}/`, expires_at: "2026-11-28T15:00:00Z", ...extra },
+    });
+  const closed = (id: string, reason: string): ChatEvent =>
+    ev("surface_closed", { surface: { exposure_id: id, reason } });
+  const surfaces = (s: ChatState) => surfacesOf(s.messages);
+
+  it("shows an opened page as a live surface part in the turn that published it", () => {
+    const s = run([
+      ev("tool_call", { tool_use: { id: "t1", name: "Workspace", input: { op: "expose" } } }),
+      opened("e1"),
+      ev("tool_result", { text: "exposed" }),
+      ev("text", { text: "Here it is." }),
+    ]);
+    expect(s.messages).toHaveLength(1);
+    const a = assistant(s, 0);
+    expect(a.parts.map((p) => p.type)).toEqual(["tool", "surface", "text"]);
+    expect(a.parts[1]).toEqual<MessagePart>({
+      type: "surface",
+      surface: {
+        exposureId: "e1",
+        kind: "page",
+        state: "live",
+        title: "Sales chart",
+        workspace: "app",
+        basePath: "/v1/workspaces/exposures/e1/",
+        expiresAt: "2026-11-28T15:00:00Z",
+      },
+    });
+    // The tool result still lands on the tool call, not on the page.
+    expect((a.parts[0] as Extract<MessagePart, { type: "tool" }>).call.result).toBe("exposed");
+  });
+
+  it("marks the page closed with its reason, turns after it was opened", () => {
+    const s = run([
+      opened("e1"),
+      ev("done", { stop_reason: "end_turn" }),
+      ev("user_input", { user_input: { text: "thanks" } } as Partial<ChatEvent>),
+      ev("text", { text: "ok" }),
+      ev("done"),
+      closed("e1", "idle"),
+    ]);
+    expect(surfaces(s)).toEqual([expect.objectContaining({ exposureId: "e1", state: "closed", closedReason: "idle" })]);
+    // The close adds no message of its own.
+    expect(s.messages).toHaveLength(3);
+  });
+
+  it("ignores a close for a page the chat never saw", () => {
+    const before = run([ev("text", { text: "hi" }), ev("done")]);
+    const after = run([closed("other", "released")], before);
+    expect(after.messages).toBe(before.messages);
+  });
+
+  it("updates the same page when its id comes again, and never reopens a closed one", () => {
+    const s = run([opened("e1"), opened("e1", { expires_at: "2026-11-28T16:00:00Z", title: undefined })]);
+    expect(surfaces(s)).toEqual([expect.objectContaining({ expiresAt: "2026-11-28T16:00:00Z", title: "Sales chart", state: "live" })]);
+    const c = run([closed("e1", "unexposed"), opened("e1")], s);
+    expect(surfaces(c)).toEqual([expect.objectContaining({ state: "closed", closedReason: "unexposed" })]);
+  });
+
+  it("stands alone as a finished message when no turn is streaming", () => {
+    const s = run([ev("text", { text: "hi" }), ev("done"), opened("e1", { kind: "panel" })]);
+    expect(s.messages).toHaveLength(2);
+    expect(assistant(s, 1).status).toBe("done");
+    expect(surfaces(s)).toEqual([expect.objectContaining({ kind: "panel" })]);
+  });
+
+  it("rebuilds the last state of each page from a transcript, closes written after the run included", () => {
+    const messages = foldTranscript({
+      session_id: "s1",
+      events: [
+        { seq: 1, run_id: "r1", type: "text", event: { type: "text", text: "Built two apps." } },
+        { seq: 2, run_id: "r1", type: "surface", event: { type: "surface", surface: { exposure_id: "a", title: "A", kind: "page" } } },
+        { seq: 3, run_id: "r1", type: "surface", event: { type: "surface", surface: { exposure_id: "b", title: "B", kind: "panel" } } },
+        { seq: 4, run_id: "r1", type: "done", event: { type: "done", stop_reason: "end_turn" } },
+        { seq: 5, run_id: "r1", type: "surface_closed", event: { type: "surface_closed", surface: { exposure_id: "a", reason: "released" } } },
+      ],
+    } as unknown as TranscriptResponse);
+    expect(surfacesOf(messages).map((x) => [x.exposureId, x.state, x.closedReason])).toEqual([
+      ["a", "closed", "released"],
+      ["b", "live", undefined],
+    ]);
+  });
+});
+
+describe("changedSurfaces", () => {
+  const page = (id: string, extra: Partial<SurfaceItem> = {}): SurfaceItem => ({ exposureId: id, kind: "page", state: "live", ...extra });
+
+  it("reports pages that are new or changed, and leaves unchanged ones out", () => {
+    const prev = [page("a"), page("b")];
+    const next = [page("a"), page("b", { state: "closed", closedReason: "idle" }), page("c")];
+    expect(changedSurfaces(prev, next).map((s) => s.exposureId)).toEqual(["b", "c"]);
+  });
+
+  it("reports nothing when the pages are the same", () => {
+    expect(changedSurfaces([page("a", { title: "x" })], [page("a", { title: "x" })])).toEqual([]);
   });
 });

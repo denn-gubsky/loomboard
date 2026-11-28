@@ -13,6 +13,8 @@ interface Props {
   recap?: string;
   /** True while a compaction request is in flight — shows a progress note. */
   compacting?: boolean;
+  /** The conversation's agent, named on the pages it publishes. */
+  agent?: string;
 }
 
 // How close to the bottom (px) still counts as "pinned" — a small slack so a
@@ -24,6 +26,7 @@ export default function MessageList({
   running,
   recap,
   compacting,
+  agent,
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   // Whether we're following the tail. Starts pinned; set false the moment the
@@ -66,7 +69,7 @@ export default function MessageList({
   return (
     <div className="messages" ref={containerRef} onScroll={onScroll}>
       {messages.map((m, i) => (
-        <Message key={i} message={m} speechKey={String(i)} />
+        <Message key={i} message={m} speechKey={String(i)} agent={agent} />
       ))}
       {waiting && <TypingIndicator />}
       {compacting && (

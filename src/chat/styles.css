@@ -790,6 +790,45 @@
   border-color: rgba(240, 114, 107, 0.4);
 }
 
+/* ---- workspace page card (RFC GW §5.3) ---- */
+.loomchat .surface-card {
+  margin: 0.5em 0;
+  padding: 0.55em 0.75em;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 0.85rem;
+}
+.loomchat .surface-card.live {
+  border-color: var(--accent);
+}
+.loomchat .surface-head {
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+}
+.loomchat .surface-title {
+  font-weight: 600;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.loomchat .surface-state {
+  font-size: 0.75rem;
+  padding: 0.05em 0.5em;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  color: var(--text-dim);
+}
+.loomchat .surface-card.live .surface-state {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.loomchat .surface-by,
+.loomchat .surface-note {
+  margin-top: 0.25em;
+  color: var(--text-dim);
+}
+
 /* ---- thinking block ---- */
 .loomchat .thinking {
   margin: 0.5em 0;

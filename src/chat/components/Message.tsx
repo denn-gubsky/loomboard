@@ -3,13 +3,23 @@ import type { ChatMessage } from "../lib/eventReducer";
 import Markdown from "./Markdown";
 import ThinkingBlock from "./ThinkingBlock";
 import ToolCard from "./ToolCard";
+import SurfaceCard from "./SurfaceCard";
 import CopyButton from "./CopyButton";
 import SpeakButton from "./SpeakButton";
 import { answerText } from "../lib/speech";
 import { useReadAloudContext } from "../hooks/useReadAloud";
 
-/** `speechKey` names the reply to read-aloud; without it there is no speaker. */
-export default function Message({ message, speechKey }: { message: ChatMessage; speechKey?: string }) {
+/** `speechKey` names the reply to read-aloud; without it there is no speaker.
+ *  `agent` names who made a page the reply shows. */
+export default function Message({
+  message,
+  speechKey,
+  agent,
+}: {
+  message: ChatMessage;
+  speechKey?: string;
+  agent?: string;
+}) {
   const speech = useReadAloudContext();
   if (message.role === "user") {
     // User text is shown verbatim (not parsed as markdown).
@@ -70,6 +80,9 @@ export default function Message({ message, speechKey }: { message: ChatMessage; 
                 {part.text}
               </div>
             );
+          }
+          if (part.type === "surface") {
+            return <SurfaceCard key={i} surface={part.surface} agent={agent} />;
           }
           return <ToolCard key={i} call={part.call} />;
         })}

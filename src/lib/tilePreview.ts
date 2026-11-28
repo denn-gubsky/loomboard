@@ -31,6 +31,8 @@ function partToLine(p: MessagePart, maxChars: number): Omit<PreviewLine, "role">
       return { kind: "tool", text: p.call.name };
     case "notice":
       return { kind: "notice", text: truncate(collapse(p.text), maxChars) };
+    case "surface":
+      return { kind: "tool", text: truncate(`page: ${p.surface.title || "untitled"}`, maxChars) };
   }
 }
 

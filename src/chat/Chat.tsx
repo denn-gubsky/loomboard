@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import { Settings2 } from "lucide-react";
 import { createLoomcycleClient, type Connection } from "./lib/createClient";
 import { configIsCustom, type ChatConversation } from "./types";
-import type { UserMessage } from "./lib/eventReducer";
+import { changedSurfaces, surfacesOf, type SurfaceItem, type UserMessage } from "./lib/eventReducer";
 import { useAgents } from "./hooks/useAgents";
 import { useChat } from "./hooks/useChat";
 import { useEffectiveConfig } from "./hooks/useEffectiveConfig";
@@ -81,6 +81,11 @@ export interface ChatProps {
   voice?:
     | false
     | { output?: boolean; input?: boolean; language?: string; ensureMicrophone?: () => Promise<boolean> };
+  /** Told of each workspace page the agent publishes (RFC GW §5.3): once when
+   *  it appears, and again whenever it changes (closed, a new deadline). A
+   *  transcript loaded on open reports its pages again, so a host keeping an
+   *  index dedupes by `exposureId`. */
+  onSurface?: (surface: SurfaceItem) => void;
 }
 
 // The embeddable chat surface for a single conversation: agent picker, model /
@@ -102,6 +107,7 @@ export default function Chat({
   initialInput,
   onOpenDocument,
   voice,
+  onSurface,
 }: ChatProps) {
   const client = useMemo(
     () => createLoomcycleClient(connection),
@@ -140,6 +146,13 @@ export default function Chat({
     (a) => a.name === conversation.baseAgent,
   )?.static_definition;
   const chat = useChat(client, conversation, onConversationChange);
+  const surfaces = useMemo(() => surfacesOf(chat.state.messages), [chat.state.messages]);
+  const reportedSurfaces = useRef<SurfaceItem[]>([]);
+  useEffect(() => {
+    const changed = changedSurfaces(reportedSurfaces.current, surfaces);
+    reportedSurfaces.current = surfaces;
+    if (onSurface) for (const s of changed) onSurface(s);
+  }, [surfaces, onSurface]);
   const voiceReplies = useVoiceReplies(readAloud, chat.running, chat.state.messages, conversation.id);
   // Voice conversation mode (RFC FX §7.3) needs both directions.
   const canVoiceReply = !!voiceInput && !!readAloud && !readAloud.state.unavailable;
@@ -271,6 +284,7 @@ export default function Chat({
             running={chat.running}
             recap={recap}
             compacting={chat.compacting}
+            agent={conversation.baseAgent || undefined}
           />
         </ReadAloudContext.Provider>
       </DocLinksContext.Provider>
