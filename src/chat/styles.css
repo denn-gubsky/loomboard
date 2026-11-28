@@ -1469,3 +1469,21 @@
   border-color: var(--border);
   color: var(--text);
 }
+.loomchat .surface-pin {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  padding: 0.1em 0.5em;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: none;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+.loomchat .surface-pin:hover,
+.loomchat .surface-pin[aria-pressed="true"] {
+  color: var(--accent);
+  border-color: var(--accent);
+}

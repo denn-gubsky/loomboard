@@ -11,6 +11,7 @@ import { estimateConversationTokens } from "./lib/metrics";
 import { createDocPreviewCache } from "./lib/docPreview";
 import { DocLinksContext, type DocLinks, type DocumentOpenTarget } from "./hooks/useDocLinks";
 import { ReadAloudContext, useReadAloud } from "./hooks/useReadAloud";
+import { SurfacePinsContext, type SurfacePins } from "./hooks/useSurfacePins";
 import { useSpeechCaps } from "./hooks/useSpeechCaps";
 import { useVoiceInput } from "./hooks/useVoiceInput";
 import { useVoiceReplies } from "./hooks/useVoiceReplies";
@@ -86,6 +87,11 @@ export interface ChatProps {
    *  transcript loaded on open reports its pages again, so a host keeping an
    *  index dedupes by `exposureId`. */
   onSurface?: (surface: SurfaceItem) => void;
+  /** Exposure ids of the pages the host has pinned. With `onPinSurface`, a
+   *  page card shows Pin / Unpin. */
+  pinnedSurfaces?: readonly string[];
+  /** Pin (`pin` true) or unpin a page, for a host that keeps an app panel. */
+  onPinSurface?: (surface: SurfaceItem, pin: boolean) => void;
 }
 
 // The embeddable chat surface for a single conversation: agent picker, model /
@@ -108,6 +114,8 @@ export default function Chat({
   onOpenDocument,
   voice,
   onSurface,
+  pinnedSurfaces,
+  onPinSurface,
 }: ChatProps) {
   const client = useMemo(
     () => createLoomcycleClient(connection),
@@ -153,6 +161,10 @@ export default function Chat({
     reportedSurfaces.current = surfaces;
     if (onSurface) for (const s of changed) onSurface(s);
   }, [surfaces, onSurface]);
+  const surfacePins = useMemo<SurfacePins | null>(
+    () => (onPinSurface ? { pinned: new Set(pinnedSurfaces ?? []), toggle: onPinSurface } : null),
+    [pinnedSurfaces, onPinSurface],
+  );
   const voiceReplies = useVoiceReplies(readAloud, chat.running, chat.state.messages, conversation.id);
   // Voice conversation mode (RFC FX §7.3) needs both directions.
   const canVoiceReply = !!voiceInput && !!readAloud && !readAloud.state.unavailable;
@@ -279,13 +291,15 @@ export default function Chat({
 
       <DocLinksContext.Provider value={docLinks}>
         <ReadAloudContext.Provider value={readAloud}>
-          <MessageList
-            messages={chat.state.messages}
-            running={chat.running}
-            recap={recap}
-            compacting={chat.compacting}
-            agent={conversation.baseAgent || undefined}
-          />
+          <SurfacePinsContext.Provider value={surfacePins}>
+            <MessageList
+              messages={chat.state.messages}
+              running={chat.running}
+              recap={recap}
+              compacting={chat.compacting}
+              agent={conversation.baseAgent || undefined}
+            />
+          </SurfacePinsContext.Provider>
         </ReadAloudContext.Provider>
       </DocLinksContext.Provider>
 
