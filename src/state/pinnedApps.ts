@@ -23,8 +23,8 @@ export interface PinnedApp {
 const PREFIX = "loomboard.pinnedApps";
 
 /** The storage key for one runtime and principal. */
-export function pinsKey(baseUrl: string, principal: { tenant?: string; subject?: string } | null): string {
-  const who = principal ? `${principal.tenant ?? ""}/${principal.subject ?? ""}` : "";
+export function pinsKey(baseUrl: string, principal: { tenant_id?: string; subject?: string } | null): string {
+  const who = principal ? `${principal.tenant_id ?? ""}/${principal.subject ?? ""}` : "";
   return `${PREFIX}:${baseUrl.replace(/\/+$/, "")}|${who}`;
 }
 

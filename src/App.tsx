@@ -18,8 +18,12 @@ import { getClient } from "./lib/loomcycle";
 import ConnectionSettings from "./components/ConnectionSettings";
 import DocumentsArea, { type DocTarget, type StarView } from "./components/DocumentsArea";
 import DocSidePanel from "./components/DocSidePanel";
+import AppPanel from "./components/AppPanel";
+import { usePinnedApps, useReconcilePins } from "./hooks/usePinnedApps";
+import { pinsKey } from "./state/pinnedApps";
 import Splitter from "./components/workflow/Splitter";
-import type { DocumentOpenTarget } from "./chat";
+import { foldTranscript, type DocumentOpenTarget, type SurfaceItem } from "./chat";
+import { surfacesOf } from "./chat/lib/eventReducer";
 import Sidebar, { type SidebarView } from "./components/Sidebar";
 import Chat from "./chat/Chat";
 import AgentPortfolioGrid from "./components/agentchat/AgentPortfolioGrid";
@@ -35,6 +39,29 @@ import { appVoice } from "./lib/voice";
 const DOC_PANEL_KEY = "loomboard.docPanelWidth";
 const DOC_PANEL_MIN = 320;
 const CHAT_MIN = 360;
+// The pinned-apps panel: the same kind of width, and whether it is folded
+// to its rail.
+const APP_PANEL_KEY = "loomboard.appPanelWidth";
+const APP_PANEL_COLLAPSED_KEY = "loomboard.appPanelCollapsed";
+const APP_PANEL_MIN = 300;
+
+function initialAppPanelWidth(): number {
+  try {
+    const saved = Number(localStorage.getItem(APP_PANEL_KEY));
+    if (saved >= APP_PANEL_MIN) return saved;
+  } catch {
+    // storage blocked: fall through to the default
+  }
+  return Math.max(APP_PANEL_MIN, Math.round(window.innerWidth * 0.32));
+}
+
+function initialAppPanelCollapsed(): boolean {
+  try {
+    return localStorage.getItem(APP_PANEL_COLLAPSED_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
 
 function initialDocPanelWidth(): number {
   try {
@@ -48,7 +75,7 @@ function initialDocPanelWidth(): number {
 
 function ChatArea({ onOpenInDocuments }: { onOpenInDocuments?: (t: DocTarget) => void }) {
   const { settings, principal, signIn, capabilities } = useConnection();
-  const { conversations, active, update } = useConversations();
+  const { conversations, active, update, select } = useConversations();
   const { setStatus, recap, showAllAgents } = useActiveChat();
   // Agents the user has run before — suggestions for the picker's free-text
   // fallback when the agent library can't be listed (a user token).
@@ -87,6 +114,50 @@ function ChatArea({ onOpenInDocuments }: { onOpenInDocuments?: (t: DocTarget) =>
   }, [panelWidth]);
   const paneRef = useRef<HTMLDivElement>(null);
 
+  // Pages pinned to the app panel, across every chat of this sign-in.
+  const pinned = usePinnedApps(pinsKey(settings?.baseUrl ?? "", principal));
+  const pinnedIds = useMemo(() => pinned.pins.map((p) => p.exposureId), [pinned.pins]);
+  const activeAgent = active?.baseAgent || undefined;
+  const { pin: pinApp, unpin: unpinApp } = pinned;
+  const togglePin = useCallback(
+    (surface: SurfaceItem, pin: boolean) => {
+      if (!pin) unpinApp(surface.exposureId);
+      else if (activeId) pinApp(surface, activeId, activeAgent);
+    },
+    [pinApp, unpinApp, activeId, activeAgent],
+  );
+  const sessionOf = useCallback(
+    (conversationId: string) => conversations.find((c) => c.id === conversationId)?.sessionId,
+    [conversations],
+  );
+  useReconcilePins(
+    pinsKey(settings?.baseUrl ?? "", principal),
+    pinned.pins,
+    pinned.apply,
+    useCallback(
+      async (conversationId: string) => {
+        const sessionId = sessionOf(conversationId);
+        if (!settings || !sessionId) return null;
+        return surfacesOf(foldTranscript(await getClient(settings, signIn).getTranscript(sessionId)));
+      },
+      [sessionOf, settings, signIn],
+    ),
+  );
+  const [appPanelWidth, setAppPanelWidth] = useState(initialAppPanelWidth);
+  const [appPanelCollapsed, setAppPanelCollapsed] = useState(initialAppPanelCollapsed);
+  useEffect(() => {
+    try {
+      localStorage.setItem(APP_PANEL_KEY, String(appPanelWidth));
+      localStorage.setItem(APP_PANEL_COLLAPSED_KEY, appPanelCollapsed ? "1" : "0");
+    } catch {
+      // storage blocked: the layout lasts for this session only
+    }
+  }, [appPanelWidth, appPanelCollapsed]);
+  const chatTitle = useCallback(
+    (id: string) => conversations.find((c) => c.id === id)?.title,
+    [conversations],
+  );
+
   if (!connection) return null;
   if (!active) {
     return (
@@ -123,6 +194,9 @@ function ChatArea({ onOpenInDocuments }: { onOpenInDocuments?: (t: DocTarget) =>
           // Same gate as the canvas's "Open in Documents": a principal who
           // cannot read Documents gets previews only.
           onOpenDocument={capabilities.views.documents ? openLinked : undefined}
+          onSurface={pinned.apply}
+          pinnedSurfaces={pinnedIds}
+          onPinSurface={togglePin}
         />
       </div>
       {shown && (
@@ -142,6 +216,33 @@ function ChatArea({ onOpenInDocuments }: { onOpenInDocuments?: (t: DocTarget) =>
             width={panelWidth}
             onClose={() => setLinked(undefined)}
             onOpenInDocuments={onOpenInDocuments && (() => onOpenInDocuments(shown))}
+          />
+        </>
+      )}
+      {pinned.pins.length > 0 && (
+        <>
+          {!appPanelCollapsed && (
+            <Splitter
+              getSize={() => appPanelWidth}
+              setSize={setAppPanelWidth}
+              min={APP_PANEL_MIN}
+              max={Math.max(
+                APP_PANEL_MIN,
+                (paneRef.current?.clientWidth ?? window.innerWidth) - CHAT_MIN - (shown ? panelWidth : 0),
+              )}
+              invert
+              label="Resize the app panel"
+            />
+          )}
+          <AppPanel
+            pins={pinned.pins}
+            width={appPanelWidth}
+            collapsed={appPanelCollapsed}
+            onCollapsedChange={setAppPanelCollapsed}
+            chatTitle={chatTitle}
+            currentChatId={activeId}
+            onOpenChat={select}
+            onUnpin={pinned.unpin}
           />
         </>
       )}

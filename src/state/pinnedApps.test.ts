@@ -29,17 +29,17 @@ afterEach(() => {
 
 describe("pinsKey", () => {
   it("keeps each runtime and principal apart, whatever the trailing slash", () => {
-    const a = pinsKey("https://lc.example/", { tenant: "t1", subject: "u1" });
-    expect(pinsKey("https://lc.example", { tenant: "t1", subject: "u1" })).toBe(a);
-    expect(pinsKey("https://lc.example", { tenant: "t1", subject: "u2" })).not.toBe(a);
-    expect(pinsKey("https://other.example", { tenant: "t1", subject: "u1" })).not.toBe(a);
+    const a = pinsKey("https://lc.example/", { tenant_id: "t1", subject: "u1" });
+    expect(pinsKey("https://lc.example", { tenant_id: "t1", subject: "u1" })).toBe(a);
+    expect(pinsKey("https://lc.example", { tenant_id: "t1", subject: "u2" })).not.toBe(a);
+    expect(pinsKey("https://other.example", { tenant_id: "t1", subject: "u1" })).not.toBe(a);
   });
 });
 
 describe("loadPins / savePins", () => {
   it("round-trips the pins under their key, and isolates principals", () => {
-    const k1 = pinsKey("http://x", { tenant: "t", subject: "a" });
-    const k2 = pinsKey("http://x", { tenant: "t", subject: "b" });
+    const k1 = pinsKey("http://x", { tenant_id: "t", subject: "a" });
+    const k2 = pinsKey("http://x", { tenant_id: "t", subject: "b" });
     const pins = addPin([], page("e1"), "c1", "chat/analyst", 1);
     savePins(k1, pins);
     expect(loadPins(k1)).toEqual(pins);
