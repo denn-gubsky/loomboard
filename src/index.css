@@ -2136,3 +2136,151 @@ button {
   font: inherit;
 }
 .convtile-rename .convtile-del { position: static; opacity: 1; }
+
+/* ---- the pinned-apps panel beside the chat (ChatArea + AppPanel) ---- */
+.app-panel {
+  flex: none;
+  min-width: 300px;
+  max-width: calc(100% - 360px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-left: 1px solid var(--border);
+  background: var(--bg);
+}
+.app-panel__bar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0.5rem 0.4rem 0.7rem;
+  border-bottom: 1px solid var(--border);
+}
+.app-panel__heading {
+  flex: 1;
+  font-weight: 600;
+}
+.app-panel__icon {
+  display: inline-flex;
+  padding: 0.2rem;
+  border: none;
+  background: none;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+.app-panel__tabs {
+  display: flex;
+  gap: 0.25rem;
+  padding: 0.35rem 0.5rem;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--border);
+}
+.app-panel__tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  max-width: 12rem;
+  padding: 0.2rem 0.55rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.app-panel__tab[aria-selected="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.app-panel__tab-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.app-panel__dot {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--text-dim);
+}
+.app-panel__tab.live .app-panel__dot {
+  background: var(--accent);
+}
+.app-panel__body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 0.8rem 0.9rem;
+}
+.app-panel__title {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-weight: 600;
+}
+.app-panel__title > span:first-of-type {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.app-panel__state {
+  font-size: 0.75rem;
+  font-weight: normal;
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  color: var(--text-dim);
+}
+.app-panel__state.live {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.app-panel__by,
+.app-panel__note {
+  margin: 0.45rem 0 0;
+  color: var(--text-dim);
+  font-size: 0.88rem;
+}
+.app-panel__actions {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.9rem;
+}
+.app-panel__actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+.app-panel-rail {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3rem;
+  width: 2.2rem;
+  padding: 0.6rem 0;
+  border: none;
+  border-left: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-dim);
+  cursor: pointer;
+}
+.app-panel-rail:hover {
+  color: var(--accent);
+}
+.app-panel-rail__count {
+  font-size: 0.75rem;
+}
+/* Too narrow for columns: the panel covers the chat until it is hidden. */
+@media (max-width: 760px) {
+  .app-panel {
+    position: absolute;
+    inset: 0;
+    z-index: 21;
+    width: auto !important;
+    max-width: none;
+    min-width: 0;
+    border-left: none;
+  }
+}
