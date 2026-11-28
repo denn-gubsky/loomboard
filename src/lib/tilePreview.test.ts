@@ -30,6 +30,13 @@ describe("previewFromMessages", () => {
     ]);
   });
 
+  it("collapses a workspace page to a one-line chip with its title", () => {
+    const msgs: ChatMessage[] = [
+      assistant({ type: "surface", surface: { exposureId: "e1", kind: "page", state: "live", title: "Sales chart" } }),
+    ];
+    expect(previewFromMessages(msgs, 3)).toEqual([{ role: "assistant", kind: "tool", text: "page: Sales chart" }]);
+  });
+
   it("collapses thinking to a placeholder (never dumps reasoning text)", () => {
     const msgs: ChatMessage[] = [
       assistant({ type: "thinking", text: "long private chain of thought" }),

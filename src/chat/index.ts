@@ -31,4 +31,5 @@ export type {
   AssistantMessage,
   MessagePart,
   ToolCall,
+  SurfaceItem,
 } from "./lib/eventReducer";
