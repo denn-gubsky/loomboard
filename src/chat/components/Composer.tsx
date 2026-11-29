@@ -383,8 +383,14 @@ export default forwardRef<ComposerHandle, Props>(function Composer({
             }}
           />
         </label>
-        {voice && <MicButton voice={voice} disabled={disabled} sendAt={sendAt} onCancelSend={cancelSend} />}
-        {voice && <VoiceLanguage voice={voice} />}
+        {voice && (
+          // The language sits under the mic, not beside it: the row's width
+          // belongs to the input.
+          <div className="mic-stack">
+            <MicButton voice={voice} disabled={disabled} sendAt={sendAt} onCancelSend={cancelSend} />
+            <VoiceLanguage voice={voice} />
+          </div>
+        )}
         {voice && voiceReplies && (
           <button
             type="button"

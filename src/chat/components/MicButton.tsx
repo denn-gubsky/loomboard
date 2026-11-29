@@ -244,22 +244,26 @@ export function VoiceStatus({ voice, sendAt, onCancelSend }: { voice: VoiceInput
 }
 
 /** The transcription language, when the server offers more than one: its
- *  speech-to-text default and the languages it speaks (useVoiceInput). */
+ *  speech-to-text default and the languages it speaks (useVoiceInput). It sits
+ *  under the mic and shows only the code, so it takes none of the input's
+ *  width; the native list it opens still names each language. */
 export function VoiceLanguage({ voice }: { voice: VoiceInput }) {
   if (voice.languages.length < 2 || voice.state.status !== "idle" || voice.unavailable) return null;
+  const current = voice.language ?? "";
   return (
-    <select
-      className="voice-lang"
-      value={voice.language ?? ""}
-      onChange={(e) => voice.pickLanguage(e.target.value)}
-      title="Language you will speak"
-      aria-label="Voice input language"
-    >
-      {voice.languages.map((l) => (
-        <option key={l} value={l}>
-          {l} · {languageName(l)}
-        </option>
-      ))}
-    </select>
+    <span className="voice-lang" title={`Language you will speak: ${languageName(current)}`}>
+      <span aria-hidden>{current.split("-")[0]}</span>
+      <select
+        value={current}
+        onChange={(e) => voice.pickLanguage(e.target.value)}
+        aria-label="Voice input language"
+      >
+        {voice.languages.map((l) => (
+          <option key={l} value={l}>
+            {l} · {languageName(l)}
+          </option>
+        ))}
+      </select>
+    </span>
   );
 }

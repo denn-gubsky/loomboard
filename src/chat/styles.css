@@ -1385,15 +1385,40 @@
     stroke-dashoffset: 88;
   }
 }
-.loomchat .voice-lang {
+.loomchat .mic-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   flex: none;
-  align-self: center;
-  font-size: 0.75rem;
-  background: transparent;
+}
+/* The language code under the mic. The native select lies over it, invisible,
+   so a click opens the full list while the closed control stays this narrow. */
+.loomchat .voice-lang {
+  position: relative;
+  display: block;
+  margin-top: -0.15rem;
+  padding: 0 0.2rem;
+  border-radius: 4px;
+  font-size: 0.62rem;
+  line-height: 1.2;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
   color: var(--text-dim);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 0.1rem 0.2rem;
+  cursor: pointer;
+}
+.loomchat .voice-lang:hover,
+.loomchat .voice-lang:focus-within {
+  color: var(--text);
+  background: var(--bg);
+}
+.loomchat .voice-lang select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  font-size: 0.8rem;
 }
 .loomchat .voice-replies {
   display: inline-flex;
