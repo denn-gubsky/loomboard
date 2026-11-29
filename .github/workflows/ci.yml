@@ -51,3 +51,9 @@ jobs:
       - run: npm -w @loomboard/workflow run typecheck
       - run: npm -w @loomboard/workflow run test
       - run: npm -w @loomboard/workflow run build:lib
+
+      # Both packages are built by Vite, which accepts what other bundlers
+      # refuse: chat 0.11.0 shipped a Vite-only `?url` import, and the def-fields
+      # stylesheet it imports a comment closed early. Each failed a Next.js
+      # host's `next build`. This packs both and builds a Next.js app with them.
+      - run: scripts/ci/nextjs-host/run.sh "$RUNNER_TEMP/nextjs-host"
