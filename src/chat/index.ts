@@ -5,6 +5,7 @@
 
 export { default as Chat } from "./Chat";
 export type { ChatProps } from "./Chat";
+export { setPdfWorkerSrc } from "./lib/extract";
 
 export type {
   ChatConversation,

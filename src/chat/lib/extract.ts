@@ -1,13 +1,47 @@
 // The legacy build: the modern one calls Math.sumPrecise, Uint8Array#toHex and
 // the like unpolyfilled, which the desktop app's system WebView (any macOS
 // WebKit, the distro's WebKitGTK) and older browsers may lack.
-import * as pdfjs from "pdfjs-dist/legacy/build/pdf.mjs";
-import pdfWorkerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
+//
+// pdf.js is imported lazily, on the first PDF: a host whose users never attach
+// one never loads it, and a server render never evaluates it.
 import mammoth from "mammoth/mammoth.browser.js";
 import { isDocx, isPdf } from "./attachments";
 
-// pdf.js needs its worker; Vite hands us a hashed URL for the bundled asset.
-pdfjs.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
+type PdfJs = typeof import("pdfjs-dist/legacy/build/pdf.mjs");
+
+let workerSrc: string | null = null;
+let pdfjsReady: Promise<PdfJs> | null = null;
+
+/** Tell the chat where the host serves pdf.js's worker
+ *  (`pdfjs-dist/legacy/build/pdf.worker.min.mjs`, same version as the chat's
+ *  pdfjs-dist), so PDF text is extracted off the main thread. Call it once at
+ *  startup, before the first PDF attachment. Without it the chat still reads
+ *  PDFs, with the worker code running on the main thread.
+ *
+ *  This replaces a Vite-only `?url` import, which other bundlers (Next.js
+ *  Turbopack, webpack) cannot build. */
+export function setPdfWorkerSrc(url: string): void {
+  workerSrc = url;
+}
+
+function loadPdfJs(): Promise<PdfJs> {
+  pdfjsReady ??= (async () => {
+    const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
+    if (workerSrc) {
+      pdfjs.GlobalWorkerOptions.workerSrc = workerSrc;
+    } else {
+      // Importing the worker module sets globalThis.pdfjsWorker, which pdf.js
+      // then runs in-thread. A plain module import, so every bundler builds it.
+      await import("pdfjs-dist/legacy/build/pdf.worker.min.mjs");
+    }
+    return pdfjs;
+  })();
+  // A failed load (a chunk the network dropped) is retried on the next PDF.
+  pdfjsReady.catch(() => {
+    pdfjsReady = null;
+  });
+  return pdfjsReady;
+}
 
 /** Extract plain text from a file: PDF (pdf.js), DOCX (mammoth), or anything
  *  else read as UTF-8 text. Throws on a corrupt/unreadable file. */
@@ -18,6 +52,7 @@ export async function extractText(file: File): Promise<string> {
 }
 
 async function extractPdf(file: File): Promise<string> {
+  const pdfjs = await loadPdfJs();
   const data = await file.arrayBuffer();
   // pdf.js 5+ frees a document through its loading task; the document itself
   // has no destroy() any more.

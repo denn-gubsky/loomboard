@@ -4,6 +4,7 @@ import PanelApp from "./PanelApp";
 import { loadExtSettings } from "../state/extSettings";
 import { loadConversation } from "../state/extConversation";
 import { loadMode } from "../state/extMode";
+import "../lib/pdfWorker";
 import "../index.css";
 import "../chat/styles.css";
 import "./panel.css";

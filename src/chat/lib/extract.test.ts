@@ -1,11 +1,8 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { extractText } from "./extract";
 
-// In the browser Vite serves the worker at a URL; under Node pdf.js imports it
-// on the main thread, so hand it the file itself.
-vi.mock("pdfjs-dist/legacy/build/pdf.worker.min.mjs?url", () => ({
-  default: new URL("../../../node_modules/pdfjs-dist/legacy/build/pdf.worker.min.mjs", import.meta.url).href,
-}));
+// No setPdfWorkerSrc here: with none, the chat imports pdf.js's worker module
+// and runs it on the main thread, the path a host that sets nothing takes.
 
 // A one-page PDF showing `text` in Helvetica, built by hand so the test needs
 // no fixture file. The xref offsets are computed, so it parses without repair;

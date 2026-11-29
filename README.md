@@ -97,6 +97,21 @@ Import the stylesheet once: `import "@loomboard/chat/styles.css"`. All rules are
 
 `katex` (math) and `highlight.js` (code) CSS are imported by the component itself, so you don't need to add them.
 
+## PDF attachments
+
+The chat reads a PDF attachment's text with pdf.js, loaded on the first PDF. By default pdf.js runs its worker code on the main thread, which builds under any bundler (Vite, webpack, Next.js Turbopack) with no setup. To move that work off the main thread, serve `pdfjs-dist/legacy/build/pdf.worker.min.mjs` (the same `pdfjs-dist` version the chat resolves) and pass its URL once at startup:
+
+```ts
+import { setPdfWorkerSrc } from "@loomboard/chat";
+
+// Vite:
+import workerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
+setPdfWorkerSrc(workerUrl);
+
+// Next.js: copy the file to public/vendor/ at build time, then
+setPdfWorkerSrc("/vendor/pdf.worker.min.mjs");
+```
+
 ## Requirements
 
 A reachable loomcycle runtime and a bearer token scoped by it. Note loomcycle does not send CORS headers, so from a browser you'll typically reach it same-origin (a reverse proxy fronting `/v1/*`) or via the `connection.fetch` override.
