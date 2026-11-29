@@ -12,6 +12,7 @@ import { createDocPreviewCache } from "./lib/docPreview";
 import { DocLinksContext, type DocLinks, type DocumentOpenTarget } from "./hooks/useDocLinks";
 import { ReadAloudContext, useReadAloud } from "./hooks/useReadAloud";
 import { SurfacePinsContext, type SurfacePins } from "./hooks/useSurfacePins";
+import { SurfaceHostContext, type SurfaceHost } from "./hooks/useSurfaceFrame";
 import { useSpeechCaps } from "./hooks/useSpeechCaps";
 import { useVoiceInput } from "./hooks/useVoiceInput";
 import { useVoiceReplies } from "./hooks/useVoiceReplies";
@@ -165,6 +166,18 @@ export default function Chat({
     () => (onPinSurface ? { pinned: new Set(pinnedSurfaces ?? []), toggle: onPinSurface } : null),
     [pinnedSurfaces, onPinSurface],
   );
+  // A frame that finds its page closed tells the host too: an idle close is
+  // written only to the transcript, so the stream may never say so.
+  const onSurfaceRef = useRef(onSurface);
+  onSurfaceRef.current = onSurface;
+  const surfaceHost = useMemo<SurfaceHost>(
+    () => ({
+      client,
+      frameBase: connection.frameBaseUrl ?? connection.baseUrl,
+      onClosed: (s) => onSurfaceRef.current?.(s),
+    }),
+    [client, connection.frameBaseUrl, connection.baseUrl],
+  );
   const voiceReplies = useVoiceReplies(readAloud, chat.running, chat.state.messages, conversation.id);
   // Voice conversation mode (RFC FX §7.3) needs both directions.
   const canVoiceReply = !!voiceInput && !!readAloud && !readAloud.state.unavailable;
@@ -292,13 +305,15 @@ export default function Chat({
       <DocLinksContext.Provider value={docLinks}>
         <ReadAloudContext.Provider value={readAloud}>
           <SurfacePinsContext.Provider value={surfacePins}>
-            <MessageList
-              messages={chat.state.messages}
-              running={chat.running}
-              recap={recap}
-              compacting={chat.compacting}
-              agent={conversation.baseAgent || undefined}
-            />
+            <SurfaceHostContext.Provider value={surfaceHost}>
+              <MessageList
+                messages={chat.state.messages}
+                running={chat.running}
+                recap={recap}
+                compacting={chat.compacting}
+                agent={conversation.baseAgent || undefined}
+              />
+            </SurfaceHostContext.Provider>
           </SurfacePinsContext.Provider>
         </ReadAloudContext.Provider>
       </DocLinksContext.Provider>

@@ -1487,3 +1487,102 @@
   color: var(--accent);
   border-color: var(--accent);
 }
+
+/* ---- workspace page frame (workspace apps plan, D1/D3) ----
+   Not scoped to .loomchat: a host's app panel shows the same frame. */
+.surface-frame {
+  display: flex;
+  flex-direction: column;
+  margin-top: 0.45em;
+  border: 1px solid var(--border, #8886);
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--bg, #fff);
+}
+.surface-frame.fill {
+  flex: 1;
+  min-height: 0;
+  margin-top: 0;
+}
+.surface-frame.full {
+  position: fixed;
+  inset: 2.5vh 2.5vw;
+  z-index: 1000;
+  margin: 0;
+  box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.5);
+}
+.surface-strip {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  padding: 0.25em 0.5em;
+  border-bottom: 1px solid var(--border, #8886);
+  font-size: 0.75rem;
+  color: var(--text-dim, #777);
+}
+.surface-strip__who {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.surface-strip__btn,
+.surface-frame__over button,
+.surface-frame__msg button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  padding: 0.1em 0.45em;
+  border: 1px solid var(--border, #8886);
+  border-radius: 5px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.surface-strip__btn:hover,
+.surface-frame__over button:hover,
+.surface-frame__msg button:hover {
+  color: var(--accent, #2563eb);
+  border-color: var(--accent, #2563eb);
+}
+.surface-frame__body {
+  position: relative;
+  height: min(60vh, 480px);
+}
+.surface-frame.fill .surface-frame__body,
+.surface-frame.full .surface-frame__body {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+}
+.surface-frame__iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  /* the page paints its own; white until it does, like a browser tab */
+  background: #fff;
+}
+.surface-frame__msg,
+.surface-frame__over {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.5em;
+  padding: 1em;
+  text-align: center;
+  font-size: 0.85rem;
+  color: var(--text-dim, #777);
+}
+.surface-frame__msg {
+  height: 100%;
+}
+.surface-frame__over {
+  position: absolute;
+  inset: auto 0 0 0;
+  background: var(--bg, #fff);
+  border-top: 1px solid var(--border, #8886);
+}
