@@ -133,6 +133,15 @@ describe("SurfaceFrame", () => {
     expect(seen.filter((s) => s.path === "/v1/workspaces/exposure-frames/f6")).toHaveLength(2);
   });
 
+  it("offers a reload for a frame whose address is already out of date when it arrives (a clock ahead of the server's)", async () => {
+    const { host } = fakeHost({
+      frames: [framed("f8", -60_000)],
+      lease: () => json(403, { error: "leases_off", code: "leases_off" }),
+    });
+    render(<SurfaceFrame host={host} exposureId="f8" />);
+    await screen.findByRole("button", { name: "Reload" });
+  });
+
   it("shows the page full size and back without reloading the frame", async () => {
     const { host } = fakeHost({ frames: [framed("f7")] });
     const { container } = render(<SurfaceFrame host={host} exposureId="f7" />);

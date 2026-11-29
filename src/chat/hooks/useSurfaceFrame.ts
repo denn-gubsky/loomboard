@@ -122,8 +122,9 @@ export function useSurfaceFrame(
       : undefined;
   useEffect(() => {
     if (until === undefined) return;
-    const left = until - Date.now();
-    if (left <= 0) return;
+    // An end that passed between the answer and this effect (a busy main
+    // thread) wakes at once rather than never.
+    const left = Math.max(0, until - Date.now());
     const t = setTimeout(() => setNow(Date.now()), Math.min(left + 50, 2 ** 31 - 1));
     return () => clearTimeout(t);
   }, [until]);
