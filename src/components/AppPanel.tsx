@@ -1,15 +1,18 @@
 import { useEffect, useState } from "react";
 import { AppWindow, ChevronRight, Pin, PinOff } from "lucide-react";
+import { canFrame, SurfaceFrame, type SurfaceHost, type SurfaceItem } from "../chat";
 import { describeSurfaceClosed } from "../chat/lib/surface";
 import { describePinDeadline, type PinnedApp } from "../state/pinnedApps";
 
-// The app panel beside the chat (workspace apps plan, P3): the pages the user
-// pinned, one tab each, across every chat. Until loomcycle can open a page in
-// a frame (RFC HI) a tab names its page and its state; the frame takes the
-// body's place in P2.
+// The app panel beside the chat (workspace apps plan, P2/P3): the pages the
+// user pinned, one tab each, across every chat. Every live page keeps its
+// frame mounted, hidden when its tab is not open and while the panel is
+// folded to its rail, so an app keeps its state while the user looks away.
 
 export default function AppPanel({
   pins,
+  host,
+  onClosed,
   width,
   collapsed,
   onCollapsedChange,
@@ -19,6 +22,10 @@ export default function AppPanel({
   onUnpin,
 }: {
   pins: readonly PinnedApp[];
+  /** How a page is shown; null (or a client before frames) names it only. */
+  host: SurfaceHost | null;
+  /** A frame found its page closed. */
+  onClosed: (surface: SurfaceItem) => void;
   width: number;
   collapsed: boolean;
   onCollapsedChange: (collapsed: boolean) => void;
@@ -37,82 +44,96 @@ export default function AppPanel({
     const t = setInterval(() => setNow(Date.now()), 30_000);
     return () => clearInterval(t);
   }, []);
+  const framing = canFrame(host);
 
-  if (collapsed) {
-    return (
-      <button
-        type="button"
-        className="app-panel-rail"
-        onClick={() => onCollapsedChange(false)}
-        title="Show the app panel"
-        aria-label={`Show the app panel (${pins.length} pinned)`}
-      >
-        <Pin size={15} aria-hidden />
-        <span className="app-panel-rail__count">{pins.length}</span>
-      </button>
-    );
-  }
   return (
-    <aside className="app-panel" style={{ width }} aria-label="App panel">
-      <header className="app-panel__bar">
-        <span className="app-panel__heading">Pinned apps</span>
+    <>
+      {collapsed && (
         <button
           type="button"
-          className="app-panel__icon"
-          aria-label="Hide the app panel"
-          onClick={() => onCollapsedChange(true)}
+          className="app-panel-rail"
+          onClick={() => onCollapsedChange(false)}
+          title="Show the app panel"
+          aria-label={`Show the app panel (${pins.length} pinned)`}
         >
-          <ChevronRight size={16} />
+          <Pin size={15} aria-hidden />
+          <span className="app-panel-rail__count">{pins.length}</span>
         </button>
-      </header>
-      <div className="app-panel__tabs" role="tablist" aria-label="Pinned apps">
-        {pins.map((p) => (
-          <button
-            key={p.exposureId}
-            type="button"
-            role="tab"
-            aria-selected={p === active}
-            className={`app-panel__tab ${p.state}`}
-            onClick={() => setActiveId(p.exposureId)}
-            title={p.title || "Untitled page"}
-          >
-            <span className="app-panel__dot" aria-hidden />
-            <span className="app-panel__tab-title">{p.title || "Untitled page"}</span>
-          </button>
-        ))}
-      </div>
-      {active && (
-        <PinnedAppView
-          key={active.exposureId}
-          pin={active}
-          now={now}
-          chatTitle={chatTitle(active.conversationId)}
-          onOpenChat={active.conversationId === currentChatId ? undefined : () => onOpenChat(active.conversationId)}
-          onUnpin={() => onUnpin(active.exposureId)}
-        />
       )}
-    </aside>
+      <aside className="app-panel" style={{ width }} aria-label="App panel" hidden={collapsed}>
+        <header className="app-panel__bar">
+          <span className="app-panel__heading">Pinned apps</span>
+          <button
+            type="button"
+            className="app-panel__icon"
+            aria-label="Hide the app panel"
+            onClick={() => onCollapsedChange(true)}
+          >
+            <ChevronRight size={16} />
+          </button>
+        </header>
+        <div className="app-panel__tabs" role="tablist" aria-label="Pinned apps">
+          {pins.map((p) => (
+            <button
+              key={p.exposureId}
+              type="button"
+              role="tab"
+              aria-selected={p === active}
+              className={`app-panel__tab ${p.state}`}
+              onClick={() => setActiveId(p.exposureId)}
+              title={p.title || "Untitled page"}
+            >
+              <span className="app-panel__dot" aria-hidden />
+              <span className="app-panel__tab-title">{p.title || "Untitled page"}</span>
+            </button>
+          ))}
+        </div>
+        {pins.map((p) => (
+          <PinnedAppView
+            key={p.exposureId}
+            pin={p}
+            shown={p === active}
+            now={now}
+            host={framing ? host : null}
+            onClosed={(reason) =>
+              onClosed({ exposureId: p.exposureId, kind: p.kind, state: "closed", ...(reason && { closedReason: reason }) })
+            }
+            chatTitle={chatTitle(p.conversationId)}
+            onOpenChat={p.conversationId === currentChatId ? undefined : () => onOpenChat(p.conversationId)}
+            onUnpin={() => onUnpin(p.exposureId)}
+          />
+        ))}
+      </aside>
+    </>
   );
 }
 
 function PinnedAppView({
   pin,
+  shown,
   now,
+  host,
+  onClosed,
   chatTitle,
   onOpenChat,
   onUnpin,
 }: {
   pin: PinnedApp;
+  shown: boolean;
   now: number;
+  /** Set when pages can be shown in a frame. */
+  host: SurfaceHost | null;
+  onClosed: (reason: string | undefined) => void;
   chatTitle: string | undefined;
   /** Absent when the chat is the one on screen. */
   onOpenChat?: () => void;
   onUnpin: () => void;
 }) {
   const live = pin.state === "live";
+  const framed = live && !!host;
   const deadline = describePinDeadline(pin, now);
   return (
-    <div className="app-panel__body" role="tabpanel">
+    <div className={`app-panel__body${framed ? " framed" : ""}`} role="tabpanel" hidden={!shown}>
       <div className="app-panel__title">
         <AppWindow size={16} aria-hidden />
         <span>{pin.title || "Untitled page"}</span>
@@ -122,7 +143,7 @@ function PinnedAppView({
         {pin.agent ? `Interactive page by ${pin.agent}` : "Interactive page by the agent"}
         {chatTitle !== undefined && <> · in “{chatTitle}”</>}
       </p>
-      {live ? (
+      {framed ? null : live ? (
         <>
           <p className="app-panel__note">
             It is running, but loomboard cannot show it here yet: that needs a newer loomcycle.
@@ -144,6 +165,16 @@ function PinnedAppView({
           <PinOff size={14} aria-hidden /> Unpin
         </button>
       </div>
+      {framed && (
+        <SurfaceFrame
+          host={host}
+          exposureId={pin.exposureId}
+          title={pin.title}
+          agent={pin.agent}
+          fill
+          onClosed={onClosed}
+        />
+      )}
     </div>
   );
 }

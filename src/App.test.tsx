@@ -66,6 +66,8 @@ vi.mock("./state/activeChat", () => ({
 vi.mock("./lib/buildConnection", () => ({
   buildConnection: (s: { baseUrl: string }) => ({ baseUrl: s.baseUrl }),
 }));
+// The pinned apps' client: one with no page calls, so nothing is leased.
+vi.mock("./lib/loomcycle", () => ({ getClient: () => ({}) }));
 vi.mock("./components/Sidebar", () => ({
   default: ({ onViewChange }: { onViewChange: (v: SidebarView) => void }) => (
     <nav>

@@ -17,6 +17,14 @@ describe("the desktop CSP", () => {
     it(`${name} lets a Mermaid diagram's data: iframe load`, () => {
       expect(p["frame-src"]?.split(/\s+/)).toContain("data:");
     });
+    it(`${name} frames a workspace page from an https runtime or a local one, and nothing wider`, () => {
+      // The runtime is the user's to choose, so no exact origin can be named;
+      // the frame's own sandbox protects the app (workspace apps plan, P2).
+      const src = p["frame-src"]?.split(/\s+/) ?? [];
+      expect(src).toEqual(expect.arrayContaining(["https:", "http://localhost:*", "http://127.0.0.1:*"]));
+      expect(src).not.toContain("*");
+      expect(src).not.toContain("http:");
+    });
     it(`${name} loads no remote image, which could carry data out`, () => {
       expect(p["img-src"]).not.toMatch(/https?:|\*/);
     });

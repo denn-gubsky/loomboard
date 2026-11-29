@@ -4,6 +4,9 @@ import type { SurfaceItem } from "../chat";
 import {
   addPin,
   applySurface,
+  checkPinsByExposures,
+  checkPinsByTranscripts,
+  surfaceFromExposure,
   describePinDeadline,
   loadPins,
   pinsKey,
@@ -106,5 +109,67 @@ describe("describePinDeadline", () => {
   it("says nothing for a closed pin or a missing deadline", () => {
     expect(describePinDeadline({ state: "closed", expiresAt: "2026-11-28T15:00:00Z" }, at)).toBeNull();
     expect(describePinDeadline({ state: "live" }, at)).toBeNull();
+  });
+});
+
+describe("surfaceFromExposure", () => {
+  it("reads a reported page as a surface item, leaving out what is blank", () => {
+    expect(
+      surfaceFromExposure({ exposure_id: "e1", state: "closed", kind: "panel", title: "", workspace: "w", closed_reason: "idle" }),
+    ).toEqual({ exposureId: "e1", kind: "panel", state: "closed", workspace: "w", closedReason: "idle" });
+    expect(surfaceFromExposure({ exposure_id: "e2", state: "live", kind: "page", expires_at: "2026-11-29T10:00:00Z" })).toEqual({
+      exposureId: "e2",
+      kind: "page",
+      state: "live",
+      expiresAt: "2026-11-29T10:00:00Z",
+    });
+  });
+});
+
+describe("checkPinsByExposures", () => {
+  const pins = [addPin([], page("live1"), "c", undefined, 1)[0], addPin([], page("old"), "c", undefined, 1)[0], addPin([], page("lost"), "c", undefined, 1)[0]];
+
+  it("takes the live pages from one list, and asks after each missing one for its reason", async () => {
+    const reader = {
+      listExposures: vi.fn(async () => [{ exposure_id: "live1", state: "live", kind: "page", expires_at: "2026-11-29T11:00:00Z" }]),
+      getExposure: vi.fn(async (id: string) => {
+        if (id === "old") return { exposure_id: "old", state: "closed", kind: "page", closed_reason: "released" };
+        throw Object.assign(new Error("not found"), { status: 404 });
+      }),
+    };
+    const found = await checkPinsByExposures(reader, pins);
+    expect(found).toEqual([
+      { exposureId: "live1", kind: "page", state: "live", expiresAt: "2026-11-29T11:00:00Z" },
+      { exposureId: "old", kind: "page", state: "closed", closedReason: "released" },
+      // closed over a day ago: loomcycle no longer knows why
+      { exposureId: "lost", kind: "page", state: "closed" },
+    ]);
+    expect(reader.getExposure).not.toHaveBeenCalledWith("live1");
+  });
+
+  it("throws when the list cannot be read, so the caller falls back to the transcripts", async () => {
+    const reader = {
+      listExposures: vi.fn(async () => {
+        throw Object.assign(new Error("404 page not found"), { status: 404 });
+      }),
+      getExposure: vi.fn(),
+    };
+    await expect(checkPinsByExposures(reader, pins)).rejects.toThrow();
+    expect(reader.getExposure).not.toHaveBeenCalled();
+  });
+});
+
+describe("checkPinsByTranscripts", () => {
+  it("reads each pinned chat once, and skips one it cannot read", async () => {
+    const a = addPin([], page("a"), "c1", undefined, 1)[0];
+    const b = addPin([], page("b"), "c1", undefined, 1)[0];
+    const z = addPin([], page("z"), "c9", undefined, 1)[0];
+    const surfacesOf = vi.fn(async (id: string) => {
+      if (id === "c9") throw new Error("gone");
+      return [page("a", { state: "closed", closedReason: "idle" })];
+    });
+    const found = await checkPinsByTranscripts([a, b, z], surfacesOf);
+    expect(surfacesOf).toHaveBeenCalledTimes(2);
+    expect(found).toEqual([expect.objectContaining({ exposureId: "a", state: "closed" })]);
   });
 });

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TokenProvider } from "@loomcycle/client";
-import { LOCAL_BASE_URL, blankBaseUrlMeans, buildConnection, hostedBaseUrl } from "./buildConnection";
+import { LOCAL_BASE_URL, blankBaseUrlMeans, buildConnection, frameBaseFor, hostedBaseUrl } from "./buildConnection";
 import { createLoomcycleClient } from "../chat/lib/createClient";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -51,6 +51,26 @@ describe("buildConnection", () => {
 
   it("keeps the pasted token for a token connection", () => {
     expect(buildConnection({ baseUrl: "https://lc.example", token: "lc_x" }).token).toBe("lc_x");
+  });
+
+  it("names the runtime's own address for page frames behind the proxy, which a frame cannot steer", () => {
+    // Tests run as the dev build, behind the proxy.
+    const conn = buildConnection({ baseUrl: "https://lc.example/", token: "lc_x" });
+    expect(conn.baseUrl).toBe("");
+    expect(conn.frameBaseUrl).toBe("https://lc.example");
+  });
+});
+
+describe("frameBaseFor", () => {
+  it("is the runtime's address behind the proxy, and same-origin for a blank one", () => {
+    const proxy = { tauri: false, extension: false, proxy: true };
+    expect(frameBaseFor("https://lc.example", proxy)).toBe("https://lc.example");
+    expect(frameBaseFor("", proxy)).toBe("");
+  });
+  it("is left to the transport's address where there is no proxy", () => {
+    expect(frameBaseFor("https://lc.example", { tauri: false, extension: false, proxy: false })).toBeUndefined();
+    expect(frameBaseFor("https://lc.example", { tauri: true, extension: false, proxy: false })).toBeUndefined();
+    expect(frameBaseFor("https://lc.example", { tauri: false, extension: true, proxy: false })).toBeUndefined();
   });
 });
 

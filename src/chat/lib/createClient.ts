@@ -11,6 +11,11 @@ export interface Connection {
   token?: string;
   /** Optional fetch override (proxying, header injection, instrumentation). */
   fetch?: typeof fetch;
+  /** Where workspace page frames load from, when not `baseUrl`. A frame
+   *  cannot send headers, so a host whose `fetch` routes by header (a
+   *  proxy that picks the runtime per request) names the runtime's own
+   *  address here. "" loads frames same-origin. */
+  frameBaseUrl?: string;
 }
 
 /** Build a loomcycle client from a Connection. The fetch is always wrapped: the

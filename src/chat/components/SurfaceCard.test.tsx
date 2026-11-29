@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import SurfaceCard from "./SurfaceCard";
 import { SurfacePinsContext } from "../hooks/useSurfacePins";
+import { SurfaceHostContext } from "../hooks/useSurfaceFrame";
 import type { SurfaceItem } from "../lib/eventReducer";
 
 afterEach(cleanup);
@@ -62,6 +63,42 @@ describe("SurfaceCard", () => {
     it("has no pin control when the host keeps no pins", () => {
       render(<SurfaceCard surface={live} />);
       expect(screen.queryByRole("button")).toBeNull();
+    });
+  });
+
+  describe("showing the page", () => {
+    const live: SurfaceItem = { exposureId: "c1", kind: "page", state: "live", title: "Chart" };
+    // A client that mints a frame but never answers, enough to see where it goes.
+    const frameClient = {
+      exposureFrame: vi.fn(() => new Promise(() => {})),
+      leaseExposure: vi.fn(() => new Promise(() => {})),
+      releaseExposureLease: vi.fn(() => Promise.resolve()),
+    };
+    const show = (surface: SurfaceItem, client: unknown, pinned: string[] = []) =>
+      render(
+        <SurfacePinsContext.Provider value={{ pinned: new Set(pinned), toggle: vi.fn() }}>
+          <SurfaceHostContext.Provider value={{ client, frameBase: "" }}>
+            <SurfaceCard surface={surface} agent="chat/analyst" />
+          </SurfaceHostContext.Provider>
+        </SurfacePinsContext.Provider>,
+      );
+
+    it("opens a live page in a frame where the client can mint one", () => {
+      show(live, frameClient);
+      expect(screen.getByText("Opening the page…")).toBeTruthy();
+      expect(frameClient.exposureFrame).toHaveBeenCalledWith("c1");
+    });
+
+    it("leaves a pinned page to the app panel, so the app does not run twice", () => {
+      frameClient.exposureFrame.mockClear();
+      show(live, frameClient, ["c1"]);
+      expect(screen.getByText("It is open in the app panel beside the chat.")).toBeTruthy();
+      expect(frameClient.exposureFrame).not.toHaveBeenCalled();
+    });
+
+    it("names a live page without showing it when the client predates frames", () => {
+      show(live, { getTranscript() {} });
+      expect(screen.getByText(/cannot show it here yet/)).toBeTruthy();
     });
   });
 });

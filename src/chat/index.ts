@@ -33,3 +33,12 @@ export type {
   ToolCall,
   SurfaceItem,
 } from "./lib/eventReducer";
+
+// Workspace pages outside a chat (an app panel beside it). The frame holds the
+// page's lease while mounted; `holdSurfaceLease` keeps a page leased without a
+// frame (a pin). Both share one lease per page with every <Chat> on the page.
+export { default as SurfaceFrame } from "./components/SurfaceFrame";
+export type { SurfaceHost } from "./hooks/useSurfaceFrame";
+export { canFrame } from "./hooks/useSurfaceFrame";
+export { holdSurfaceLease } from "./lib/surfaceLeases";
+export type { LeaseState, LeaseStatus } from "./lib/surfaceLeases";

@@ -111,10 +111,22 @@ export function signInFor<T extends SignInFor>(s: ConnSettings, signIn: T | null
 // stay signed in across refreshes without knowing about sign-in at all.
 export function buildConnection(s: ConnSettings, signIn?: SignInFor | null): Connection {
   const t = transportFor(s.baseUrl);
+  const frame = frameBaseFor(s.baseUrl);
+  const frames = frame === undefined ? {} : { frameBaseUrl: frame };
   const session = signInFor(s, signIn);
-  if (!session) return s.auth === "oauth" ? { ...t } : { ...t, token: s.token };
+  if (!session) return s.auth === "oauth" ? { ...t, ...frames } : { ...t, ...frames, token: s.token };
   const pageHref = typeof location === "undefined" ? undefined : location.href;
   const prefix = apiPrefix(t.baseUrl, pageHref);
   const inner: typeof fetch = t.fetch ?? ((input, init) => fetch(input, init));
-  return { baseUrl: t.baseUrl, fetch: prefix ? bearerFetch(inner, session, prefix, pageHref) : inner };
+  return { baseUrl: t.baseUrl, ...frames, fetch: prefix ? bearerFetch(inner, session, prefix, pageHref) : inner };
+}
+
+/** Where workspace page frames load from, when not the transport's address.
+ *  The dev/CLI proxy routes by a header a frame cannot send, so behind it a
+ *  frame loads from the runtime's own address (its path carries its own
+ *  capability; no header needed). A blank Base URL stays same-origin, which
+ *  the proxy sends to its default runtime, the one the API calls reach too.
+ *  Elsewhere frames load from the transport's address: undefined. */
+export function frameBaseFor(baseUrl: string, platform: Platform = CURRENT): string | undefined {
+  return platform.proxy && !platform.tauri && !platform.extension ? baseUrl.replace(/\/+$/, "") : undefined;
 }
