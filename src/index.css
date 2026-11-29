@@ -2252,6 +2252,21 @@ button {
   align-items: center;
   gap: 0.3rem;
 }
+/* A folded panel and the closed tabs stay mounted, so their frames keep
+   their apps' state: hidden, never unmounted. */
+.app-panel[hidden],
+.app-panel__body[hidden] {
+  display: none;
+}
+/* A shown page fills the tab under its header and actions. */
+.app-panel__body.framed {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.app-panel__body.framed .app-panel__actions {
+  margin: 0.5rem 0 0.6rem;
+}
 .app-panel-rail {
   flex: none;
   display: flex;

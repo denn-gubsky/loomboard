@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import AppPanel from "./AppPanel";
 import type { PinnedApp } from "../state/pinnedApps";
@@ -19,6 +19,8 @@ const pin = (id: string, extra: Partial<PinnedApp> = {}): PinnedApp => ({
 function show(pins: PinnedApp[], over: Partial<Parameters<typeof AppPanel>[0]> = {}) {
   const props = {
     pins,
+    host: null,
+    onClosed: vi.fn(),
     width: 320,
     collapsed: false,
     onCollapsedChange: vi.fn(),
@@ -27,8 +29,8 @@ function show(pins: PinnedApp[], over: Partial<Parameters<typeof AppPanel>[0]> =
     onUnpin: vi.fn(),
     ...over,
   };
-  render(<AppPanel {...props} />);
-  return props;
+  const view = render(<AppPanel {...props} />);
+  return { ...props, ...view };
 }
 
 describe("AppPanel", () => {
@@ -67,5 +69,36 @@ describe("AppPanel", () => {
     expect(screen.queryByRole("tab")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Show the app panel (2 pinned)" }));
     expect(props.onCollapsedChange).toHaveBeenCalledWith(false);
+  });
+
+  describe("showing pinned pages", () => {
+    // Mints a frame per page, and leases it.
+    const host = {
+      frameBase: "https://lc.example",
+      client: {
+        exposureFrame: vi.fn(async (id: string) => ({
+          frame_path: `/v1/workspaces/exposures/${id}/~f/cap/`,
+          expires_at: new Date(Date.now() + 600_000).toISOString(),
+        })),
+        leaseExposure: vi.fn(async () => ({ lease_expires_at: new Date(Date.now() + 600_000).toISOString() })),
+        releaseExposureLease: vi.fn(async () => {}),
+      },
+    };
+
+    it("keeps every live page's frame mounted across tab switches and folding, so its app keeps its state", async () => {
+      const r = show([pin("p1"), pin("p2"), pin("p3", { state: "closed" })], { host });
+      const { container, rerender } = r;
+      const props = { pins: r.pins, onClosed: r.onClosed, width: r.width, onCollapsedChange: r.onCollapsedChange, chatTitle: r.chatTitle, onOpenChat: r.onOpenChat, onUnpin: r.onUnpin };
+      await waitFor(() => expect(container.querySelectorAll("iframe")).toHaveLength(2));
+      const [first, second] = Array.from(container.querySelectorAll("iframe"));
+      expect(first.getAttribute("src")).toBe("https://lc.example/v1/workspaces/exposures/p1/~f/cap/");
+      fireEvent.click(screen.getByRole("tab", { name: "App p2" }));
+      rerender(<AppPanel {...props} host={host} collapsed />);
+      rerender(<AppPanel {...props} host={host} collapsed={false} />);
+      const after = Array.from(container.querySelectorAll("iframe"));
+      expect(after[0]).toBe(first);
+      expect(after[1]).toBe(second);
+      expect(screen.getByRole("tab", { name: "App p2" }).getAttribute("aria-selected")).toBe("true");
+    });
   });
 });

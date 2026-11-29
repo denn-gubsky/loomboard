@@ -112,6 +112,88 @@ function fromSurface(s: SurfaceItem): Omit<PinnedApp, "conversationId" | "agent"
   };
 }
 
+/** A page's state as loomcycle reports it (`GET /v1/workspaces/exposures`,
+ *  RFC HI), as the subset the pins read. */
+export interface ExposureStateLike {
+  exposure_id: string;
+  state: string;
+  title?: string;
+  kind?: string;
+  workspace?: string;
+  expires_at?: string;
+  closed_reason?: string;
+}
+
+/** The surface item a reported page state amounts to. */
+export function surfaceFromExposure(e: ExposureStateLike): SurfaceItem {
+  return {
+    exposureId: e.exposure_id,
+    kind: e.kind === "panel" ? "panel" : "page",
+    state: e.state === "closed" ? "closed" : "live",
+    ...(e.title && { title: e.title }),
+    ...(e.workspace && { workspace: e.workspace }),
+    ...(e.expires_at && { expiresAt: e.expires_at }),
+    ...(e.closed_reason && { closedReason: e.closed_reason }),
+  };
+}
+
+/** The exposure calls of a client (1.174.0+), or null when it predates them. */
+export interface ExposureReader {
+  listExposures(): Promise<ExposureStateLike[]>;
+  getExposure(id: string): Promise<ExposureStateLike>;
+}
+
+export function exposureReaderOf(client: unknown): ExposureReader | null {
+  const c = client as Partial<ExposureReader> | null;
+  return c && typeof c.listExposures === "function" && typeof c.getExposure === "function"
+    ? (c as ExposureReader)
+    : null;
+}
+
+/** What loomcycle says of these pins now: the caller's live pages in one
+ *  call, and each pin missing from them asked after on its own (a closed page
+ *  is kept a day, with its reason). A page loomcycle does not know at all is
+ *  closed, reason unknown. Throws when the list cannot be read (a server
+ *  before 1.174.0), for the caller to fall back. */
+export async function checkPinsByExposures(reader: ExposureReader, pins: readonly PinnedApp[]): Promise<SurfaceItem[]> {
+  const listed = new Map((await reader.listExposures()).map((e) => [e.exposure_id, e]));
+  return Promise.all(
+    pins.map(async (p): Promise<SurfaceItem> => {
+      const live = listed.get(p.exposureId);
+      if (live) return surfaceFromExposure(live);
+      return closedSurfaceOf(reader, p);
+    }),
+  );
+}
+
+/** Page `pin` as loomcycle reports it once it is thought gone: its state
+ *  with the reason it closed, or closed with no reason when loomcycle no
+ *  longer knows it (closed over a day ago) or cannot be asked. */
+export async function closedSurfaceOf(
+  reader: Pick<ExposureReader, "getExposure"> | null,
+  pin: Pick<PinnedApp, "exposureId" | "kind">,
+): Promise<SurfaceItem> {
+  const closed: SurfaceItem = { exposureId: pin.exposureId, kind: pin.kind, state: "closed" };
+  if (!reader) return closed;
+  try {
+    return surfaceFromExposure(await reader.getExposure(pin.exposureId));
+  } catch {
+    return closed;
+  }
+}
+
+/** The pins' pages as their chats' transcripts last left them, for a server
+ *  before 1.174.0: a close made outside a tool call reaches only the
+ *  transcript. A chat that cannot be read is skipped. */
+export async function checkPinsByTranscripts(
+  pins: readonly PinnedApp[],
+  surfacesOf: (conversationId: string) => Promise<SurfaceItem[] | null>,
+): Promise<SurfaceItem[]> {
+  const chats = Array.from(new Set(pins.map((p) => p.conversationId)));
+  const found = await Promise.all(chats.map((id) => surfacesOf(id).catch(() => null)));
+  return found.flatMap((list) => list ?? []);
+}
+
 /** When a live pin's page would close for want of use, in words. Without a
  *  lease (loomcycle RFC HI) nothing keeps it open, so the time is honest. */
 export function describePinDeadline(pin: Pick<PinnedApp, "state" | "expiresAt">, now: number): string | null {

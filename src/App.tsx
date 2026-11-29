@@ -19,11 +19,9 @@ import ConnectionSettings from "./components/ConnectionSettings";
 import DocumentsArea, { type DocTarget, type StarView } from "./components/DocumentsArea";
 import DocSidePanel from "./components/DocSidePanel";
 import AppPanel from "./components/AppPanel";
-import { usePinnedApps, useReconcilePins } from "./hooks/usePinnedApps";
-import { pinsKey } from "./state/pinnedApps";
+import { PinnedAppsProvider, usePinnedAppsContext } from "./state/pinnedAppsContext";
 import Splitter from "./components/workflow/Splitter";
-import { foldTranscript, type DocumentOpenTarget, type SurfaceItem } from "./chat";
-import { surfacesOf } from "./chat/lib/eventReducer";
+import type { DocumentOpenTarget, SurfaceItem } from "./chat";
 import Sidebar, { type SidebarView } from "./components/Sidebar";
 import Chat from "./chat/Chat";
 import AgentPortfolioGrid from "./components/agentchat/AgentPortfolioGrid";
@@ -115,7 +113,7 @@ function ChatArea({ onOpenInDocuments }: { onOpenInDocuments?: (t: DocTarget) =>
   const paneRef = useRef<HTMLDivElement>(null);
 
   // Pages pinned to the app panel, across every chat of this sign-in.
-  const pinned = usePinnedApps(pinsKey(settings?.baseUrl ?? "", principal));
+  const pinned = usePinnedAppsContext();
   const pinnedIds = useMemo(() => pinned.pins.map((p) => p.exposureId), [pinned.pins]);
   const activeAgent = active?.baseAgent || undefined;
   const { pin: pinApp, unpin: unpinApp } = pinned;
@@ -125,23 +123,6 @@ function ChatArea({ onOpenInDocuments }: { onOpenInDocuments?: (t: DocTarget) =>
       else if (activeId) pinApp(surface, activeId, activeAgent);
     },
     [pinApp, unpinApp, activeId, activeAgent],
-  );
-  const sessionOf = useCallback(
-    (conversationId: string) => conversations.find((c) => c.id === conversationId)?.sessionId,
-    [conversations],
-  );
-  useReconcilePins(
-    pinsKey(settings?.baseUrl ?? "", principal),
-    pinned.pins,
-    pinned.apply,
-    useCallback(
-      async (conversationId: string) => {
-        const sessionId = sessionOf(conversationId);
-        if (!settings || !sessionId) return null;
-        return surfacesOf(foldTranscript(await getClient(settings, signIn).getTranscript(sessionId)));
-      },
-      [sessionOf, settings, signIn],
-    ),
   );
   const [appPanelWidth, setAppPanelWidth] = useState(initialAppPanelWidth);
   const [appPanelCollapsed, setAppPanelCollapsed] = useState(initialAppPanelCollapsed);
@@ -236,6 +217,8 @@ function ChatArea({ onOpenInDocuments }: { onOpenInDocuments?: (t: DocTarget) =>
           )}
           <AppPanel
             pins={pinned.pins}
+            host={pinned.host}
+            onClosed={pinned.apply}
             width={appPanelWidth}
             collapsed={appPanelCollapsed}
             onCollapsedChange={setAppPanelCollapsed}
@@ -369,34 +352,36 @@ function AppShell() {
     view === "chat" || view === "access" || capabilities.views[view] ? view : "chat";
   return (
     <ConversationsProvider>
-      <ActiveChatProvider>
-        <div className="app-shell">
-          <Sidebar view={shown} onViewChange={changeView} />
-          {devBoard ? (
-            <BoardArea />
-          ) : shown === "library" ? (
-            <LibraryArea />
-          ) : shown === "documents" ? (
-            <DocumentsArea target={docTarget} starView={starView} onClearTarget={() => setDocTarget(undefined)} />
-          ) : shown === "memory" ? (
-            <MemoryArea />
-          ) : shown === "boards" ? (
-            <BoardsArea onOpenUniverse={capabilities.views.documents ? openStarView : undefined} />
-          ) : shown === "workflow" ? (
-            <WorkflowArea />
-          ) : shown === "canvas" ? (
-            <CanvasArea onOpenDocument={capabilities.views.documents ? openDocument : undefined} />
-          ) : shown === "users" ? (
-            <PendingApprovals />
-          ) : shown === "apps" ? (
-            <AppClients />
-          ) : shown === "access" ? (
-            <MyAccess />
-          ) : (
-            <ChatArea onOpenInDocuments={capabilities.views.documents ? openDocument : undefined} />
-          )}
-        </div>
-      </ActiveChatProvider>
+      <PinnedAppsProvider>
+        <ActiveChatProvider>
+          <div className="app-shell">
+            <Sidebar view={shown} onViewChange={changeView} />
+            {devBoard ? (
+              <BoardArea />
+            ) : shown === "library" ? (
+              <LibraryArea />
+            ) : shown === "documents" ? (
+              <DocumentsArea target={docTarget} starView={starView} onClearTarget={() => setDocTarget(undefined)} />
+            ) : shown === "memory" ? (
+              <MemoryArea />
+            ) : shown === "boards" ? (
+              <BoardsArea onOpenUniverse={capabilities.views.documents ? openStarView : undefined} />
+            ) : shown === "workflow" ? (
+              <WorkflowArea />
+            ) : shown === "canvas" ? (
+              <CanvasArea onOpenDocument={capabilities.views.documents ? openDocument : undefined} />
+            ) : shown === "users" ? (
+              <PendingApprovals />
+            ) : shown === "apps" ? (
+              <AppClients />
+            ) : shown === "access" ? (
+              <MyAccess />
+            ) : (
+              <ChatArea onOpenInDocuments={capabilities.views.documents ? openDocument : undefined} />
+            )}
+          </div>
+        </ActiveChatProvider>
+      </PinnedAppsProvider>
     </ConversationsProvider>
   );
 }

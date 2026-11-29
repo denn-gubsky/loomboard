@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { SurfaceItem } from "../chat";
+import { holdSurfaceLease, type SurfaceItem } from "../chat";
 import {
   addPin,
   applySurface,
+  closedSurfaceOf,
+  exposureReaderOf,
   loadPins,
   removePin,
   savePins,
@@ -43,36 +45,85 @@ export function usePinnedApps(key: string): PinnedApps {
   return { pins, pin, unpin, apply };
 }
 
-/** Bring live pins up to date from their chats' transcripts, once per list.
- *  A page closed by an idle sweep or by its run's end is written to the
- *  transcript only, so a pin restored after a reload would otherwise stay
- *  "live" until its chat is opened again. `surfacesOf(conversationId)` reads
- *  one chat's pages; a chat it cannot read is skipped. */
+/** Bring live pins up to date once per list (after a reload or a switch of
+ *  sign-in): a page that closed while loomboard was not watching would
+ *  otherwise stay "live". `check` answers for the live pins; a failure leaves
+ *  them as they were. */
 export function useReconcilePins(
   key: string,
   pins: readonly PinnedApp[],
   apply: (s: SurfaceItem) => void,
-  surfacesOf: (conversationId: string) => Promise<SurfaceItem[] | null>,
+  check: (live: readonly PinnedApp[]) => Promise<SurfaceItem[]>,
 ): void {
   const done = useRef<string | null>(null);
   useEffect(() => {
     if (done.current === key) return;
     done.current = key;
-    const chats = Array.from(new Set(pins.filter((p) => p.state === "live").map((p) => p.conversationId)));
+    const live = pins.filter((p) => p.state === "live");
+    if (live.length === 0) return;
     let cancelled = false;
-    for (const id of chats) {
-      surfacesOf(id)
-        .then((found) => {
-          if (!cancelled) for (const s of found ?? []) apply(s);
-        })
-        .catch(() => {
-          // The chat's session is gone or unreadable: the pin keeps what it knew.
-        });
-    }
+    check(live).then(
+      (found) => {
+        if (!cancelled) for (const s of found) apply(s);
+      },
+      () => {
+        // Nothing could be read: the pins keep what they knew.
+      },
+    );
     return () => {
       cancelled = true;
     };
-    // Once per list: later news reaches the pins through the open chat.
+    // Once per list: later news reaches the pins through the open chat and
+    // the pins' leases.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
+}
+
+/** Keep every live pin's page leased while it is pinned (loomcycle RFC HI),
+ *  whether or not the app panel is on screen: a pinned app stays open as long
+ *  as the user keeps it. Unpinning lets go of the lease. A lease that finds
+ *  its page gone closes the pin, with the reason when loomcycle has it. */
+export function usePinLeases(client: unknown, pins: readonly PinnedApp[], apply: (s: SurfaceItem) => void): void {
+  const held = useRef(new Map<string, () => void>());
+  const applyRef = useRef(apply);
+  applyRef.current = apply;
+  const live = pins.filter((p) => p.state === "live");
+  const liveKey = live.map((p) => `${p.exposureId}\u0000${p.kind}`).join("\n");
+
+  useEffect(() => {
+    const map = held.current;
+    return () => {
+      for (const release of map.values()) release();
+      map.clear();
+    };
+  }, [client]);
+
+  useEffect(() => {
+    if (!client) return;
+    const want = new Map(
+      liveKey
+        ? liveKey.split("\n").map((s) => {
+            const [exposureId, kind] = s.split("\u0000");
+            return [exposureId, { exposureId, kind: kind as PinnedApp["kind"] }] as const;
+          })
+        : [],
+    );
+    const map = held.current;
+    for (const [id, release] of map) {
+      if (!want.has(id)) {
+        release();
+        map.delete(id);
+      }
+    }
+    for (const [id, pin] of want) {
+      if (map.has(id)) continue;
+      map.set(
+        id,
+        holdSurfaceLease(client, id, (s) => {
+          if (s.status !== "gone") return;
+          void closedSurfaceOf(exposureReaderOf(client), pin).then((closed) => applyRef.current(closed));
+        }),
+      );
+    }
+  }, [client, liveKey]);
 }
