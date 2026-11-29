@@ -2,6 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
 import { isTauri } from "./lib/proxyMode";
+import "./lib/pdfWorker";
 import "./index.css";
 import "./chat/styles.css";
 import "@loomcycle/library/styles.css";
