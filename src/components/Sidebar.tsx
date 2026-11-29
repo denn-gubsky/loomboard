@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 import {
   AppWindow,
   Brain,
@@ -20,6 +20,7 @@ import {
 import { useConnection } from "../state/connection";
 import { accessSummary, tokenKindLabel, type GatedView } from "../lib/capabilities";
 import { useTheme } from "../hooks/useTheme";
+import { NAV_HEIGHT_STEP, clampNavHeight, loadNavHeight, saveNavHeight } from "../lib/sidebarSplit";
 import NewChatButton from "./NewChatButton";
 import ConversationList from "./ConversationList";
 // The wordmark ships in two fills (dark UI wants the white one, light the black);
@@ -78,6 +79,42 @@ export default function Sidebar({ view, onViewChange }: Props) {
     return () => document.removeEventListener("keydown", onKey);
   }, [confirmingLogout]);
 
+  // The menu's height above the chat list, set with the splitter between them.
+  // Null: the whole menu. Only the Chats view applies it; the other views have
+  // no list below the menu to make room for.
+  const [navHeight, setNavHeight] = useState(loadNavHeight);
+  const navRef = useRef<HTMLElement>(null);
+  const drag = useRef<{ y: number; height: number } | null>(null);
+
+  function resizeNav(height: number) {
+    const nav = navRef.current;
+    if (!nav) return;
+    const next = clampNavHeight(height, nav.scrollHeight);
+    setNavHeight(next);
+    saveNavHeight(next);
+  }
+  function onSplitDown(e: ReactPointerEvent<HTMLDivElement>) {
+    if (e.button !== 0 || !navRef.current) return;
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    drag.current = { y: e.clientY, height: navRef.current.getBoundingClientRect().height };
+  }
+  function onSplitMove(e: ReactPointerEvent<HTMLDivElement>) {
+    if (drag.current) resizeNav(drag.current.height + e.clientY - drag.current.y);
+  }
+  function onSplitKey(e: ReactKeyboardEvent<HTMLDivElement>) {
+    const nav = navRef.current;
+    if (!nav) return;
+    const height = nav.getBoundingClientRect().height;
+    if (e.key === "ArrowUp") resizeNav(height - NAV_HEIGHT_STEP);
+    else if (e.key === "ArrowDown") resizeNav(height + NAV_HEIGHT_STEP);
+    else if (e.key === "Home") resizeNav(0);
+    else if (e.key === "End") resizeNav(nav.scrollHeight);
+    else return;
+    e.preventDefault();
+  }
+  const split = view === "chat" && navHeight !== null;
+
   function toggleCollapsed() {
     setCollapsed((c) => {
       const next = !c;
@@ -112,7 +149,11 @@ export default function Sidebar({ view, onViewChange }: Props) {
         </button>
       </div>
 
-      <nav className="side-nav">
+      <nav
+        ref={navRef}
+        className={split ? "side-nav split" : "side-nav"}
+        style={split ? { height: navHeight } : undefined}
+      >
         <button
           className={view === "chat" ? "side-nav-btn active" : "side-nav-btn"}
           onClick={() => onViewChange("chat")}
@@ -143,6 +184,23 @@ export default function Sidebar({ view, onViewChange }: Props) {
 
       {view === "chat" ? (
         <>
+          <div
+            className="side-split"
+            role="separator"
+            aria-orientation="horizontal"
+            aria-label="Resize the menu above the chat list"
+            title="Drag to give the chat list more room; double-click to show the whole menu"
+            tabIndex={0}
+            onPointerDown={onSplitDown}
+            onPointerMove={onSplitMove}
+            onPointerUp={() => (drag.current = null)}
+            onLostPointerCapture={() => (drag.current = null)}
+            onDoubleClick={() => {
+              setNavHeight(null);
+              saveNavHeight(null);
+            }}
+            onKeyDown={onSplitKey}
+          />
           <NewChatButton />
           <ConversationList collapsed={collapsed} />
         </>
