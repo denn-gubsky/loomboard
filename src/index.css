@@ -606,6 +606,40 @@ button {
   color: var(--text);
   border-color: var(--accent-dim);
 }
+/* The menu cut short by the splitter scrolls inside its own height. */
+.side-nav.split {
+  flex: none;
+  overflow-y: auto;
+}
+/* The splitter between the menu and the chat list: a thin rule with a taller
+   grab area. The sidebar's gap is pulled back around it so it adds no space. */
+.side-split {
+  flex: none;
+  height: 9px;
+  margin: -0.35rem 0;
+  cursor: row-resize;
+  touch-action: none;
+  position: relative;
+}
+.side-split::after {
+  content: "";
+  position: absolute;
+  left: 0.4rem;
+  right: 0.4rem;
+  top: 4px;
+  height: 1px;
+  background: var(--border);
+}
+.side-split:hover::after,
+.side-split:focus-visible::after {
+  height: 3px;
+  top: 3px;
+  border-radius: 2px;
+  background: var(--accent-dim);
+}
+.side-split:focus-visible {
+  outline: none;
+}
 /* pushes the footer down when the conversation list isn't shown (library view) */
 .side-fill {
   flex: 1;
