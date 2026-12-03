@@ -60,3 +60,19 @@ describe("MetricsHud — the gauge denominator", () => {
     expect(container.textContent).not.toContain("transcript");
   });
 });
+
+describe("MetricsHud — what the host shows", () => {
+  it("shows the serving model without the metrics", () => {
+    const { container } = render(<MetricsHud {...base} metrics={metrics} showMetrics={false} />);
+    expect(container.textContent).toContain("ollama-local/qwen3.8:latest");
+    expect(container.textContent).not.toContain("318k");
+    expect(container.textContent).not.toContain("%");
+  });
+
+  it("shows the metrics without the serving model", () => {
+    const { container } = render(<MetricsHud {...base} metrics={metrics} showModel={false} />);
+    expect(container.textContent).not.toContain("qwen3.8");
+    expect(container.textContent).toContain("318k");
+    expect(screen.getByText(/91%/)).toBeTruthy();
+  });
+});
