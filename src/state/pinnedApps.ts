@@ -1,4 +1,5 @@
 import type { SurfaceItem } from "../chat";
+import { en, type AppMessages } from "../i18n/en";
 
 // Workspace pages the user pinned to the app panel beside the chat (workspace
 // apps plan, D2). An exposure id names one user's page on one runtime, so the
@@ -196,10 +197,15 @@ export async function checkPinsByTranscripts(
 
 /** When a live pin's page would close for want of use, in words. Without a
  *  lease (loomcycle RFC HI) nothing keeps it open, so the time is honest. */
-export function describePinDeadline(pin: Pick<PinnedApp, "state" | "expiresAt">, now: number): string | null {
+export function describePinDeadline(
+  pin: Pick<PinnedApp, "state" | "expiresAt">,
+  now: number,
+  t: AppMessages = en,
+  locale?: string,
+): string | null {
   if (pin.state !== "live" || !pin.expiresAt) return null;
   const at = Date.parse(pin.expiresAt);
   if (Number.isNaN(at)) return null;
-  const time = new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-  return at > now ? `Closes at ${time} unless it is used.` : `Its idle deadline passed at ${time}; it may have closed.`;
+  const time = new Date(at).toLocaleTimeString(locale ? [locale] : [], { hour: "2-digit", minute: "2-digit" });
+  return at > now ? t.apps.closesAt(time) : t.apps.deadlinePassed(time);
 }

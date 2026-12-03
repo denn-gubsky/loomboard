@@ -1,5 +1,18 @@
 import type { Conversation } from "../state/conversations";
 import type { HistoryChat, HistoryChatStatus } from "./historyTypes";
+import { en, type AppMessages } from "../i18n/en";
+
+// The titles a chat carries until it gets its own. They are stored as written
+// here, in English, because the chat compares "New chat" to know when to name
+// a conversation from its first message; only the display translates them.
+const PLACEHOLDER_TITLES = { "New chat": "newChat", Chat: "chat", "Untitled chat": "untitled" } as const;
+
+/** A chat's title as shown: a placeholder title in the app's language, any
+ *  other title as it is. */
+export function displayTitle(title: string, t: AppMessages = en): string {
+  const key = PLACEHOLDER_TITLES[title as keyof typeof PLACEHOLDER_TITLES];
+  return key ? t.chats[key] : title;
+}
 
 // Merge the server-side History chat list with the local conversation store into
 // one display list for the left panel. Rules:

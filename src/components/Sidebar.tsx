@@ -20,6 +20,8 @@ import {
 import { useConnection } from "../state/connection";
 import { accessSummary, tokenKindLabel, type GatedView } from "../lib/capabilities";
 import { useTheme } from "../hooks/useTheme";
+import { LOCALE_NAMES, useAppI18n } from "../i18n";
+import { APP_LOCALES, type AppLocale } from "../state/locale";
 import { NAV_HEIGHT_STEP, clampNavHeight, loadNavHeight, saveNavHeight } from "../lib/sidebarSplit";
 import NewChatButton from "./NewChatButton";
 import ConversationList from "./ConversationList";
@@ -37,15 +39,16 @@ interface Props {
   onViewChange: (view: SidebarView) => void;
 }
 
-const GATED: { view: GatedView; label: string; title: string; Icon: LucideIcon }[] = [
-  { view: "library", label: "Library", title: "Library", Icon: LibraryIcon },
-  { view: "documents", label: "Documents", title: "Documents", Icon: FolderTree },
-  { view: "memory", label: "Memory", title: "Memory", Icon: Brain },
-  { view: "boards", label: "Boards", title: "Boards", Icon: LayoutGrid },
-  { view: "workflow", label: "Workflow", title: "Workflow", Icon: Workflow },
-  { view: "canvas", label: "Canvas", title: "Canvas — edit a team's workflow graph", Icon: Share2 },
-  { view: "users", label: "Approvals", title: "Approvals — people waiting to be let in", Icon: UserCheck },
-  { view: "apps", label: "Apps", title: "Apps — the apps loomcycle signs people in for", Icon: AppWindow },
+// Labels and titles come from the pack, keyed by view.
+const GATED: { view: GatedView; Icon: LucideIcon }[] = [
+  { view: "library", Icon: LibraryIcon },
+  { view: "documents", Icon: FolderTree },
+  { view: "memory", Icon: Brain },
+  { view: "boards", Icon: LayoutGrid },
+  { view: "workflow", Icon: Workflow },
+  { view: "canvas", Icon: Share2 },
+  { view: "users", Icon: UserCheck },
+  { view: "apps", Icon: AppWindow },
 ];
 
 const COLLAPSE_KEY = "loomboard.sidebarCollapsed";
@@ -61,6 +64,7 @@ function loadCollapsed(): boolean {
 export default function Sidebar({ view, onViewChange }: Props) {
   const { principal, capabilities, disconnect, signIn } = useConnection();
   const { theme, toggle } = useTheme();
+  const { t, locale, setLocale } = useAppI18n();
   // Read synchronously on first render so there's no expand→collapse flash.
   const [collapsed, setCollapsed] = useState(loadCollapsed);
   // Log out is one click away from wiping the stored bearer, and the only way
@@ -142,8 +146,8 @@ export default function Sidebar({ view, onViewChange }: Props) {
         <button
           className="btn-ghost sm collapse-btn"
           onClick={toggleCollapsed}
-          title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          title={collapsed ? t.sidebar.expand : t.sidebar.collapse}
+          aria-label={collapsed ? t.sidebar.expand : t.sidebar.collapse}
         >
           {collapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
         </button>
@@ -157,28 +161,31 @@ export default function Sidebar({ view, onViewChange }: Props) {
         <button
           className={view === "chat" ? "side-nav-btn active" : "side-nav-btn"}
           onClick={() => onViewChange("chat")}
-          title="Chats"
+          title={t.nav.chat.title}
         >
-          <MessageSquare size={16} /> <span className="label">Chats</span>
+          <MessageSquare size={16} /> <span className="label">{t.nav.chat.label}</span>
         </button>
         {/* Only the views loomcycle says this principal can reach: the rest
             would only get 403s. */}
-        {GATED.filter((g) => capabilities.views[g.view]).map(({ view: v, label, title, Icon }) => (
-          <button
-            key={v}
-            className={view === v ? "side-nav-btn active" : "side-nav-btn"}
-            onClick={() => onViewChange(v)}
-            title={title}
-          >
-            <Icon size={16} /> <span className="label">{label}</span>
-          </button>
-        ))}
+        {GATED.filter((g) => capabilities.views[g.view]).map(({ view: v, Icon }) => {
+          const { label, title } = t.nav[v];
+          return (
+            <button
+              key={v}
+              className={view === v ? "side-nav-btn active" : "side-nav-btn"}
+              onClick={() => onViewChange(v)}
+              title={title}
+            >
+              <Icon size={16} /> <span className="label">{label}</span>
+            </button>
+          );
+        })}
         <button
           className={view === "access" ? "side-nav-btn active" : "side-nav-btn"}
           onClick={() => onViewChange("access")}
-          title="My access — how you are connected and what your access rules allow"
+          title={t.nav.access.title}
         >
-          <ShieldCheck size={16} /> <span className="label">My access</span>
+          <ShieldCheck size={16} /> <span className="label">{t.nav.access.label}</span>
         </button>
       </nav>
 
@@ -188,8 +195,8 @@ export default function Sidebar({ view, onViewChange }: Props) {
             className="side-split"
             role="separator"
             aria-orientation="horizontal"
-            aria-label="Resize the menu above the chat list"
-            title="Drag to give the chat list more room; double-click to show the whole menu"
+            aria-label={t.sidebar.resizeMenu}
+            title={t.sidebar.resizeMenuTitle}
             tabIndex={0}
             onPointerDown={onSplitDown}
             onPointerMove={onSplitMove}
@@ -210,41 +217,53 @@ export default function Sidebar({ view, onViewChange }: Props) {
 
       <div className="sidebar-foot">
         {!collapsed && (
-          <div className="who" title={accessSummary(principal, signIn !== null)}>
+          <div className="who" title={accessSummary(principal, signIn !== null, t)}>
             <strong>
               {principal?.subject ?? "—"}
-              {tokenKindLabel(principal) && (
-                <span className="who-kind">{tokenKindLabel(principal)}</span>
+              {tokenKindLabel(principal, t) && (
+                <span className="who-kind">{tokenKindLabel(principal, t)}</span>
               )}
             </strong>
             <span>{principal?.tenant_id}</span>
           </div>
         )}
+        <label className="lang-select" title={t.sidebar.language}>
+          <span aria-hidden>{locale.toUpperCase()}</span>
+          <select
+            value={locale}
+            onChange={(e) => setLocale(e.target.value as AppLocale)}
+            aria-label={t.sidebar.language}
+          >
+            {APP_LOCALES.map((l) => (
+              <option key={l} value={l}>
+                {LOCALE_NAMES[l]}
+              </option>
+            ))}
+          </select>
+        </label>
         <button
           className="btn-ghost sm"
           onClick={toggle}
-          title={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
-          aria-label="Toggle color theme"
+          title={theme === "dark" ? t.sidebar.toLight : t.sidebar.toDark}
+          aria-label={t.sidebar.toggleTheme}
         >
           {theme === "dark" ? <Sun size={15} /> : <Moon size={15} />}
         </button>
         <button
           className="btn-ghost sm"
           onClick={() => setConfirmingLogout(true)}
-          title="Log out"
-          aria-label="Log out"
+          title={t.sidebar.logOut}
+          aria-label={t.sidebar.logOut}
           aria-expanded={confirmingLogout}
         >
           <LogOut size={15} />
         </button>
 
         {confirmingLogout && (
-          <div className="logout-confirm" role="dialog" aria-label="Confirm log out">
-            <p className="logout-confirm-title">Log out?</p>
+          <div className="logout-confirm" role="dialog" aria-label={t.sidebar.confirmLogOut}>
+            <p className="logout-confirm-title">{t.sidebar.logOutQuestion}</p>
             <p className="logout-confirm-note">
-              {signIn
-                ? "This ends loomboard's sign-in on loomcycle — your loomcycle web session is not affected."
-                : "This clears the saved connection — you'll need your loomcycle token to sign back in."}
+              {signIn ? t.sidebar.logOutSignIn : t.sidebar.logOutToken}
             </p>
             <div className="logout-confirm-actions">
               {/* Cancel takes focus: on a destructive prompt, a stray Enter should
@@ -255,10 +274,10 @@ export default function Sidebar({ view, onViewChange }: Props) {
                 autoFocus
                 onClick={() => setConfirmingLogout(false)}
               >
-                Cancel
+                {t.common.cancel}
               </button>
               <button type="button" className="logout-confirm-go" onClick={disconnect}>
-                Log out
+                {t.sidebar.logOut}
               </button>
             </div>
           </div>

@@ -3,6 +3,7 @@ import { AlertTriangle, HelpCircle, type LucideIcon } from "lucide-react";
 import type { TileDisplayState } from "../../lib/runStates";
 import type { PreviewLine } from "../../lib/tilePreview";
 import AgentChatPreview from "./AgentChatPreview";
+import { useAppI18n } from "../../i18n";
 
 // The compact agent-chat view — the parameterized tile object. Purely
 // presentational: identity params (agentName / Icon / accentColor) + the derived
@@ -24,15 +25,6 @@ export interface AgentChatTileProps {
   onOpen: () => void;
 }
 
-const STATE_LABEL: Record<TileDisplayState, string> = {
-  running: "running",
-  needs_input: "needs input",
-  done: "done",
-  failed: "failed",
-  cancelled: "cancelled",
-  idle: "idle",
-};
-
 export default function AgentChatTile({
   agentName,
   Icon,
@@ -45,6 +37,8 @@ export default function AgentChatTile({
   questionPriority,
   onOpen,
 }: AgentChatTileProps) {
+  const { t } = useAppI18n();
+  const stateLabel = t.tiles.states[state];
   // The accent tints the avatar + a subtle card wash + the left rail, all from
   // one custom property so a color override recolors the whole tile.
   const style = { "--tile-accent": accentColor } as CSSProperties;
@@ -63,7 +57,7 @@ export default function AgentChatTile({
       }}
       role="button"
       tabIndex={0}
-      title={`${agentName} — ${STATE_LABEL[state]}`}
+      title={`${agentName} — ${stateLabel}`}
     >
       <div className="act-head">
         <span className="act-avatar" aria-hidden>
@@ -75,7 +69,7 @@ export default function AgentChatTile({
 
       <AgentChatPreview
         lines={preview}
-        placeholder={loadingPreview ? "loading…" : STATE_LABEL[state]}
+        placeholder={loadingPreview ? t.tiles.loading : stateLabel}
       />
 
       {(question || alert) && (

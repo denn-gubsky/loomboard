@@ -108,3 +108,14 @@ describe("isChatAgent", () => {
     expect(isChatAgent("mychat/thing")).toBe(false); // the prefix must be the path root
   });
 });
+
+describe("displayTitle", () => {
+  it("shows a placeholder title in the app's language and keeps a real one", async () => {
+    const { displayTitle } = await import("./chatIndex");
+    const { ru } = await import("../i18n/ru");
+    expect(displayTitle("New chat", ru)).toBe("Новый чат");
+    expect(displayTitle("Untitled chat", ru)).toBe("Чат без названия");
+    expect(displayTitle("Quarterly plan", ru)).toBe("Quarterly plan");
+    expect(displayTitle("New chat")).toBe("New chat");
+  });
+});

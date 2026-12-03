@@ -31,6 +31,7 @@ import PendingApprovals from "./components/PendingApprovals";
 import MyAccess from "./components/MyAccess";
 import AppClients from "./components/AppClients";
 import { appVoice } from "./lib/voice";
+import { AppLocaleProvider, useAppI18n } from "./i18n";
 
 // The linked-document panel beside the chat: its width is the reader's own,
 // kept between sessions; the chat keeps at least CHAT_MIN.
@@ -73,6 +74,7 @@ function initialDocPanelWidth(): number {
 
 function ChatArea({ onOpenInDocuments }: { onOpenInDocuments?: (t: DocTarget) => void }) {
   const { settings, principal, signIn, capabilities } = useConnection();
+  const { t, locale } = useAppI18n();
   const { conversations, active, update, select } = useConversations();
   const { setStatus, recap, showAllAgents } = useActiveChat();
   // Agents the user has run before — suggestions for the picker's free-text
@@ -145,7 +147,7 @@ function ChatArea({ onOpenInDocuments }: { onOpenInDocuments?: (t: DocTarget) =>
       <section className="chat-pane empty">
         <div className="chat-empty">
           <h2>loomboard</h2>
-          <p>Start a new chat or pick one from the sidebar.</p>
+          <p>{t.shell.emptyChat}</p>
         </div>
       </section>
     );
@@ -158,6 +160,7 @@ function ChatArea({ onOpenInDocuments }: { onOpenInDocuments?: (t: DocTarget) =>
       <div className="chat-split-pane__chat">
         <Chat
           voice={appVoice}
+          locale={locale}
           // Remount per conversation: a fresh useChat per chat tears the previous
           // run down cleanly. Without this the one reused instance leaks the prior
           // chat's session/run onto the newly-selected conversation (the persist
@@ -188,7 +191,7 @@ function ChatArea({ onOpenInDocuments }: { onOpenInDocuments?: (t: DocTarget) =>
             min={DOC_PANEL_MIN}
             max={Math.max(DOC_PANEL_MIN, (paneRef.current?.clientWidth ?? window.innerWidth) - CHAT_MIN)}
             invert
-            label="Resize the document panel"
+            label={t.shell.resizeDocPanel}
           />
           <DocSidePanel
             connection={connection}
@@ -212,7 +215,7 @@ function ChatArea({ onOpenInDocuments }: { onOpenInDocuments?: (t: DocTarget) =>
                 (paneRef.current?.clientWidth ?? window.innerWidth) - CHAT_MIN - (shown ? panelWidth : 0),
               )}
               invert
-              label="Resize the app panel"
+              label={t.shell.resizeAppPanel}
             />
           )}
           <AppPanel
@@ -388,12 +391,13 @@ function AppShell() {
 
 function Shell() {
   const { status } = useConnection();
+  const { t } = useAppI18n();
 
   if (status === "connecting") {
     return (
       <div className="splash">
         <Loader2 className="spin" size={22} />
-        <span>Connecting to loomcycle…</span>
+        <span>{t.shell.connecting}</span>
       </div>
     );
   }
@@ -407,8 +411,10 @@ function Shell() {
 
 export default function App() {
   return (
-    <ConnectionProvider>
-      <Shell />
-    </ConnectionProvider>
+    <AppLocaleProvider>
+      <ConnectionProvider>
+        <Shell />
+      </ConnectionProvider>
+    </AppLocaleProvider>
   );
 }

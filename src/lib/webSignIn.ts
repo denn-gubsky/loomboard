@@ -2,6 +2,7 @@ import type { OAuthTokenSet } from "@loomcycle/client";
 import { savePendingSignIn, takePendingSignIn } from "../state/signInStore";
 import { CALLBACK_PATH, beginSignIn, completeSignIn, oauthFor } from "./appSignIn";
 import { blankBaseUrlMeans, transportFor } from "./buildConnection";
+import { en, type AppMessages } from "../i18n/en";
 
 // The web SPA's sign-in: a full-page redirect to loomcycle's authorize page and
 // back to CALLBACK_PATH on this origin. The verifier and state wait in this
@@ -17,12 +18,10 @@ type Loc = Pick<Location, "protocol" | "hostname" | "origin" | "port" | "pathnam
  *  localhost may resolve elsewhere), so a page at http://localhost must be
  *  reopened at 127.0.0.1 — on the same port, which the loopback registration
  *  matches whatever it is. */
-export function webRedirectUri(loc: Loc): { uri: string } | { problem: string } {
+export function webRedirectUri(loc: Loc, t: AppMessages = en): { uri: string } | { problem: string } {
   if (loc.protocol === "http:" && loc.hostname === "localhost") {
     const port = loc.port ? `:${loc.port}` : "";
-    return {
-      problem: `Sign-in over plain http needs a loopback address loomcycle accepts: open loomboard at http://127.0.0.1${port}/ instead of localhost.`,
-    };
+    return { problem: t.signIn.useLoopback(`http://127.0.0.1${port}/`) };
   }
   return { uri: `${loc.origin}${CALLBACK_PATH}` };
 }
@@ -36,9 +35,9 @@ export function isWebCallback(loc: Pick<Location, "pathname">): boolean {
  *  if the server's issuer is on the Base URL's origin. */
 export async function startWebSignIn(
   baseUrl: string,
-  deps: { storage: Storage; assign: (url: string) => void; loc: Loc },
+  deps: { storage: Storage; assign: (url: string) => void; loc: Loc; t?: AppMessages },
 ): Promise<void> {
-  const r = webRedirectUri(deps.loc);
+  const r = webRedirectUri(deps.loc, deps.t);
   if ("problem" in r) throw new Error(r.problem);
   const { url, pending } = await beginSignIn(
     oauthFor(transportFor(baseUrl)),
@@ -58,11 +57,12 @@ export async function finishWebSignIn(deps: {
   storage: Storage;
   href: string;
   replaceState: (path: string) => void;
+  t?: AppMessages;
 }): Promise<{ baseUrl: string; tokens: OAuthTokenSet }> {
   deps.replaceState("/");
   const pending = takePendingSignIn(deps.storage);
   if (!pending) {
-    throw new Error("No sign-in was started in this tab, or it already finished. Sign in again.");
+    throw new Error((deps.t ?? en).signIn.noPending);
   }
   const tokens = await completeSignIn(transportFor(pending.baseUrl), pending, deps.href);
   return { baseUrl: pending.baseUrl, tokens };

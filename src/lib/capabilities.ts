@@ -1,5 +1,6 @@
 import type { WhoamiResponse } from "@loomcycle/client";
 import type { ServerCapabilities } from "@loomcycle/library";
+import { en, type AppMessages } from "../i18n/en";
 
 // What the connected principal can reach. loomcycle answers that itself
 // (RFC EZ §4): GET /v1/_me `effective.surfaces` says, per Web UI page, whether
@@ -75,25 +76,27 @@ export function deriveCapabilities(p: WhoamiResponse | null): Capabilities {
 /** How the principal is connected and which access rules apply, one line
  *  each — the sidebar badge's tooltip. `signedIn` is whether loomboard holds a
  *  "Sign in with loomcycle" session rather than a pasted token. */
-export function accessSummary(p: WhoamiResponse | null, signedIn: boolean): string {
+export function accessSummary(p: WhoamiResponse | null, signedIn: boolean, t: AppMessages = en): string {
   if (!p) return "";
-  const lines = [signedIn ? "Signed in with loomcycle" : "Connected with a token"];
-  if (p.auth?.gate) lines.push(`Sign-in option: ${p.auth.gate}`);
+  const a = t.access;
+  const lines = [signedIn ? a.signedIn : a.connectedWithToken];
+  if (p.auth?.gate) lines.push(a.signInOption(p.auth.gate));
   if (p.acl_mode) {
-    lines.push(`Access rules: ${p.acl_mode}${p.acl_version !== undefined ? ` (v${p.acl_version})` : ""}`);
+    lines.push(a.accessRules(`${p.acl_mode}${p.acl_version !== undefined ? ` (v${p.acl_version})` : ""}`));
   }
-  if (p.groups?.length) lines.push(`Groups: ${p.groups.join(", ")}`);
+  if (p.groups?.length) lines.push(a.groups(p.groups.join(", ")));
   return lines.join("\n");
 }
 
 /** Short label for the connected identity's kind — for the sidebar badge. */
-export function tokenKindLabel(p: WhoamiResponse | null): string {
+export function tokenKindLabel(p: WhoamiResponse | null, t: AppMessages = en): string {
   if (!p) return "";
-  if (p.open_mode) return "open";
-  if (p.is_admin) return "admin";
-  if (p.scopes?.includes("substrate:tenant")) return "operator";
-  if (p.scopes?.includes("substrate:user")) return "isolated";
-  return "user";
+  const k = t.access.kinds;
+  if (p.open_mode) return k.open;
+  if (p.is_admin) return k.admin;
+  if (p.scopes?.includes("substrate:tenant")) return k.operator;
+  if (p.scopes?.includes("substrate:user")) return k.isolated;
+  return k.user;
 }
 
 // The runtime posture loomcycle advertises on /v1/_me alongside the principal

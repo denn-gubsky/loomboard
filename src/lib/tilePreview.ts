@@ -1,4 +1,5 @@
 import type { ChatMessage, MessagePart } from "../chat";
+import { en, type AppMessages } from "../i18n/en";
 
 // Turn the message view model into a few compact lines for a tiny tile preview —
 // "just enough to show something is happening here." Deliberately lossy: no
@@ -19,20 +20,20 @@ function truncate(s: string, max: number): string {
   return s.length > max ? s.slice(0, max - 1) + "…" : s;
 }
 
-function partToLine(p: MessagePart, maxChars: number): Omit<PreviewLine, "role"> | null {
+function partToLine(p: MessagePart, maxChars: number, t: AppMessages): Omit<PreviewLine, "role"> | null {
   switch (p.type) {
     case "text": {
       const t = collapse(p.text);
       return t ? { kind: "text", text: truncate(t, maxChars) } : null;
     }
     case "thinking":
-      return { kind: "thinking", text: "thinking…" };
+      return { kind: "thinking", text: t.tiles.thinking };
     case "tool":
       return { kind: "tool", text: p.call.name };
     case "notice":
       return { kind: "notice", text: truncate(collapse(p.text), maxChars) };
     case "surface":
-      return { kind: "tool", text: truncate(`page: ${p.surface.title || "untitled"}`, maxChars) };
+      return { kind: "tool", text: truncate(t.tiles.page(p.surface.title || t.tiles.untitledPage), maxChars) };
   }
 }
 
@@ -43,6 +44,7 @@ export function previewFromMessages(
   messages: ChatMessage[],
   maxLines = 3,
   maxChars = 140,
+  t: AppMessages = en,
 ): PreviewLine[] {
   const all: PreviewLine[] = [];
   for (const m of messages) {
@@ -51,7 +53,7 @@ export function previewFromMessages(
       if (t) all.push({ role: "user", kind: "text", text: truncate(t, maxChars) });
     } else {
       for (const p of m.parts) {
-        const line = partToLine(p, maxChars);
+        const line = partToLine(p, maxChars, t);
         if (line) all.push({ role: "assistant", ...line });
       }
     }

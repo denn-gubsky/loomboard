@@ -1,6 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import PanelApp from "./PanelApp";
+import { AppLocaleProvider } from "../i18n";
 import { loadExtSettings } from "../state/extSettings";
 import { loadConversation } from "../state/extConversation";
 import { loadMode } from "../state/extMode";
@@ -21,11 +22,13 @@ async function boot() {
   ]);
   createRoot(rootEl).render(
     <StrictMode>
-      <PanelApp
-        initialSettings={settings}
-        initialConversation={conversation}
-        initialMode={mode}
-      />
+      <AppLocaleProvider>
+        <PanelApp
+          initialSettings={settings}
+          initialConversation={conversation}
+          initialMode={mode}
+        />
+      </AppLocaleProvider>
     </StrictMode>,
   );
 }

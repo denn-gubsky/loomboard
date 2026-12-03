@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { LoomcycleClient } from "@loomcycle/client";
 import { foldTranscript } from "../chat";
 import { previewFromMessages, type PreviewLine } from "../lib/tilePreview";
+import { useAppI18n } from "../i18n";
 
 // The tiny in-tile transcript. The aggregate run-state stream carries no text, so
 // each tile's last lines come from a getTranscript fetch — but ONLY for tiles the
@@ -44,6 +45,7 @@ export function useTilePreview(
 ): TilePreview {
   const [lines, setLines] = useState<PreviewLine[]>([]);
   const [loading, setLoading] = useState(false);
+  const { t: appT, chatT } = useAppI18n();
 
   useEffect(() => {
     if (!enabled || !sessionId) return;
@@ -54,7 +56,7 @@ export function useTilePreview(
       try {
         const t = await client.getTranscript(sessionId, { signal: ac.signal });
         if (cancelled) return;
-        setLines(previewFromMessages(foldTranscript(t), maxLines));
+        setLines(previewFromMessages(foldTranscript(t, chatT), maxLines, undefined, appT));
       } catch (e) {
         if (!cancelled) console.warn("[board] tile preview fetch failed:", e);
       } finally {
@@ -65,7 +67,7 @@ export function useTilePreview(
       cancelled = true;
       ac.abort();
     };
-  }, [client, sessionId, refreshKey, enabled, maxLines]);
+  }, [client, sessionId, refreshKey, enabled, maxLines, appT, chatT]);
 
   return { lines, loading };
 }

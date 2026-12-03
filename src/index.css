@@ -520,6 +520,35 @@ button {
 .btn-ghost.sm {
   padding: 0.4em;
 }
+/* The language picker: the code shows, and the native list (each language
+   named in itself) opens over it — a select sized like the icon buttons
+   beside it. */
+.lang-select {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.2em;
+  padding: 0.35em 0.3em;
+  border-radius: 6px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+.lang-select:hover,
+.lang-select:focus-within {
+  color: var(--text);
+  background: var(--overlay);
+}
+.lang-select select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
 
 /* Log-out confirmation, anchored ABOVE the footer (the footer is the last row of
    the rail, so a popover below it would fall off screen). Pinned to the rail's
