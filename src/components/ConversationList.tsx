@@ -14,6 +14,7 @@ import { nextIdleStamp, NO_IDLE } from "../lib/recapIdle";
 import type { RunTile } from "../lib/runStates";
 import HistorySearch, { NO_FILTER, type ChatFilter } from "./HistorySearch";
 import ConversationTile from "./agentchat/ConversationTile";
+import { useAppI18n } from "../i18n";
 
 // The first pending question on any of a chat's runs. The interrupts poll keys on
 // run_id and a chat can span several runs (steer, re-open, resident sub-turns), so
@@ -40,6 +41,7 @@ function firstPending(
 export default function ConversationList({ collapsed }: { collapsed: boolean }) {
   const { conversations, activeId, select, update, remove, openSession } =
     useConversations();
+  const { t } = useAppI18n();
   const client = useLoomcycle();
   const { principal } = useConnection();
   const userId = principal?.subject ?? null;
@@ -177,14 +179,14 @@ export default function ConversationList({ collapsed }: { collapsed: boolean }) 
   const emptyMessage = history.error
     ? history.error
     : history.loading && merged.length === 0
-      ? "Loading chats…"
+      ? t.chats.loading
       : filter.text || filter.semanticIds
-        ? "No matching chats."
+        ? t.chats.noMatches
         : hiddenByAgentFilter
-          ? "No chat agents here — tick “All agents” to show other sessions."
+          ? t.chats.hiddenByAgents
           : showArchived
-            ? "No archived chats."
-            : "No conversations yet.";
+            ? t.chats.noArchived
+            : t.chats.none;
 
   return (
     <div className={collapsed ? "conv-panel collapsed" : "conv-panel"}>
@@ -195,18 +197,18 @@ export default function ConversationList({ collapsed }: { collapsed: boolean }) 
             <button
               type="button"
               className={showArchived ? "conv-archived-toggle active" : "conv-archived-toggle"}
-              title={showArchived ? "Show active chats" : "Show archived chats"}
+              title={showArchived ? t.chats.showActive : t.chats.showArchived}
               onClick={() => {
                 setShowArchived((v) => !v);
                 setConfirmingKey(null);
               }}
             >
               {showArchived ? <ArchiveRestore size={13} /> : <Archive size={13} />}
-              <span>{showArchived ? "Active" : "Archived"}</span>
+              <span>{showArchived ? t.chats.active : t.chats.archived}</span>
             </button>
             <label
               className="conv-allagents-toggle"
-              title="Also list sessions run by non-chat agents (teams, boards, tools)"
+              title={t.chats.allAgentsTitle}
             >
               <input
                 type="checkbox"
@@ -216,7 +218,7 @@ export default function ConversationList({ collapsed }: { collapsed: boolean }) 
                   setConfirmingKey(null);
                 }}
               />
-              <span>All agents</span>
+              <span>{t.chats.allAgents}</span>
             </label>
           </div>
         </div>

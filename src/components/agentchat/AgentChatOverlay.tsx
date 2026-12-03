@@ -6,6 +6,7 @@ import type { RunTile } from "../../lib/runStates";
 import type { AgentIdentity } from "../../lib/agentIdentity";
 import PendingQuestionBar from "./PendingQuestionBar";
 import { appVoice } from "../../lib/voice";
+import { useAppI18n } from "../../i18n";
 
 // The enlarge view: a modal that mounts the full <Chat> for the run (history +
 // composer + interrupts + stop, for free) recolored to the agent's accent. If
@@ -33,6 +34,7 @@ export default function AgentChatOverlay({
   question,
   onClose,
 }: AgentChatOverlayProps) {
+  const { locale } = useAppI18n();
   const { Icon } = identity;
 
   // A local, controlled conversation built from the run — portfolio runs aren't
@@ -86,6 +88,7 @@ export default function AgentChatOverlay({
 
         <div className="aco-chat">
           <Chat
+            locale={locale}
             voice={appVoice}
             connection={connection}
             conversation={conv}

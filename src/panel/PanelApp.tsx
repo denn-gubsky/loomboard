@@ -18,7 +18,8 @@ import {
   type StoredSignIn,
 } from "../lib/appSignIn";
 import { type SignInSession, newSignInId, storedFrom } from "../lib/signInSession";
-import { SIGNED_OUT_MESSAGE, adoptSignIn } from "../lib/signInLifecycle";
+import { adoptSignIn } from "../lib/signInLifecycle";
+import { useAppI18n } from "../i18n";
 import { extSignIn } from "../lib/extSignIn";
 import { saveExtSettings, clearExtSettings } from "../state/extSettings";
 import { persistConversation, newConversation } from "../state/extConversation";
@@ -60,6 +61,10 @@ export default function PanelApp({
   initialConversation,
   initialMode,
 }: Props) {
+  // Read where a message is written, so the callbacks need not change with the language.
+  const i18n = useAppI18n();
+  const i18nRef = useRef(i18n);
+  i18nRef.current = i18n;
   const [settings, setSettings] = useState<ConnectionSettings | null>(
     initialSettings,
   );
@@ -136,7 +141,7 @@ export default function PanelApp({
         await endSignIn();
         await finishConnect(createLoomcycleClient({ baseUrl: s.baseUrl, token: s.token }), s);
       } catch (e) {
-        setError(await describeTokenRefusal(e, oauthFor({ baseUrl: s.baseUrl })));
+        setError(await describeTokenRefusal(e, oauthFor({ baseUrl: s.baseUrl }), i18nRef.current.t, i18nRef.current.chatT));
         setStatus("error");
       }
     },
@@ -144,7 +149,7 @@ export default function PanelApp({
   );
 
   const fail = useCallback((e: unknown) => {
-    const p = describeSignInError(e);
+    const p = describeSignInError(e, i18nRef.current.t, i18nRef.current.chatT);
     setError(p.message);
     setProblem(p.kind);
     setStatus("error");
@@ -167,7 +172,7 @@ export default function PanelApp({
           signInRef.current = null;
           setSignIn(null);
           setUserId(null);
-          setError(SIGNED_OUT_MESSAGE);
+          setError(i18nRef.current.t.signIn.signedOut);
           setProblem(null);
           setStatus("error");
         },
@@ -406,6 +411,7 @@ export default function PanelApp({
       )}
       <Chat
         voice={appVoice}
+        locale={i18n.locale}
         // Remount cleanly on a new conversation so no stale session/transcript
         // carries over.
         key={conversation.id}

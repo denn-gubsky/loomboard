@@ -5,6 +5,7 @@ import { Chat, type ChatConversation, type Connection } from "../../chat";
 import { agentIdentity } from "../../lib/agentIdentity";
 import PendingQuestionBar from "../agentchat/PendingQuestionBar";
 import { appVoice } from "../../lib/voice";
+import { useAppI18n } from "../../i18n";
 
 // One chat pane in the dock. A run pane attaches to an existing run (runId +
 // sessionId, from a card miniature); the orchestrator pane starts a fresh run
@@ -86,6 +87,7 @@ function DockPane({
   onFocus: () => void;
   onClose: () => void;
 }) {
+  const { locale } = useAppI18n();
   const identity = agentIdentity(pane.agent);
   const { Icon } = identity;
 
@@ -145,6 +147,7 @@ function DockPane({
 
       <div className="wf-pane-chat">
         <Chat
+          locale={locale}
           voice={appVoice}
           connection={connection}
           conversation={conv}

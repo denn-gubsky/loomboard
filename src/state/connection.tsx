@@ -9,7 +9,8 @@ import {
   type ReactNode,
 } from "react";
 import type { LoomcycleClient, WhoamiResponse } from "@loomcycle/client";
-import { SIGNED_OUT_MESSAGE, adoptSignIn } from "../lib/signInLifecycle";
+import { adoptSignIn } from "../lib/signInLifecycle";
+import { useAppI18n } from "../i18n";
 import { getClient, resetClient } from "../lib/loomcycle";
 import { deriveCapabilities, type Capabilities } from "../lib/capabilities";
 import { devConnectSettings } from "../lib/devConnect";
@@ -78,6 +79,11 @@ interface ConnectionState {
 const Ctx = createContext<ConnectionState | null>(null);
 
 export function ConnectionProvider({ children }: { children: ReactNode }) {
+  // Read where a message is written, so the callbacks below need not change
+  // with the language.
+  const i18n = useAppI18n();
+  const i18nRef = useRef(i18n);
+  i18nRef.current = i18n;
   const [settings, setSettings] = useState<ConnectionSettings | null>(() =>
     loadSettings(),
   );
@@ -123,7 +129,7 @@ export function ConnectionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const fail = useCallback((e: unknown) => {
-    const p = describeSignInError(e);
+    const p = describeSignInError(e, i18nRef.current.t, i18nRef.current.chatT);
     setPrincipal(null);
     setError(p.message);
     setProblem(p.kind);
@@ -148,7 +154,12 @@ export function ConnectionProvider({ children }: { children: ReactNode }) {
       } catch (e) {
         // Log the raw error for devtools; the UI shows a token-safe summary.
         console.error("[connect] whoami failed", e);
-        const message = await describeTokenRefusal(e, oauthFor(transportFor(s.baseUrl)));
+        const message = await describeTokenRefusal(
+          e,
+          oauthFor(transportFor(s.baseUrl)),
+          i18nRef.current.t,
+          i18nRef.current.chatT,
+        );
         setPrincipal(null);
         setError(message);
         setStatus("error");
@@ -189,7 +200,7 @@ export function ConnectionProvider({ children }: { children: ReactNode }) {
           resetClient();
           setSignIn(null);
           setPrincipal(null);
-          setError(SIGNED_OUT_MESSAGE);
+          setError(i18nRef.current.t.signIn.signedOut);
           setProblem(null);
           setStatus("error");
         },
@@ -269,6 +280,7 @@ export function ConnectionProvider({ children }: { children: ReactNode }) {
           storage: sessionStorage,
           assign: (url) => window.location.assign(url),
           loc: window.location,
+          t: i18nRef.current.t,
         });
         // The page is navigating to loomcycle; stay "connecting".
       } catch (e) {
@@ -310,6 +322,7 @@ export function ConnectionProvider({ children }: { children: ReactNode }) {
         storage: sessionStorage,
         href: window.location.href,
         replaceState: (path) => window.history.replaceState(null, "", path),
+        t: i18nRef.current.t,
       })
         .then(({ baseUrl, tokens }) => adopt(storedFrom(baseUrl, tokens, newSignInId()), true))
         .catch(fail);

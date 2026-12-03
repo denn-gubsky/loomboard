@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Search, Sparkles, X } from "lucide-react";
 import type { HistoryChat } from "../lib/historyTypes";
+import { useAppI18n } from "../i18n";
 
 // The sidebar search bar. Typing filters the loaded chat list by title instantly
 // (client-side — covers drafts and needs no round-trip). The ✨ button runs a
@@ -23,6 +24,7 @@ export default function HistorySearch({
   related: (q: string) => Promise<HistoryChat[] | null>;
   onChange: (f: ChatFilter) => void;
 }) {
+  const { t } = useAppI18n();
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
@@ -48,10 +50,10 @@ export default function HistorySearch({
     try {
       const res = await related(query);
       if (res === null) {
-        setNote("Semantic search isn't enabled — showing title matches.");
+        setNote(t.chats.semanticOff);
         onChange({ text: query.toLowerCase(), semanticIds: null });
       } else {
-        setNote(res.length ? `${res.length} similar` : "No similar chats found.");
+        setNote(res.length ? t.chats.similar(res.length) : t.chats.noSimilar);
         onChange({ text: "", semanticIds: res.map((c) => c.session_id) });
       }
     } finally {
@@ -66,8 +68,8 @@ export default function HistorySearch({
         <input
           type="search"
           value={q}
-          placeholder="Search chats…"
-          aria-label="Search chats"
+          placeholder={t.chats.search}
+          aria-label={t.chats.searchLabel}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter") {
@@ -80,8 +82,8 @@ export default function HistorySearch({
         <button
           type="button"
           className="history-search-btn"
-          title="Semantic search"
-          aria-label="Semantic search"
+          title={t.chats.semantic}
+          aria-label={t.chats.semantic}
           disabled={busy || !q.trim()}
           onClick={() => void runSemantic()}
         >
@@ -91,8 +93,8 @@ export default function HistorySearch({
           <button
             type="button"
             className="history-search-btn"
-            title="Clear search"
-            aria-label="Clear search"
+            title={t.chats.clearSearch}
+            aria-label={t.chats.clearSearch}
             onClick={clear}
           >
             <X size={13} />

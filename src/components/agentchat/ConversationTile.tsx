@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArchiveRestore, Check, Pencil, Trash2, X } from "lucide-react";
 import type { InterruptRow, LoomcycleClient } from "@loomcycle/client";
-import type { DisplayChat } from "../../lib/chatIndex";
+import { displayTitle, type DisplayChat } from "../../lib/chatIndex";
+import { useAppI18n } from "../../i18n";
 import { agentIdentity } from "../../lib/agentIdentity";
 import { tileDisplayState, type RunTile, type TileDisplayState } from "../../lib/runStates";
 import { useInView, useTilePreview } from "../../hooks/useTilePreview";
@@ -52,7 +53,8 @@ export default function ConversationTile({
   onCancelDelete: () => void;
   onConfirmDelete: () => void;
 }) {
-  const label = chat.title || chat.agent || "New chat";
+  const { t } = useAppI18n();
+  const label = chat.title ? displayTitle(chat.title, t) : chat.agent || t.chats.newChat;
   const identity = useMemo(
     () => agentIdentity(chat.agent || chat.title || chat.key),
     [chat.agent, chat.title, chat.key],
@@ -96,7 +98,7 @@ export default function ConversationTile({
           ? tileDisplayState(runState, false)
           : "idle";
   const alert =
-    runState?.status === "failed" ? runState.error || "run failed" : undefined;
+    runState?.status === "failed" ? runState.error || t.tiles.runFailed : undefined;
 
   // The tile shows the live transcript preview (it scrolls while the agent
   // works). The recap summary is NOT shown here — a paragraph truncated to one
@@ -126,7 +128,7 @@ export default function ConversationTile({
     return (
       <div className={active ? "convtile active" : "convtile"}>
         <RenameForm
-          initial={chat.title}
+          initial={chat.title ? displayTitle(chat.title, t) : ""}
           onCommit={onCommitRename}
           onCancel={onCancelRename}
         />
@@ -136,11 +138,7 @@ export default function ConversationTile({
 
   // A draft (no session) is removed outright; a sent chat is archived (soft-hide,
   // reversible). An already-archived row's primary action is Restore.
-  const primaryLabel = chat.archived
-    ? "Restore chat"
-    : chat.sessionId
-      ? "Archive chat"
-      : "Delete chat";
+  const primaryLabel = chat.archived ? t.chats.restore : chat.sessionId ? t.chats.archive : t.chats.delete;
 
   return (
     <div ref={ref} className={active ? "convtile active" : "convtile"}>
@@ -152,7 +150,7 @@ export default function ConversationTile({
         preview={preview}
         loadingPreview={loading && preview.length === 0}
         alert={alert}
-        question={question ? question.question || "The agent is asking for input." : undefined}
+        question={question ? question.question || t.tiles.asking : undefined}
         questionPriority={question?.priority}
         onOpen={onSelect}
       />
@@ -160,8 +158,8 @@ export default function ConversationTile({
         <span className="convtile-confirm">
           <button
             className="convtile-del confirm"
-            title={`Confirm — ${primaryLabel.toLowerCase()}`}
-            aria-label={`Confirm ${primaryLabel.toLowerCase()}`}
+            title={t.chats.confirmTitle(primaryLabel.toLowerCase())}
+            aria-label={t.chats.confirmLabel(primaryLabel.toLowerCase())}
             onClick={(e) => {
               e.stopPropagation();
               onConfirmDelete();
@@ -171,8 +169,8 @@ export default function ConversationTile({
           </button>
           <button
             className="convtile-del cancel"
-            title="Cancel"
-            aria-label="Cancel"
+            title={t.common.cancel}
+            aria-label={t.common.cancel}
             onClick={(e) => {
               e.stopPropagation();
               onCancelDelete();
@@ -186,8 +184,8 @@ export default function ConversationTile({
           {!chat.archived && (
             <button
               className="convtile-del"
-              title="Rename chat"
-              aria-label="Rename chat"
+              title={t.chats.rename}
+              aria-label={t.chats.rename}
               onClick={(e) => {
                 e.stopPropagation();
                 onStartRename();
@@ -224,6 +222,7 @@ function RenameForm({
   onCommit: (title: string) => void;
   onCancel: () => void;
 }) {
+  const { t } = useAppI18n();
   const ref = useRef<HTMLInputElement>(null);
   return (
     <form
@@ -240,19 +239,19 @@ function RenameForm({
         ref={ref}
         defaultValue={initial}
         autoFocus
-        aria-label="Chat title"
+        aria-label={t.chats.titleLabel}
         onKeyDown={(e) => {
           if (e.key === "Escape") onCancel();
         }}
       />
-      <button type="submit" className="convtile-del confirm" title="Save" aria-label="Save">
+      <button type="submit" className="convtile-del confirm" title={t.chats.save} aria-label={t.chats.save}>
         <Check size={13} />
       </button>
       <button
         type="button"
         className="convtile-del cancel"
-        title="Cancel"
-        aria-label="Cancel"
+        title={t.common.cancel}
+        aria-label={t.common.cancel}
         onClick={onCancel}
       >
         <X size={13} />

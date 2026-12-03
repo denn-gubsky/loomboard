@@ -6,10 +6,6 @@ import { SignInSession } from "./signInSession";
 // Both hold sign-ins the same way, and the rules about when a sign-in ends are
 // security-sensitive, so they live here once rather than in each root.
 
-/** Shown when loomcycle ends a sign-in the app was using. */
-export const SIGNED_OUT_MESSAGE =
-  "Your loomcycle sign-in has ended — it was signed out, expired, or revoked. Sign in again.";
-
 /** Whether a failure says nothing about the sign-in itself: the network, a
  *  restarting or overloaded server (5xx, 429), or the desktop's native
  *  transport, which rejects with a plain string. A 401 or 403, or an OAuth

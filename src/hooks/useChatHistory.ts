@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { HistoryToolInput, LoomcycleClient } from "@loomcycle/client";
 import type { HistoryChat, HistoryListResponse } from "../lib/historyTypes";
 import { describeError } from "../chat/lib/errors";
+import { useAppI18n } from "../i18n";
 
 // Wraps the loomcycle History tool (RFC BE, v1.20.0) for the app: the per-user
 // list of prior chats plus rename / archive / recap / search. The owner is
@@ -48,6 +49,10 @@ export function useChatHistory(
   const [sessions, setSessions] = useState<HistoryChat[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Read when an error is shown, so reload need not change with the language.
+  const { chatT } = useAppI18n();
+  const chatTRef = useRef(chatT);
+  chatTRef.current = chatT;
 
   // Latest-wins: a slow list that resolves after a newer reload is discarded.
   const reqRef = useRef(0);
@@ -69,7 +74,7 @@ export function useChatHistory(
     } catch (e) {
       if (req !== reqRef.current) return;
       console.warn("[history] list failed", e);
-      setError(describeError(e));
+      setError(describeError(e, chatTRef.current));
     } finally {
       if (req === reqRef.current) setLoading(false);
     }

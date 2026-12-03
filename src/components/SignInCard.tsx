@@ -2,6 +2,8 @@ import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Loader2, AlertCircle, Clock } from "lucide-react";
 import { signInAddress, type SignInProblemKind } from "../lib/appSignIn";
 import brandMark from "../assets/loomboard-favicon.svg";
+import { useAppI18n } from "../i18n";
+import { rich } from "../i18n/rich";
 
 /** What the operator must register for this build, shown when loomcycle
  *  refuses loomboard as an app. */
@@ -47,6 +49,8 @@ interface Props {
 // Advanced is the path: its button is the primary one and the sign-in button
 // goes away, so the screen offers one action at a time.
 export default function SignInCard(p: Props) {
+  const { t } = useAppI18n();
+  const s = t.signIn;
   const [token, setToken] = useState(p.initialToken);
   const [advanced, setAdvanced] = useState(p.initialToken !== "");
   // A server that offers no app sign-in leaves only the token path.
@@ -76,13 +80,13 @@ export default function SignInCard(p: Props) {
       <div className="connect-card">
         <div className="connect-head">
           <img className="connect-logo" src={brandMark} alt="loomboard" />
-          <h1>Sign in to loomcycle</h1>
+          <h1>{s.title}</h1>
         </div>
         <p className="connect-sub">{p.intro}</p>
 
         <form className="connect-form" onSubmit={onSignIn}>
           <label className="field">
-            <span>Base URL</span>
+            <span>{s.baseUrl}</span>
             <input
               type="text"
               inputMode="url"
@@ -109,7 +113,7 @@ export default function SignInCard(p: Props) {
               <Loader2 size={16} className="spin" /> {p.waitingLabel}
               {p.onCancel && (
                 <button type="button" className="btn-ghost sm" onClick={p.onCancel}>
-                  Cancel
+                  {t.common.cancel}
                 </button>
               )}
             </div>
@@ -117,12 +121,12 @@ export default function SignInCard(p: Props) {
             <button type="submit" className="btn-primary" disabled={p.busy}>
               {p.busy ? (
                 <>
-                  <Loader2 size={16} className="spin" /> Signing in…
+                  <Loader2 size={16} className="spin" /> {s.signingIn}
                 </>
               ) : host ? (
-                <>Sign in with loomcycle at {host}</>
+                s.signInAt(host)
               ) : (
-                "Sign in with loomcycle"
+                s.signIn
               )}
             </button>
           )}
@@ -134,25 +138,24 @@ export default function SignInCard(p: Props) {
           open={advanced}
           onToggle={(e) => setAdvanced((e.currentTarget as HTMLDetailsElement).open)}
         >
-          <summary>Advanced</summary>
+          <summary>{s.advanced}</summary>
           <form className="connect-form" onSubmit={onToken}>
             <label className="field">
-              <span>Bearer token</span>
+              <span>{s.token}</span>
               <input
                 type="password"
-                placeholder="LOOMCYCLE_AUTH_TOKEN (blank if open mode)"
+                placeholder={s.tokenPlaceholder}
                 value={token}
                 onChange={(e) => setToken(e.target.value)}
                 autoComplete="off"
                 spellCheck={false}
               />
               <small>
-                {p.tokenHint} On a server that requires sign-in, only an operator or service token works
-                here.
+                {p.tokenHint} {s.tokenOnlyOperator}
               </small>
             </label>
             <button type="submit" className="btn-primary" disabled={p.busy}>
-              Connect with token
+              {s.connectWithToken}
             </button>
           </form>
         </details>
@@ -180,6 +183,7 @@ function Problem({
   registration: Registration;
   onRetry?: () => void;
 }) {
+  const { t } = useAppI18n();
   if (kind === "pending") {
     return (
       <div className="connect-note" role="status">
@@ -196,7 +200,7 @@ function Problem({
         {kind === "unregistered" && <RegistrationHint r={registration} />}
         {kind === "unreachable" && onRetry && (
           <button type="button" className="btn-ghost sm" onClick={onRetry}>
-            Try again
+            {t.common.tryAgain}
           </button>
         )}
       </div>
@@ -205,33 +209,28 @@ function Problem({
 }
 
 function RegistrationHint({ r }: { r: Registration }) {
+  const { t } = useAppI18n();
+  const s = t.signIn;
+  const code = (v: ReactNode) => <code>{v}</code>;
   if ("preset" in r) {
-    return (
-      <p className="connect-register">
-        Enable loomcycle&apos;s <code>loomboard</code> preset (
-        <code>LOOMCYCLE_PRESETS=…,loomboard</code>)
-        {r.origin && (
-          <>
-            {" "}
-            and add <code>{r.origin}</code> to <code>auth.clients.loomboard.allowed_origins</code>
-          </>
-        )}
-        .
-      </p>
-    );
+    const parts = {
+      preset: code("loomboard"),
+      presets: code("LOOMCYCLE_PRESETS=…,loomboard"),
+      origin: code(r.origin),
+      key: code("auth.clients.loomboard.allowed_origins"),
+    };
+    return <p className="connect-register">{rich(r.origin ? s.registerPresetOrigin : s.registerPreset, parts)}</p>;
   }
   if ("clientDef" in r) {
     return (
       <p className="connect-register">
-        Register this install as the app <code>{r.clientDef}</code> (in loomboard: Apps): redirect URI{" "}
-        <code>{r.redirectUri}</code> and allowed origin <code>{r.origin}</code>.
+        {rich(s.registerClientDef, { app: code(r.clientDef), redirect: code(r.redirectUri), origin: code(r.origin) })}
       </p>
     );
   }
   return (
     <p className="connect-register">
-      Register in <code>auth.clients.loomboard</code>: redirect URI <code>{r.redirectUri}</code> and
-      allowed origin <code>{r.origin}</code>.
+      {rich(s.registerConfig, { key: code("auth.clients.loomboard"), redirect: code(r.redirectUri), origin: code(r.origin) })}
     </p>
   );
 }

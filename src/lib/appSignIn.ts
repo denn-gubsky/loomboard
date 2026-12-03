@@ -6,6 +6,8 @@ import {
   type OAuthTokenSet,
 } from "@loomcycle/client";
 import { describeError } from "../chat/lib/errors";
+import { en as chatEn, type ChatMessages } from "../chat/i18n/en";
+import { en, type AppMessages } from "../i18n/en";
 import type { Transport } from "./buildConnection";
 import { isExtension } from "./proxyMode";
 
@@ -235,76 +237,49 @@ export interface SignInProblem {
   message: string;
 }
 
-export function describeSignInError(e: unknown): SignInProblem {
+export function describeSignInError(e: unknown, t: AppMessages = en, ct: ChatMessages = chatEn): SignInProblem {
+  const m = t.signIn;
   if (e instanceof SignInCancelledError) {
-    return { kind: "cancelled", message: "Sign-in was cancelled before it finished." };
+    return { kind: "cancelled", message: m.cancelled };
   }
   if (e instanceof SignInInUseError) {
-    return {
-      kind: "failed",
-      message: "This tab is a copy of another signed-in loomboard tab. Sign in again to use loomboard here too.",
-    };
+    return { kind: "failed", message: m.inUse };
   }
   if (e instanceof SignInKeptError) {
-    return {
-      kind: "unreachable",
-      message: `You are still signed in, but loomcycle did not answer — try again when it is back. (${describeError(e.reason)})`,
-    };
+    return { kind: "unreachable", message: m.kept(describeError(e.reason, ct)) };
   }
   if (e instanceof SignInAddressRequiredError) {
-    return { kind: "failed", message: "Enter the loomcycle address as the Base URL to sign in." };
+    return { kind: "failed", message: m.addressRequired };
   }
   if (e instanceof SignInAddressMismatchError) {
-    return {
-      kind: "mismatch",
-      message:
-        `This address's sign-in belongs to another server: ${e.expected} names ${e.found}. ` +
-        "Nothing was sent there. Enter that server's address as the Base URL instead.",
-    };
+    return { kind: "mismatch", message: m.addressMismatch(e.expected, e.found) };
   }
   if (e instanceof OAuthError) {
     switch (e.code) {
       case "access_denied":
         if (e.errorDescription === "pending") {
-          return {
-            kind: "pending",
-            message:
-              "Your account is awaiting approval. You can sign in once an administrator of this loomcycle has approved it.",
-          };
+          return { kind: "pending", message: m.pending };
         }
-        return {
-          kind: "failed",
-          message: "loomcycle did not let this account sign in to loomboard. Ask its operator to check your account.",
-        };
+        return { kind: "failed", message: m.denied };
       case "state_mismatch":
       case "issuer_mismatch":
-        return {
-          kind: "security",
-          message:
-            "The sign-in was refused for your safety: the response loomboard received does not belong to the sign-in it started. Start again — if this keeps happening, something may be interfering with the sign-in.",
-        };
+        return { kind: "security", message: m.security };
       case "oauth_issuer_unset":
-        return unsupported();
+        return unsupported(t);
       case "invalid_client":
-        return {
-          kind: "unregistered",
-          message:
-            "loomcycle does not accept loomboard from here: the app is not registered there, or not for this address." +
-            (e.errorDescription ? ` (${e.errorDescription})` : "") +
-            " Ask the operator to register it — see the addresses below.",
-        };
+        return { kind: "unregistered", message: m.unregistered(e.errorDescription || undefined) };
       case "invalid_grant":
-        return { kind: "failed", message: "The sign-in expired or was already used. Sign in again." };
+        return { kind: "failed", message: m.expired };
       case "temporarily_unavailable":
-        return { kind: "failed", message: "loomcycle is busy. Try again in a minute." };
+        return { kind: "failed", message: m.busy };
     }
     // A server without the sign-in routes at all (an older loomcycle) answers
     // the metadata request 404 with no OAuth error code.
-    if (e.status === 404) return unsupported();
-    return { kind: "failed", message: `Sign-in failed (${e.code ?? "error"}).` };
+    if (e.status === 404) return unsupported(t);
+    return { kind: "failed", message: m.failed(e.code ?? "error") };
   }
-  if (e instanceof LoomcycleError && e.status === 404) return unsupported();
-  return { kind: "failed", message: describeError(e) };
+  if (e instanceof LoomcycleError && e.status === 404) return unsupported(t);
+  return { kind: "failed", message: describeError(e, ct) };
 }
 
 /** A refused token connect, as the person should read it. Under
@@ -313,26 +288,24 @@ export function describeSignInError(e: unknown): SignInProblem {
  *  token, and announces the setting nowhere beforehand. So a 401 from a server
  *  that offers app sign-in (its metadata answers) points at the sign-in instead
  *  of reading as a bad token. */
-export async function describeTokenRefusal(e: unknown, oauth: LoomcycleOAuth): Promise<string> {
+export async function describeTokenRefusal(
+  e: unknown,
+  oauth: LoomcycleOAuth,
+  t: AppMessages = en,
+  ct: ChatMessages = chatEn,
+): Promise<string> {
   if (e instanceof LoomcycleError && e.status === 401) {
     const offersSignIn = await oauth.discover().then(
       () => true,
       () => false,
     );
     if (offersSignIn) {
-      return (
-        "loomcycle refused this token. This server offers sign-in: use “Sign in with loomcycle” above. " +
-        "A server that requires sign-in accepts only an operator or service token here."
-      );
+      return t.signIn.tokenRefused;
     }
   }
-  return describeError(e);
+  return describeError(e, ct);
 }
 
-function unsupported(): SignInProblem {
-  return {
-    kind: "unsupported",
-    message:
-      "This loomcycle does not offer app sign-in: its operator has not set LOOMCYCLE_PUBLIC_URL. Ask them to, or connect with a token under Advanced.",
-  };
+function unsupported(t: AppMessages): SignInProblem {
+  return { kind: "unsupported", message: t.signIn.unsupported };
 }
