@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { TranscriptResponse } from "@loomcycle/client";
+import { en } from "../i18n/en";
 import { describeContextExhausted, describeDistill, describeDistillDeclined, describeFallback, describeInert, shouldPostOverride, describeOverride, lastSeqForRun, optionsToArray, transcriptToEvents } from "./events";
 
 describe("optionsToArray", () => {
@@ -378,5 +379,14 @@ describe("describeInert", () => {
     expect(describeInert({ tool: "Bash", gate: "acl" })).toBe("Bash is withheld from this run by your access rules.");
     expect(describeInert({ tool: "Bash", gate: "tool_choice" })).toBe("Bash cannot be used in this run (tool_choice).");
     expect(describeInert({})).toBe("A tool cannot be used in this run.");
+  });
+});
+
+describe("notices in the chat's language", () => {
+  it("words a model switch with the language's own phrase", () => {
+    const t = { ...en, notices: { ...en.notices, switchedModel: (from: string, to: string) => `${from} ⇒ ${to}` } };
+    expect(describeFallback({ failed_provider: "a", failed_model: "m1", new_provider: "b", new_model: "m2" }, t)).toBe(
+      "a/m1 ⇒ b/m2",
+    );
   });
 });

@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react";
 import { Code, Image as ImageIcon, Copy, Check, Download } from "lucide-react";
 import { svgDataUri, dataUriMime, graphicFilename } from "../lib/graphic";
+import { useI18n } from "../i18n";
 import {
   canCopyImage,
   copyImageToClipboard,
@@ -30,6 +31,7 @@ type Mode = "image" | "source";
 type Flash = "idle" | "copied" | "error";
 
 export default function GraphicFigure({ source, dataUri, alt }: Props) {
+  const { t } = useI18n();
   const isSvg = source != null;
   const uri = isSvg ? svgDataUri(source) : (dataUri ?? "");
   const [mode, setMode] = useState<Mode>("image");
@@ -77,36 +79,36 @@ export default function GraphicFigure({ source, dataUri, alt }: Props) {
             type="button"
             className="graphic-btn"
             onClick={() => setMode((m) => (m === "image" ? "source" : "image"))}
-            title={mode === "image" ? "View source" : "View image"}
+            title={mode === "image" ? t.graphic.viewSource : t.graphic.viewImage}
           >
             {mode === "image" ? <Code size={13} /> : <ImageIcon size={13} />}
-            <span>{mode === "image" ? "Source" : "Image"}</span>
+            <span>{mode === "image" ? t.graphic.source : t.graphic.image}</span>
           </button>
         )}
         <button
           type="button"
           className="graphic-btn"
           onClick={onCopy}
-          title="Copy image to clipboard"
+          title={t.graphic.copyTitle}
         >
           {flash === "copied" ? <Check size={13} /> : <Copy size={13} />}
           <span>
-            {flash === "copied" ? "Copied" : flash === "error" ? "Failed" : "Copy"}
+            {flash === "copied" ? t.common.copied : flash === "error" ? t.common.failed : t.common.copy}
           </span>
         </button>
         <button
           type="button"
           className="graphic-btn"
           onClick={onDownload}
-          title="Download"
+          title={t.graphic.download}
         >
-          <Download size={13} /> <span>Save</span>
+          <Download size={13} /> <span>{t.graphic.save}</span>
         </button>
       </span>
       {showSource ? (
         <code className="graphic-source">{source}</code>
       ) : !isSvg && imgError ? (
-        <span className="graphic-error">Image failed to render</span>
+        <span className="graphic-error">{t.graphic.renderFailed}</span>
       ) : (
         <img
           className="graphic-img"

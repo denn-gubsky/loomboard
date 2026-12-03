@@ -3,6 +3,7 @@ import { Loader2, ScrollText } from "lucide-react";
 import type { ChatMessage } from "../lib/eventReducer";
 import Message from "./Message";
 import TypingIndicator from "./TypingIndicator";
+import { useI18n } from "../i18n";
 
 interface Props {
   messages: ChatMessage[];
@@ -28,6 +29,7 @@ export default function MessageList({
   compacting,
   agent,
 }: Props) {
+  const { t } = useI18n();
   const containerRef = useRef<HTMLDivElement>(null);
   // Whether we're following the tail. Starts pinned; set false the moment the
   // user scrolls up so streaming output can't yank them back down, true again
@@ -61,7 +63,7 @@ export default function MessageList({
   if (messages.length === 0 && !waiting) {
     return (
       <div className="messages empty">
-        <p className="chat-empty">Send a message to begin.</p>
+        <p className="chat-empty">{t.chat.empty}</p>
       </div>
     );
   }
@@ -74,13 +76,13 @@ export default function MessageList({
       {waiting && <TypingIndicator />}
       {compacting && (
         <div className="compacting-note" role="status">
-          <Loader2 size={13} className="spin" /> Compacting context…
+          <Loader2 size={13} className="spin" /> {t.compact.running}
         </div>
       )}
       {recap && (
         <div className="ghost-recap" role="note">
           <span className="ghost-recap-head">
-            <ScrollText size={13} /> Recap
+            <ScrollText size={13} /> {t.chat.recap}
           </span>
           <p className="ghost-recap-body">{recap}</p>
         </div>

@@ -1,5 +1,6 @@
 import type { CompactRunResult } from "@loomcycle/client";
 import { formatCount } from "./metrics";
+import { en, type ChatMessages } from "../i18n/en";
 
 // What to tell the user when a compaction did not compact.
 //
@@ -18,23 +19,23 @@ import { formatCount } from "./metrics";
 //
 // Pure → unit-tested.
 
-export function describeCompactResult(r: CompactRunResult): string {
+export function describeCompactResult(r: CompactRunResult, t: ChatMessages = en): string {
   if (r.compacted) {
-    return `Compacted: ${formatCount(r.before_tokens)} → ${formatCount(r.after_tokens)} tokens`;
+    return t.compact.compacted(formatCount(r.before_tokens), formatCount(r.after_tokens));
   }
-  const size = r.before_tokens > 0 ? ` (${formatCount(r.before_tokens)} tokens)` : "";
+  const size = r.before_tokens > 0 ? ` (${t.compact.tokens(formatCount(r.before_tokens))})` : "";
   switch (r.applied as string) {
     case "noop_keep_spans_all":
       // The kept tail covers the whole rebuilt list, so there is no middle span
       // to summarize. Lowering keep_last_n is the operator's lever.
-      return `nothing to summarize${size} — the kept tail spans the whole conversation`;
+      return t.compact.keepSpansAll(size);
     case "noop_not_smaller":
-      return "declined — the summary came out no smaller than what it replaced";
+      return t.compact.notSmaller;
     case "noop":
       // Deliberately not "nothing to compact": this run is short, which says
       // nothing about the session the model is actually being fed.
-      return `this run is too short to compact${size}`;
+      return t.compact.tooShort(size);
     default:
-      return `not compacted (${r.applied})`;
+      return t.compact.notCompacted(String(r.applied));
   }
 }

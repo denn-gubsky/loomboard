@@ -1,5 +1,6 @@
 import type { AgentEvent, TranscriptEvent, TranscriptResponse } from "@loomcycle/client";
 import { formatCount } from "./metrics";
+import { en, type ChatMessages } from "../i18n/en";
 
 // These wire shapes were hand-declared here for as long as the SDK did not
 // carry them. Client 1.86.0 does — its own note: "a value a typed client cannot
@@ -60,7 +61,7 @@ export type ChatEvent = Omit<AgentEvent, "type"> & {
 
 /** A short human-readable description of a provider fallback for an inline
  *  notice ("ollama-local/gemma4 → deepseek/deepseek-v4-flash"). */
-export function describeFallback(f: Partial<FallbackInfo>): string {
+export function describeFallback(f: Partial<FallbackInfo>, t: ChatMessages = en): string {
   const from = [f.failed_provider, f.failed_model].filter(Boolean).join("/");
   const to = [f.new_provider, f.new_model].filter(Boolean).join("/");
   // The resolver may legitimately re-pick the SAME provider/model — a tier with
@@ -68,11 +69,11 @@ export function describeFallback(f: Partial<FallbackInfo>): string {
   // regardless. Rendering that as "Switched model: X → X" reports a switch that
   // did not happen; what happened is a retry of the same model.
   const head = !to
-    ? `Model ${from || "?"} unavailable`
+    ? t.notices.modelUnavailable(from || "?")
     : to === from
-      ? `Retried ${to}`
-      : `Switched model: ${from || "?"} → ${to}`;
-  const attempt = f.attempt && f.attempt > 1 ? ` (attempt ${f.attempt})` : "";
+      ? t.notices.retried(to)
+      : t.notices.switchedModel(from || "?", to);
+  const attempt = f.attempt && f.attempt > 1 ? t.notices.attempt(f.attempt) : "";
   // `reason` is the error class ("retryable"); `cause_error` is what the provider
   // actually said. The class alone sits where an explanation belongs while
   // explaining nothing, so prefer the cause and keep the class as the fallback.
@@ -85,24 +86,21 @@ export function describeFallback(f: Partial<FallbackInfo>): string {
  *  line of ours: the server's sentence is written for an operator reading the
  *  agent definition. Every other gate names a config key the reader needs, so
  *  the server's message is kept. */
-export function describeInert(info: Partial<CapabilityInertInfo>): string {
-  const tool = info.tool || "A tool";
-  if (info.gate === "acl") return `${tool} is withheld from this run by your access rules.`;
+export function describeInert(info: Partial<CapabilityInertInfo>, t: ChatMessages = en): string {
+  const tool = info.tool || t.notices.aTool;
+  if (info.gate === "acl") return t.notices.toolWithheld(tool);
   if (info.message) return info.message;
-  return info.gate ? `${tool} cannot be used in this run (${info.gate}).` : `${tool} cannot be used in this run.`;
+  return t.notices.toolUnusable(tool, info.gate);
 }
 
 /** Banner for a token-budget crossing. Prefer the server's ready-made message;
  *  otherwise build one from the parts (so an older runtime that omits `message`
  *  still reads sensibly). */
-export function describeLimit(info: Partial<LimitInfo>): string {
+export function describeLimit(info: Partial<LimitInfo>, t: ChatMessages = en): string {
   if (info.message) return info.message;
-  const sev = info.severity === "hard" ? "hard" : "soft";
-  const scope = [info.scope, info.scope_id].filter(Boolean).join(" ") || "token";
-  if (typeof info.used === "number" && typeof info.limit === "number") {
-    return `${scope} ${sev} token budget reached: ${info.used} of ${info.limit} tokens this month`;
-  }
-  return `${scope} ${sev} token budget reached`;
+  const scope = [info.scope, info.scope_id].filter(Boolean).join(" ");
+  const used = typeof info.used === "number" && typeof info.limit === "number" ? { used: info.used, limit: info.limit } : undefined;
+  return t.notices.budgetReached(scope, info.severity === "hard", used);
 }
 
 /** Note for a mid-run retune.
@@ -146,16 +144,14 @@ export function shouldPostOverride(info: OverrideInfo): boolean {
   return info.fields.some((f) => !ROUTING_KEYS.has(f));
 }
 
-export function describeOverride(info: Partial<OverrideInfo>): string {
+export function describeOverride(info: Partial<OverrideInfo>, t: ChatMessages = en): string {
   const head =
     info.from_model && info.to_model
-      ? `Model changed: ${info.from_model} → ${info.to_model}`
+      ? t.notices.modelChanged(info.from_model, info.to_model)
       : info.to_model
-        ? `Model set to ${info.to_model}`
-        : info.fields?.length
-          ? `Run settings changed: ${info.fields.join(", ")}`
-          : "Run settings changed";
-  const by = info.source && info.source !== "operator" ? ` (by ${info.source})` : "";
+        ? t.notices.modelSet(info.to_model)
+        : t.notices.settingsChanged(info.fields?.length ? info.fields.join(", ") : undefined);
+  const by = info.source && info.source !== "operator" ? t.notices.by(info.source) : "";
   return `${head}${by}`;
 }
 
@@ -169,17 +165,17 @@ export function describeOverride(info: Partial<OverrideInfo>): string {
  *  pressing the button — those look identical in a transcript otherwise, and
  *  "did it ever do this by itself?" is exactly the question that goes
  *  unanswered. */
-export function describeDistill(kind: "compaction" | "recap", d: Partial<DistillInfo>): string {
-  const what = kind === "recap" ? "Context recapped" : "Context compacted";
-  const by = d.trigger === "auto" ? " (automatic)" : d.trigger === "self" ? " (agent asked)" : "";
+export function describeDistill(kind: "compaction" | "recap", d: Partial<DistillInfo>, t: ChatMessages = en): string {
+  const what = kind === "recap" ? t.notices.recapped : t.notices.compacted;
+  const by = d.trigger === "auto" ? t.notices.byAuto : d.trigger === "self" ? t.notices.byAgent : "";
   const before = d.before_tokens;
   const after = d.after_tokens;
   if (typeof before !== "number" || typeof after !== "number") {
     return `${what}${by}`;
   }
   const freed = before - after;
-  const tail = freed > 0 ? "" : " — no smaller";
-  return `${what}${by}: ${formatCount(before)} → ${formatCount(after)} tokens${tail}`;
+  const tail = freed > 0 ? "" : t.notices.noSmaller;
+  return `${what}${by}: ${t.notices.tokensMoved(formatCount(before), formatCount(after))}${tail}`;
 }
 
 /** Note for a distillation that was triggered and did nothing.
@@ -192,12 +188,9 @@ export function describeDistill(kind: "compaction" | "recap", d: Partial<Distill
  *  The fallback covers an older or newer runtime that sends a reason this build
  *  has not heard of. It must never collapse to a bare "declined": the whole
  *  point of the event is that the reason is the actionable part. */
-export function describeDistillDeclined(d: Partial<DistillDeclinedInfo>): string {
-  const at =
-    d.used_tokens && d.window_tokens
-      ? ` at ${Math.round((d.used_tokens / d.window_tokens) * 100)}% of the window`
-      : "";
-  const head = `Context ${d.mode === "recap" ? "recap" : "compaction"} declined${at}`;
+export function describeDistillDeclined(d: Partial<DistillDeclinedInfo>, t: ChatMessages = en): string {
+  const pct = d.used_tokens && d.window_tokens ? Math.round((d.used_tokens / d.window_tokens) * 100) : undefined;
+  const head = t.notices.declined(d.mode === "recap", pct);
   // The runtime builds `message` as "context <mode> declined: …" (loop.go's
   // compactionSummaryDecline and its siblings), so prepending our head repeated
   // that clause verbatim: "Context recap declined: context recap declined: …".
@@ -209,18 +202,18 @@ export function describeDistillDeclined(d: Partial<DistillDeclinedInfo>): string
   switch (d.reason) {
     case "split_declined":
       return d.messages && d.keep_last_n
-        ? `${head}: keep_last_n ${d.keep_last_n} pins all ${d.messages} messages, so there is nothing to summarize`
-        : `${head}: the kept tail spans the whole conversation`;
+        ? `${head}: ${t.notices.keepPinsAll(d.keep_last_n, d.messages)}`
+        : `${head}: ${t.notices.keptTailSpansAll}`;
     case "empty_summary":
-      return `${head}: the summarizer returned no text`;
+      return `${head}: ${t.notices.emptySummary}`;
     case "summarize_failed":
-      return `${head}: the summarize call failed`;
+      return `${head}: ${t.notices.summarizeFailed}`;
     case "not_smaller":
       return d.before_tokens && d.after_tokens
-        ? `${head}: the summary came back no smaller (${formatCount(d.before_tokens)} → ${formatCount(d.after_tokens)})`
-        : `${head}: the summary came back no smaller`;
+        ? `${head}: ${t.notices.summaryNoSmaller} (${formatCount(d.before_tokens)} → ${formatCount(d.after_tokens)})`
+        : `${head}: ${t.notices.summaryNoSmaller}`;
     case "reasoning_keep":
-      return `${head}: reasoning is set to keep, which turns distillation off`;
+      return `${head}: ${t.notices.reasoningKeep}`;
     default:
       return d.reason ? `${head}: ${d.reason}` : head;
   }
@@ -316,25 +309,25 @@ export function optionsToArray(options: unknown): string[] {
  *
  *  Only the fallback path composes anything, for a runtime that sends the
  *  numbers without a line. */
-export function describeContextExhausted(x: Partial<ContextExhaustedInfo>): string {
+export function describeContextExhausted(x: Partial<ContextExhaustedInfo>, t: ChatMessages = en): string {
   if (x.message) return capitalizeFirst(x.message);
 
   const pct =
     typeof x.used_pct === "number"
-      ? `${x.used_pct}% of the window`
+      ? t.notices.pctOfWindow(x.used_pct)
       : x.used_tokens && x.window_tokens
-        ? `${Math.round((x.used_tokens / x.window_tokens) * 100)}% of the window`
-        : "the window";
+        ? t.notices.pctOfWindow(Math.round((x.used_tokens / x.window_tokens) * 100))
+        : t.notices.theWindow;
   const size =
     x.used_tokens && x.window_tokens
-      ? ` (${formatCount(x.used_tokens)}/${formatCount(x.window_tokens)} tokens)`
+      ? ` (${t.notices.tokensOf(formatCount(x.used_tokens), formatCount(x.window_tokens))})`
       : "";
   const tiers = (x.verdicts ?? [])
     .map((v) => (v.mode && v.reason ? `${v.mode}: ${v.reason}` : v.mode))
     .filter(Boolean)
     .join("; ");
   const why = tiers ? ` — ${tiers}` : "";
-  return `Context not reclaimed: ${pct}${size} is in use and distillation did not shrink it${why}`;
+  return t.notices.notReclaimed(`${pct}${size}`, why);
 }
 
 function capitalizeFirst(t: string): string {

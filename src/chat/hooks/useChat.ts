@@ -8,6 +8,7 @@ import { type ChatConversation as Conversation } from "../types";
 import {
   chatReducer,
   initialChatState,
+  type ChatAction,
   type ChatState,
 } from "../lib/eventReducer";
 import { lastSeqForRun, transcriptToEvents, type ChatEvent } from "../lib/events";
@@ -17,6 +18,7 @@ import type { SentAttachment, StagedAttachment } from "../lib/attachments";
 import { retunePayload, toRunOverrides, toStartOnlyOptions } from "../lib/overrides";
 import type { ConversationOverrides } from "../types";
 import { describeError, isAbortError } from "../lib/errors";
+import { en, type ChatMessages } from "../i18n/en";
 
 export interface UseChat {
   state: ChatState;
@@ -46,8 +48,13 @@ export function useChat(
   client: LoomcycleClient,
   conversation: Conversation | null,
   onChange: (patch: Partial<Conversation>) => void,
+  t: ChatMessages = en,
 ): UseChat {
-  const [state, dispatch] = useReducer(chatReducer, initialChatState);
+  // Read where a message is written, so a language change needs no new callbacks.
+  const messages = useRef(t);
+  messages.current = t;
+  const reducer = useCallback((s: ChatState, a: ChatAction) => chatReducer(s, a, messages.current), []);
+  const [state, dispatch] = useReducer(reducer, initialChatState);
   const [running, setRunning] = useState(false);
   const [tokensPerSec, setTps] = useState(0);
 
@@ -151,7 +158,7 @@ export function useChat(
         if (genRef.current === gen) {
           dispatch({
             kind: "event",
-            event: { type: "error", error: describeError(e) } as ChatEvent,
+            event: { type: "error", error: describeError(e, messages.current) } as ChatEvent,
           });
         }
       } finally {
@@ -258,7 +265,7 @@ export function useChat(
           setRunning(false);
           dispatch({
             kind: "event",
-            event: { type: "error", error: describeError(e) } as ChatEvent,
+            event: { type: "error", error: describeError(e, messages.current) } as ChatEvent,
           });
         }
       }
@@ -429,7 +436,7 @@ export function useChat(
         if (!isAbortError(e) && genRef.current === gen) {
           dispatch({
             kind: "event",
-            event: { type: "error", error: describeError(e) } as ChatEvent,
+            event: { type: "error", error: describeError(e, messages.current) } as ChatEvent,
           });
         }
       }

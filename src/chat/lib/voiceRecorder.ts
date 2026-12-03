@@ -1,3 +1,4 @@
+import { en, type ChatMessages } from "../i18n/en";
 /** Where the mic is. `starting` is the wait for the microphone (and its
  *  permission prompt); `transcribing` may also wait in loomcycle's engine
  *  queue, so it has no timeout of its own, only cancel. */
@@ -37,6 +38,8 @@ export interface VoiceRecorderDeps {
   /** The transcript, for the composer. Never sent from here (RFC FX D2). */
   onText(text: string): void;
   describe(e: unknown): string;
+  /** The chat's messages, read when a message is shown. Default English. */
+  messages?(): ChatMessages;
   /** The recording stops by itself after this long. */
   limitSeconds: number;
   now?(): number;
@@ -61,11 +64,11 @@ export interface VoiceRecorder {
 
 const IDLE: VoiceRecorderState = { status: "idle", startedAt: null, error: null, canRetry: false };
 
-function microphoneError(e: unknown, describe: (e: unknown) => string): string {
+function microphoneError(e: unknown, describe: (e: unknown) => string, t: ChatMessages): string {
   const name = e instanceof Error || e instanceof DOMException ? e.name : "";
-  if (name === "NotAllowedError" || name === "SecurityError") return "Microphone access was denied.";
-  if (name === "NotFoundError" || name === "OverconstrainedError") return "No microphone was found.";
-  if (name === "NotReadableError") return "The microphone is in use by another app.";
+  if (name === "NotAllowedError" || name === "SecurityError") return t.voice.micDenied;
+  if (name === "NotFoundError" || name === "OverconstrainedError") return t.voice.micNotFound;
+  if (name === "NotReadableError") return t.voice.micInUse;
   return describe(e);
 }
 
@@ -74,6 +77,7 @@ function microphoneError(e: unknown, describe: (e: unknown) => string): string {
  *  a time; the microphone is released as soon as recording ends. */
 export function createVoiceRecorder(deps: VoiceRecorderDeps): VoiceRecorder {
   const now = deps.now ?? (() => Date.now());
+  const strings = deps.messages ?? (() => en);
   const listeners = new Set<() => void>();
   let state = IDLE;
   let stream: MediaStream | null = null;
@@ -109,7 +113,7 @@ export function createVoiceRecorder(deps: VoiceRecorderDeps): VoiceRecorder {
       try {
         audio = await deps.toWav(recording);
       } catch {
-        if (!deps.canSend(recording)) throw new Error("This recording could not be prepared for sending.");
+        if (!deps.canSend(recording)) throw new Error(strings().voice.cannotPrepare);
         audio = recording;
       }
       if (gen !== generation) return;
@@ -117,7 +121,7 @@ export function createVoiceRecorder(deps: VoiceRecorderDeps): VoiceRecorder {
       if (gen !== generation) return;
       kept = null;
       if (!text) {
-        set({ status: "error", startedAt: null, error: "No speech was recognised. Check that the level bar moves while you speak.", canRetry: false });
+        set({ status: "error", startedAt: null, error: strings().voice.noSpeech, canRetry: false });
         return;
       }
       set(IDLE);
@@ -140,7 +144,7 @@ export function createVoiceRecorder(deps: VoiceRecorderDeps): VoiceRecorder {
       try {
         ready = await deps.ensureMicrophone();
       } catch (e) {
-        if (gen === generation) set({ status: "error", startedAt: null, error: microphoneError(e, deps.describe), canRetry: false });
+        if (gen === generation) set({ status: "error", startedAt: null, error: microphoneError(e, deps.describe, strings()), canRetry: false });
         return;
       }
       if (gen !== generation) return; // cancelled, or a newer take began
@@ -153,7 +157,7 @@ export function createVoiceRecorder(deps: VoiceRecorderDeps): VoiceRecorder {
     try {
       mic = await deps.getUserMedia();
     } catch (e) {
-      if (gen === generation) set({ status: "error", startedAt: null, error: microphoneError(e, deps.describe), canRetry: false });
+      if (gen === generation) set({ status: "error", startedAt: null, error: microphoneError(e, deps.describe, strings()), canRetry: false });
       return;
     }
     if (gen !== generation) {

@@ -27,6 +27,7 @@ import InterruptCard from "./components/InterruptCard";
 import ChatHeader from "./components/ChatHeader";
 import { resolveHeader, type ChatHeaderOptions } from "./lib/header";
 import { pinConversation, unpinConfig } from "./lib/pinned";
+import { I18nContext, resolveMessages, type ChatI18n, type ChatMessagesOverride } from "./i18n";
 
 export interface ChatProps {
   /** How to reach loomcycle. The component builds (and memoizes) its client. */
@@ -109,6 +110,15 @@ export interface ChatProps {
    *  the record; keys the host leaves out stay the user's. Hide the Config
    *  control (`header.config: false`) to keep the user out of the settings. */
   overrides?: ConversationOverrides;
+  /** The chat's language, as a BCP 47 tag ("ru", "uk-UA"). The chat ships
+   *  English, Russian and Ukrainian; any other language shows English unless
+   *  `messages` supplies it. Also the voice input language, when `voice` names
+   *  none. Default English. */
+  locale?: string;
+  /** Strings over the language's own, section by section — to reword one, or
+   *  to supply a language the chat does not ship. Pass a stable object (a
+   *  module constant or a memo): a new one rebuilds the chat's text. */
+  messages?: ChatMessagesOverride;
 }
 
 // The embeddable chat surface for a single conversation: agent picker, model /
@@ -136,7 +146,14 @@ export default function Chat({
   header,
   agent,
   overrides,
+  locale,
+  messages,
 }: ChatProps) {
+  const i18n = useMemo<ChatI18n>(
+    () => ({ locale: locale ?? "en", t: resolveMessages(locale, messages) }),
+    [locale, messages],
+  );
+  const { t } = i18n;
   const client = useMemo(
     () => createLoomcycleClient(connection),
     // A new client only when the connection identity changes; the host should
@@ -145,7 +162,7 @@ export default function Chat({
   );
   const { agents, loading, error } = useAgents(client);
   // One preview cache per client, shared by every link in the conversation.
-  const previews = useMemo(() => createDocPreviewCache((input) => client.document(input)), [client]);
+  const previews = useMemo(() => createDocPreviewCache((input) => client.document(input), t), [client, t]);
   const docLinks = useMemo<DocLinks>(() => ({ previews, open: onOpenDocument }), [previews, onOpenDocument]);
   const [showConfig, setShowConfig] = useState(false);
   // A pinned agent leaves the picker nothing to choose.
@@ -155,7 +172,7 @@ export default function Chat({
     output: voice !== false && voice?.output !== false,
     input: voice !== false && voice?.input !== false,
   });
-  const readAloud = useReadAloud(client, speechCaps.speech, conversation.id);
+  const readAloud = useReadAloud(client, speechCaps.speech, conversation.id, t);
   const composerRef = useRef<ComposerHandle>(null);
   const pickVoiceLanguage = useCallback(
     (language: string) => onConversationChange({ voiceLanguage: language }),
@@ -164,7 +181,8 @@ export default function Chat({
   const voiceInput = useVoiceInput(client, speechCaps.transcription, speechCaps.speech, {
     picked: conversation.voiceLanguage,
     onPick: pickVoiceLanguage,
-    host: voice ? voice.language : undefined,
+    host: (voice && voice.language) || locale,
+    t,
     onText: (text, fromHold) => composerRef.current?.insert(text, { send: fromHold }),
     resetKey: conversation.id,
     // Stop a reading (the mic would record it) and unlock audio inside the
@@ -181,7 +199,7 @@ export default function Chat({
   const baseDef = agents.find(
     (a) => a.name === pinned.baseAgent,
   )?.static_definition;
-  const chat = useChat(client, pinned, onConversationChange);
+  const chat = useChat(client, pinned, onConversationChange, t);
   const surfaces = useMemo(() => surfacesOf(chat.state.messages), [chat.state.messages]);
   const reportedSurfaces = useRef<SurfaceItem[]>([]);
   useEffect(() => {
@@ -279,7 +297,8 @@ export default function Chat({
     .map((msg) => msg.text);
 
   return (
-    <section className="loomchat" data-theme={theme} style={style}>
+    <I18nContext.Provider value={i18n}>
+    <section className="loomchat" data-theme={theme} style={style} lang={locale}>
       {bar && (
         <ChatHeader
           options={bar}
@@ -302,9 +321,9 @@ export default function Chat({
                 <button
                   className={custom ? "config-toggle active" : "config-toggle"}
                   onClick={() => setShowConfig((s) => !s)}
-                  title="Model & thinking configuration"
+                  title={t.overrides.configTitle}
                 >
-                  <Settings2 size={16} /> {custom ? "Custom" : "Config"}
+                  <Settings2 size={16} /> {custom ? t.overrides.customButton : t.overrides.configButton}
                 </button>
               )}
             </>
@@ -387,14 +406,15 @@ export default function Chat({
         }
         placeholder={
           chat.state.pendingInterrupt
-            ? "Answer the agent's question above"
+            ? t.composer.answerAbove
             : noAgent
               ? bar?.agent
-                ? "Pick an agent to start"
-                : "No agent is set for this chat"
-              : `Message ${pinned.baseAgent}…`
+                ? t.composer.pickAgent
+                : t.composer.noAgent
+              : t.composer.messageAgent(pinned.baseAgent)
         }
       />
     </section>
+    </I18nContext.Provider>
   );
 }

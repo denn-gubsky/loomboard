@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Brain, ChevronRight } from "lucide-react";
 import Markdown from "./Markdown";
 import { formatDuration } from "../lib/metrics";
+import { useI18n } from "../i18n";
 
 // Scaffolded reasoning trace, Open-WebUI style: auto-expands and shows a live
 // "Thinking… Ns" while the model reasons, then auto-collapses to a static
@@ -16,6 +17,7 @@ export default function ThinkingBlock({
   active: boolean;
   durationMs?: number;
 }) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(active);
   const prevActive = useRef(active);
   useEffect(() => {
@@ -37,10 +39,10 @@ export default function ThinkingBlock({
   }, [active]);
 
   const label = active
-    ? `Thinking… ${formatDuration(elapsed)}`
+    ? t.thinking.active(formatDuration(elapsed))
     : durationMs != null
-      ? `Thought for ${formatDuration(durationMs)}`
-      : "Reasoning";
+      ? t.thinking.done(formatDuration(durationMs))
+      : t.thinking.reasoning;
 
   return (
     <div className={open ? "thinking open" : "thinking"}>

@@ -33,6 +33,7 @@ import { insertTranscript } from "../lib/voiceInput";
 import { SEND_DELAY_MS } from "../lib/pushToTalk";
 import type { VoiceInput } from "../hooks/useVoiceInput";
 import { MicButton, VoiceLanguage, VoiceStatus } from "./MicButton";
+import { useI18n } from "../i18n";
 
 interface Props {
   disabled: boolean;
@@ -83,6 +84,7 @@ function AttChip({
   att: StagedAttachment;
   onRemove: () => void;
 }) {
+  const { t } = useI18n();
   return (
     <div className={`att-chip ${att.status}`} title={att.error ?? att.name}>
       {att.kind === "image" && att.dataUrl ? (
@@ -93,7 +95,7 @@ function AttChip({
       <span className="att-name">{att.name}</span>
       {att.status === "processing" && <Loader2 size={13} className="spin" />}
       {att.status === "error" && <AlertCircle size={13} className="att-err" />}
-      <button className="att-x" onClick={onRemove} title="Remove" type="button">
+      <button className="att-x" onClick={onRemove} title={t.composer.removeAttachment} type="button">
         <X size={13} />
       </button>
     </div>
@@ -113,6 +115,7 @@ export default forwardRef<ComposerHandle, Props>(function Composer({
   voice,
   voiceReplies,
 }, ref) {
+  const { t, locale } = useI18n();
   // Seed once on mount; the user edits/sends from there (a later switch to a
   // different pre-filled chat remounts via the host's React key).
   const [text, setText] = useState(initialText ?? "");
@@ -189,14 +192,14 @@ export default forwardRef<ComposerHandle, Props>(function Composer({
     if (!kind) {
       setAtts((prev) => [
         ...prev,
-        { id, name: file.name, size: file.size, kind: "text", status: "error", error: "unsupported file type", estTokens: 0 },
+        { id, name: file.name, size: file.size, kind: "text", status: "error", error: t.composer.unsupportedFile, estTokens: 0 },
       ]);
       return;
     }
     if (file.size > MAX_FILE_BYTES) {
       setAtts((prev) => [
         ...prev,
-        { id, name: file.name, size: file.size, kind, status: "error", error: "file too large", estTokens: 0 },
+        { id, name: file.name, size: file.size, kind, status: "error", error: t.composer.fileTooLarge, estTokens: 0 },
       ]);
       return;
     }
@@ -223,13 +226,13 @@ export default forwardRef<ComposerHandle, Props>(function Composer({
         const { extractText } = await import("../lib/extract");
         const extracted = await extractText(file);
         if (!extracted.trim()) {
-          patch(id, { status: "error", error: "no text found" });
+          patch(id, { status: "error", error: t.composer.noTextFound });
           return;
         }
         patch(id, { status: "ready", text: extracted, estTokens: estimateTextTokens(extracted) });
       }
     } catch (e) {
-      patch(id, { status: "error", error: e instanceof Error ? e.message : "failed to read" });
+      patch(id, { status: "error", error: e instanceof Error ? e.message : t.composer.readFailed });
     }
   }
 
@@ -354,9 +357,7 @@ export default forwardRef<ComposerHandle, Props>(function Composer({
       {!budget.ok && budget.cap != null && (
         <div className="att-warn">
           <AlertCircle size={14} />
-          Attachments (~{readyTokens.toLocaleString()} tokens) exceed the context
-          budget (~{budget.cap.toLocaleString()}). Remove some, or the model may
-          truncate them.
+          {t.composer.overBudget(readyTokens.toLocaleString(locale), budget.cap.toLocaleString(locale))}
         </div>
       )}
 
@@ -369,7 +370,7 @@ export default forwardRef<ComposerHandle, Props>(function Composer({
             some browsers. */}
         <label
           className={disabled ? "att-btn disabled" : "att-btn"}
-          title="Attach files or images"
+          title={t.composer.attach}
         >
           <Paperclip size={18} />
           <input
@@ -397,8 +398,8 @@ export default forwardRef<ComposerHandle, Props>(function Composer({
             className={voiceReplies.on ? "voice-replies on" : "voice-replies"}
             onClick={voiceReplies.onToggle}
             aria-pressed={voiceReplies.on}
-            aria-label="Read replies to voice messages aloud"
-            title={voiceReplies.on ? "Replies to voice messages are read aloud" : "Read replies to voice messages aloud"}
+            aria-label={t.composer.voiceRepliesOff}
+            title={voiceReplies.on ? t.composer.voiceRepliesOn : t.composer.voiceRepliesOff}
           >
             <Volume2 size={16} />
           </button>
@@ -416,12 +417,12 @@ export default forwardRef<ComposerHandle, Props>(function Composer({
           onKeyDown={onKeyDown}
           onPointerDown={cancelSend}
           onPaste={onPaste}
-          placeholder={placeholder ?? "Message…"}
+          placeholder={placeholder ?? t.composer.placeholder}
           rows={1}
           disabled={disabled}
         />
         {running ? (
-          <button className="composer-btn stop" onClick={onStop} title="Stop" type="button">
+          <button className="composer-btn stop" onClick={onStop} title={t.composer.stop} type="button">
             <Square size={16} />
           </button>
         ) : (
@@ -429,7 +430,7 @@ export default forwardRef<ComposerHandle, Props>(function Composer({
             className="composer-btn"
             onClick={submit}
             disabled={disabled || processing || (!text.trim() && ready.length === 0)}
-            title="Send"
+            title={t.composer.send}
             type="button"
           >
             {processing ? <Loader2 size={16} className="spin" /> : <Send size={16} />}
