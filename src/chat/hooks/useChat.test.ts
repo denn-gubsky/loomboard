@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { LoomcycleClient } from "@loomcycle/client";
 import { useChat } from "./useChat";
 import type { ChatConversation } from "../types";
+import { pinConversation, type Pins } from "../lib/pinned";
 
 // A fake client covering only what send() reaches.
 //
@@ -186,6 +187,57 @@ describe("useChat — Stop, then the next message", () => {
     await d.send("second");
     await waitFor(() => expect(calls.sendRunInput).toHaveBeenCalledWith("r1", "second"));
     expect(calls.continueSession).toHaveBeenCalledTimes(1);
+    closeAll();
+  });
+});
+
+describe("useChat — a chat the host pins", () => {
+  // <Chat> hands useChat the record with the host's pins over it; this is what
+  // a send then carries, and what reaches the host as a patch.
+  function pinnedDriver(initial: ChatConversation, pins: Pins, client: LoomcycleClient) {
+    let current = initial;
+    const patches: Partial<ChatConversation>[] = [];
+    const onChange = (patch: Partial<ChatConversation>) => {
+      patches.push(patch);
+      current = { ...current, ...patch };
+      rerender({ c: current });
+    };
+    const { result, rerender } = renderHook(
+      ({ c }: { c: ChatConversation }) => useChat(client, pinConversation(c, pins), onChange),
+      { initialProps: { c: initial } },
+    );
+    return { result, patches, get conversation() { return current; } };
+  }
+
+  it("runs the host's agent and model over the user's", async () => {
+    const { client, calls, closeAll } = fakeClient();
+    const d = pinnedDriver(
+      convo({ baseAgent: "chat/medium", config: { model: "user-pick", effort: "high" } }),
+      { agent: "support/bot", overrides: { model: "host-model" } },
+      client,
+    );
+    await act(async () => {
+      await d.result.current.send("hello");
+    });
+    await waitFor(() => expect(calls.runStreaming).toHaveBeenCalled());
+    expect(calls.runStreaming.mock.calls[0][0]).toMatchObject({ agent: "support/bot", model: "host-model" });
+    closeAll();
+  });
+
+  it("never writes the host's agent or settings into the record", async () => {
+    const { client, calls, closeAll } = fakeClient();
+    const d = pinnedDriver(convo({ baseAgent: "" }), { agent: "support/bot", overrides: { model: "host-model" } }, client);
+    await act(async () => {
+      await d.result.current.send("hello");
+    });
+    await waitFor(() => expect(calls.runStreaming).toHaveBeenCalled());
+    await waitFor(() => expect(d.conversation.runId).toBe("r1"));
+    for (const p of d.patches) {
+      expect("baseAgent" in p).toBe(false);
+      expect("config" in p).toBe(false);
+    }
+    expect(d.conversation.baseAgent).toBe("");
+    expect(d.conversation.config).toEqual({});
     closeAll();
   });
 });

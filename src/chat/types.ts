@@ -59,7 +59,7 @@ export interface ChatConversation {
 /** Whether a key carries a real setting. Absent, `undefined` and `""` are all
  *  "inherit the agent"; every other value — 0 and false included — is a set
  *  override. */
-function isSet(v: unknown): boolean {
+export function isSet(v: unknown): boolean {
   return v !== undefined && v !== "";
 }
 

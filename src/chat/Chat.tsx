@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Settings2 } from "lucide-react";
 import { createLoomcycleClient, type Connection } from "./lib/createClient";
-import { configIsCustom, type ChatConversation } from "./types";
+import { configIsCustom, type ChatConversation, type ConversationOverrides } from "./types";
 import { changedSurfaces, surfacesOf, type SurfaceItem, type UserMessage } from "./lib/eventReducer";
 import { useAgents } from "./hooks/useAgents";
 import { useChat } from "./hooks/useChat";
@@ -26,6 +26,7 @@ import CompactButton from "./components/CompactButton";
 import InterruptCard from "./components/InterruptCard";
 import ChatHeader from "./components/ChatHeader";
 import { resolveHeader, type ChatHeaderOptions } from "./lib/header";
+import { pinConversation, unpinConfig } from "./lib/pinned";
 
 export interface ChatProps {
   /** How to reach loomcycle. The component builds (and memoizes) its client. */
@@ -100,6 +101,14 @@ export interface ChatProps {
    *  shown) and can let the user collapse the bar to a strip. A control the
    *  host turns off cannot be turned back on by the user. */
   header?: ChatHeaderOptions | false;
+  /** Run this agent, whatever the conversation record names. The picker is not
+   *  shown, and the agent is never written into the record. */
+  agent?: string;
+  /** Override keys (model, tier, effort, …) fixed by the host. Each key with a
+   *  value wins over the user's settings for that key and is never written into
+   *  the record; keys the host leaves out stay the user's. Hide the Config
+   *  control (`header.config: false`) to keep the user out of the settings. */
+  overrides?: ConversationOverrides;
 }
 
 // The embeddable chat surface for a single conversation: agent picker, model /
@@ -125,6 +134,8 @@ export default function Chat({
   pinnedSurfaces,
   onPinSurface,
   header,
+  agent,
+  overrides,
 }: ChatProps) {
   const client = useMemo(
     () => createLoomcycleClient(connection),
@@ -137,7 +148,8 @@ export default function Chat({
   const previews = useMemo(() => createDocPreviewCache((input) => client.document(input)), [client]);
   const docLinks = useMemo<DocLinks>(() => ({ previews, open: onOpenDocument }), [previews, onOpenDocument]);
   const [showConfig, setShowConfig] = useState(false);
-  const bar = resolveHeader(header);
+  // A pinned agent leaves the picker nothing to choose.
+  const bar = resolveHeader(agent && header !== false ? { ...header, agent: false } : header);
   const [barCollapsed, setBarCollapsed] = useState(() => bar?.defaultCollapsed ?? false);
   const speechCaps = useSpeechCaps(client, {
     output: voice !== false && voice?.output !== false,
@@ -161,10 +173,15 @@ export default function Chat({
     ensureMicrophone: voice ? voice.ensureMicrophone : undefined,
   });
 
+  // What the chat runs: the record with the host's pins over it.
+  const pinned = useMemo(
+    () => pinConversation(conversation, { agent, overrides }),
+    [conversation, agent, overrides],
+  );
   const baseDef = agents.find(
-    (a) => a.name === conversation.baseAgent,
+    (a) => a.name === pinned.baseAgent,
   )?.static_definition;
-  const chat = useChat(client, conversation, onConversationChange);
+  const chat = useChat(client, pinned, onConversationChange);
   const surfaces = useMemo(() => surfacesOf(chat.state.messages), [chat.state.messages]);
   const reportedSurfaces = useRef<SurfaceItem[]>([]);
   useEffect(() => {
@@ -243,8 +260,8 @@ export default function Chat({
     [onRunStatus],
   );
 
-  const custom = configIsCustom(conversation.config);
-  const noAgent = !conversation.baseAgent;
+  const custom = configIsCustom(pinned.config);
+  const noAgent = !pinned.baseAgent;
   const m = chat.state.metrics;
   // What the whole conversation weighs, beside what the last prompt carried.
   const conversationTokens = useMemo(
@@ -319,12 +336,12 @@ export default function Chat({
 
       {showConfig && bar?.config && !barCollapsed && (
         <OverridesPanel
-          config={conversation.config}
+          config={pinned.config}
           baseDef={baseDef}
           effective={effective}
           inert={inert}
           legacyFork={conversation.forkDefName}
-          onChange={(next) => onConversationChange({ config: next })}
+          onChange={(next) => onConversationChange({ config: unpinConfig(next, conversation.config, overrides) })}
         />
       )}
 
@@ -337,7 +354,7 @@ export default function Chat({
                 running={chat.running}
                 recap={recap}
                 compacting={chat.compacting}
-                agent={conversation.baseAgent || undefined}
+                agent={pinned.baseAgent || undefined}
               />
             </SurfaceHostContext.Provider>
           </SurfacePinsContext.Provider>
@@ -372,8 +389,10 @@ export default function Chat({
           chat.state.pendingInterrupt
             ? "Answer the agent's question above"
             : noAgent
-              ? "Pick an agent to start"
-              : `Message ${conversation.baseAgent}…`
+              ? bar?.agent
+                ? "Pick an agent to start"
+                : "No agent is set for this chat"
+              : `Message ${pinned.baseAgent}…`
         }
       />
     </section>
