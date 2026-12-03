@@ -1,3 +1,4 @@
+import { en, type AppMessages } from "../i18n/en";
 import type { LoomcycleClient } from "@loomcycle/client";
 import type {
   ChannelInfo,
@@ -30,19 +31,19 @@ import { watchWalk } from "./walkWatch";
  *  `active_def_id`, and `op=get` fetches by def_id. Two calls, which is why
  *  the package declares this as its own method rather than making every host
  *  rediscover the sequence. */
-async function getActiveTeamDef(client: LoomcycleClient, name: string): Promise<TeamDefDetail> {
+async function getActiveTeamDef(client: LoomcycleClient, name: string, t: AppMessages): Promise<TeamDefDetail> {
   const { names } = await client.listTeams();
   const summary = (names ?? []).find((t) => t.name === name);
-  if (!summary) throw new Error(`team ${name} not found`);
+  if (!summary) throw new Error(t.canvas.teamNotFound(name));
   if (!summary.active_def_id) {
     // Every version retired, or a name with no promoted pointer. Saying so
     // beats a confusing "not found" from op=get with an empty def_id.
-    throw new Error(`team ${name} has no active version`);
+    throw new Error(t.canvas.teamNoActive(name));
   }
   return (await client.getTeamDef(summary.active_def_id)) as TeamDefDetail;
 }
 
-export function workflowDataLayer(client: LoomcycleClient): WorkflowDataLayer {
+export function workflowDataLayer(client: LoomcycleClient, t: AppMessages = en): WorkflowDataLayer {
   // Resolved once per adapter, and only when a user-scoped publish needs it.
   // `subject` IS the user id: loomcycle's own self-access check is
   // `pathUserID == p.Subject`, and a session's UserID is compared to it the
@@ -61,7 +62,7 @@ export function workflowDataLayer(client: LoomcycleClient): WorkflowDataLayer {
       return names ?? [];
     },
 
-    getActiveTeamDef: (name) => getActiveTeamDef(client, name),
+    getActiveTeamDef: (name) => getActiveTeamDef(client, name, t),
 
     getTeamDef: (defId) => client.getTeamDef(defId) as Promise<TeamDefDetail>,
 

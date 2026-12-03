@@ -4,6 +4,7 @@ import type { ChunkRow } from "../../lib/workflowApi";
 import type { RunTile } from "../../lib/runStates";
 import { allowedTargets, handlerAgents, type TeamGraph } from "../../lib/teamGraph";
 import { agentIdentity } from "../../lib/agentIdentity";
+import { useAppI18n } from "../../i18n";
 
 // The kanban center. Columns come from the bound TeamDef's states (plus any
 // extra statuses assigned tasks already carry). Cards are the Document's task
@@ -55,6 +56,7 @@ export default function WorkflowBoard({
   selectedTaskId: string | null;
   onSelectTask: (id: string) => void;
 }) {
+  const { t: text } = useAppI18n();
   const assigned = useMemo(() => tasks.filter((t) => t.status), [tasks]);
   const columns = useMemo(() => columnsFor(graph, assigned), [graph, assigned]);
 
@@ -158,7 +160,7 @@ export default function WorkflowBoard({
                                 key={r.runId}
                                 type="button"
                                 className={ni ? "wf-mini needs-input" : "wf-mini running"}
-                                title={`${r.agent} — ${ni ? "needs input" : "working"} · open chat`}
+                                title={text.workflow.miniTitle(r.agent, ni)}
                                 style={{ color: rid.color }}
                                 draggable={false}
                                 onMouseDown={(e) => e.stopPropagation()}
@@ -177,7 +179,7 @@ export default function WorkflowBoard({
                         <button
                           type="button"
                           className="wf-card-needs"
-                          title="An agent needs your answer — open chat"
+                          title={text.workflow.needsAnswerTitle}
                           draggable={false}
                           onMouseDown={(e) => e.stopPropagation()}
                           onClick={(e) => {
@@ -186,7 +188,7 @@ export default function WorkflowBoard({
                             if (asking) onSelectRun(asking.runId);
                           }}
                         >
-                          needs answer
+                          {text.workflow.needsAnswer}
                         </button>
                       )}
                     </div>

@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react";
 import { HelpCircle } from "lucide-react";
 import type { InterruptRow, LoomcycleClient } from "@loomcycle/client";
+import { useAppI18n } from "../../i18n";
 
 // The answer bar for a run parked on an agent Question. Sits atop the run's chat
 // (overlay or workflow dock) so the interruption the tile advertised is
@@ -15,6 +16,7 @@ export default function PendingQuestionBar({
   runId: string;
   row: InterruptRow;
 }) {
+  const { t } = useAppI18n();
   const [busy, setBusy] = useState(false);
   const [text, setText] = useState("");
   const [resolved, setResolved] = useState(false);
@@ -41,7 +43,7 @@ export default function PendingQuestionBar({
   return (
     <div className="aco-question">
       <div className="aco-question-text">
-        <HelpCircle size={14} /> {row.question ?? "The agent is asking for input."}
+        <HelpCircle size={14} /> {row.question ?? t.tiles.asking}
       </div>
       {options.length > 0 ? (
         <div className="aco-question-opts">
@@ -62,11 +64,11 @@ export default function PendingQuestionBar({
           <input
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder="Type an answer…"
+            placeholder={t.board.answerPlaceholder}
             disabled={busy}
           />
           <button type="submit" disabled={busy || !text.trim()}>
-            Send
+            {t.board.send}
           </button>
         </form>
       )}

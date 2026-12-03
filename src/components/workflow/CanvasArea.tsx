@@ -14,6 +14,8 @@ import { useConnection, useLoomcycle } from "../../state/connection";
 import { buildConnection } from "../../lib/buildConnection";
 import { RunChatPane } from "./RunChatPane";
 import { workflowDataLayer } from "../../lib/workflowCanvasData";
+import { useAppI18n } from "../../i18n";
+import { rich } from "../../i18n/rich";
 
 // The Canvas surface (RFC CZ P0): a graph editor for TeamDef workflows.
 //
@@ -29,7 +31,8 @@ import { workflowDataLayer } from "../../lib/workflowCanvasData";
 
 export default function CanvasArea({ onOpenDocument }: { onOpenDocument?: (target: DocumentTarget) => void }) {
   const client = useLoomcycle();
-  const dataLayer = useMemo(() => workflowDataLayer(client), [client]);
+  const { t } = useAppI18n();
+  const dataLayer = useMemo(() => workflowDataLayer(client, t), [client, t]);
   // Run mode's chat for a member run: the app's own <Chat>, which the package
   // does not carry (it renders whatever the host gives it).
   const { settings, signIn } = useConnection();
@@ -80,7 +83,7 @@ export default function CanvasArea({ onOpenDocument }: { onOpenDocument?: (targe
     <div className="canvas-area">
       <header className="canvas-area__bar">
         <label>
-          Team{" "}
+          {t.canvas.team}{" "}
           <select
             value={draft ? "" : (selected ?? "")}
             onChange={(e) => {
@@ -89,8 +92,8 @@ export default function CanvasArea({ onOpenDocument }: { onOpenDocument?: (targe
             }}
             disabled={loading || !teams.length}
           >
-            {!teams.length && <option value="">{loading ? "loading…" : "no teams"}</option>}
-            {draft && teams.length > 0 && <option value="">(new team, not saved)</option>}
+            {!teams.length && <option value="">{loading ? t.tiles.loading : t.canvas.noTeams}</option>}
+            {draft && teams.length > 0 && <option value="">({t.canvas.newUnsaved})</option>}
             {teams.map((t) => (
               <option key={t.name} value={t.name}>
                 {t.name}
@@ -100,14 +103,14 @@ export default function CanvasArea({ onOpenDocument }: { onOpenDocument?: (targe
           </select>
         </label>
         <select
-          aria-label="New team"
+          aria-label={t.canvas.newTeam}
           value=""
           onChange={(e) => {
             const template = TEAM_TEMPLATES.find((t) => t.id === e.target.value);
             if (template) setDraft((d) => ({ template, n: (d?.n ?? 0) + 1 }));
           }}
         >
-          <option value="">New team…</option>
+          <option value="">{t.canvas.newTeamOption}</option>
           {TEAM_TEMPLATES.map((t) => (
             <option key={t.id} value={t.id}>
               {t.label} — {t.hint}
@@ -141,7 +144,7 @@ export default function CanvasArea({ onOpenDocument }: { onOpenDocument?: (targe
       ) : (
         !loading && (
           <p className="canvas-area__empty">
-            No teams on this runtime yet. Start one with <strong>New team…</strong> above.
+            {rich(t.canvas.empty, { newTeam: <strong>{t.canvas.newTeamOption}</strong> })}
           </p>
         )
       )}

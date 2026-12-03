@@ -122,8 +122,8 @@ export default function PanelApp({
     const setup = await ensureChromeAssistant(client);
     await saveExtSettings(s);
     setSettings(s);
-    setSetupNotice(agentSetupNotice(setup));
-    setBridgeBlocked(bridgeBlockedBy(me.auth?.mode));
+    setSetupNotice(agentSetupNotice(setup, i18nRef.current.t));
+    setBridgeBlocked(bridgeBlockedBy(me.auth?.mode, i18nRef.current.t));
     setUserId(me.subject);
     setError(null);
     setProblem(null);
@@ -358,7 +358,7 @@ export default function PanelApp({
     return (
       <div className="splash">
         <Loader2 className="spin" size={22} />
-        <span>Connecting to loomcycle…</span>
+        <span>{i18n.t.shell.connecting}</span>
       </div>
     );
   }
@@ -384,21 +384,21 @@ export default function PanelApp({
           <button
             className="ext-icon-btn"
             onClick={newChat}
-            title="New chat"
-            aria-label="New chat"
+            title={i18n.t.chats.newChat}
+            aria-label={i18n.t.chats.newChat}
           >
             <MessageSquarePlus size={14} />
           </button>
           {!bridgeBlocked && (
-            <button className="ext-stop" onClick={stop} title="Stop browser actions">
-              <Square size={12} /> Stop
+            <button className="ext-stop" onClick={stop} title={i18n.t.ext.stopTitle}>
+              <Square size={12} /> {i18n.t.ext.stop}
             </button>
           )}
           <button
             className="ext-icon-btn"
             onClick={() => void disconnect()}
-            title="Disconnect"
-            aria-label="Disconnect"
+            title={i18n.t.ext.disconnect}
+            aria-label={i18n.t.ext.disconnect}
           >
             <LogOut size={14} />
           </button>

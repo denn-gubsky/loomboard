@@ -87,7 +87,7 @@ function DockPane({
   onFocus: () => void;
   onClose: () => void;
 }) {
-  const { locale } = useAppI18n();
+  const { t, locale } = useAppI18n();
   const identity = agentIdentity(pane.agent);
   const { Icon } = identity;
 
@@ -137,7 +137,7 @@ function DockPane({
             e.stopPropagation();
             onClose();
           }}
-          aria-label="Close chat"
+          aria-label={t.workflow.closeChat}
         >
           <X size={15} />
         </button>

@@ -4,6 +4,7 @@ import type { AclCatalog, AuthzExplainResponse } from "@loomcycle/client";
 import { useConnection, useLoomcycle } from "../state/connection";
 import { describeError } from "../chat/lib/errors";
 import { bindingLine, connectionFacts, decidingReasons, modeNote, outcomeNote, selfQuestion } from "../lib/myAccess";
+import { useAppI18n } from "../i18n";
 
 // What the connected principal is, and what its access rules let it do. For
 // everyone: every question here is about the caller itself, which loomcycle
@@ -13,6 +14,8 @@ import { bindingLine, connectionFacts, decidingReasons, modeNote, outcomeNote, s
 export default function MyAccess() {
   const client = useLoomcycle();
   const { principal, signIn } = useConnection();
+  const { t, chatT, locale } = useAppI18n();
+  const m = t.myAccess;
   // The rule catalog (types and their verbs) is an operator read: a member
   // gets a refusal, and types the question without suggestions.
   const [catalog, setCatalog] = useState<AclCatalog | null>(null);
@@ -47,7 +50,7 @@ export default function MyAccess() {
     try {
       setAnswer(await client.authzExplain(question));
     } catch (err) {
-      setError(describeError(err));
+      setError(describeError(err, chatT));
     } finally {
       setBusy(false);
     }
@@ -55,11 +58,11 @@ export default function MyAccess() {
 
   return (
     <section className="access-pane">
-      <h2>My access</h2>
+      <h2>{t.nav.access.label}</h2>
 
-      <h3>How you are connected</h3>
+      <h3>{m.howConnected}</h3>
       <dl className="access-facts">
-        {connectionFacts(principal, signIn !== null).map((f) => (
+        {connectionFacts(principal, signIn !== null, t, locale).map((f) => (
           <div key={f.label}>
             <dt>{f.label}</dt>
             <dd>{f.value}</dd>
@@ -67,43 +70,43 @@ export default function MyAccess() {
         ))}
       </dl>
 
-      <h3>Access rules</h3>
-      <p className="access-note">{modeNote(principal.acl_mode)}</p>
+      <h3>{m.accessRules}</h3>
+      <p className="access-note">{modeNote(principal.acl_mode, t)}</p>
       {hasRules && (
         <dl className="access-facts">
           <div>
-            <dt>Mode</dt>
+            <dt>{m.mode}</dt>
             <dd>{principal.acl_mode}</dd>
           </div>
           {principal.acl_version !== undefined && (
             <div>
-              <dt>Your rules' version</dt>
+              <dt>{m.rulesVersion}</dt>
               <dd>v{principal.acl_version}</dd>
             </div>
           )}
           <div>
-            <dt>Groups</dt>
-            <dd>{principal.groups?.length ? principal.groups.join(", ") : "none"}</dd>
+            <dt>{m.groups}</dt>
+            <dd>{principal.groups?.length ? principal.groups.join(", ") : m.none}</dd>
           </div>
         </dl>
       )}
 
       {hasRules && (
         <>
-          <h3>May I…?</h3>
+          <h3>{m.mayI}</h3>
           <form className="access-ask" onSubmit={ask}>
-            <span>May I</span>
+            <span>{m.mayIPrefix}</span>
             <input
-              aria-label="action"
-              placeholder="action, e.g. run"
+              aria-label={m.actionLabel}
+              placeholder={m.actionPlaceholder}
               list="access-verbs"
               value={action}
               onChange={(e) => setAction(e.target.value)}
               spellCheck={false}
             />
             <input
-              aria-label="resource type"
-              placeholder="type, e.g. agent"
+              aria-label={m.typeLabel}
+              placeholder={m.typePlaceholder}
               list="access-types"
               value={type}
               onChange={(e) => setType(e.target.value)}
@@ -111,15 +114,15 @@ export default function MyAccess() {
             />
             <span>:</span>
             <input
-              aria-label="resource name"
-              placeholder="name (blank = any)"
+              aria-label={m.nameLabel}
+              placeholder={m.namePlaceholder}
               value={name}
               onChange={(e) => setName(e.target.value)}
               spellCheck={false}
             />
             <span>?</span>
             <button type="submit" className="btn-primary" disabled={!question || busy}>
-              {busy ? <Loader2 size={14} className="spin" /> : "Ask"}
+              {busy ? <Loader2 size={14} className="spin" /> : m.ask}
             </button>
             <datalist id="access-types">
               {catalog?.types.map((t) => <option key={t.type} value={t.type} />)}
@@ -143,6 +146,9 @@ export default function MyAccess() {
 }
 
 function Answer({ answer }: { answer: AuthzExplainResponse }) {
+  const { t } = useAppI18n();
+  const m = t.myAccess;
+  const effect = (e: string) => (Object.hasOwn(m.effects, e) ? m.effects[e as keyof typeof m.effects] : e);
   const d = answer.decision;
   const deciding = decidingReasons(d);
   const traces = answer.traces ?? [];
@@ -152,51 +158,43 @@ function Answer({ answer }: { answer: AuthzExplainResponse }) {
     <div className="access-answer">
       <p className="access-answer__head">
         <span className={`access-pill access-pill--${d.outcome}`}>
-          {d.outcome === "no_match" ? "no rule matched" : d.outcome}
+          {effect(d.outcome)}
         </span>{" "}
-        {outcomeNote(d)}
+        {outcomeNote(d, t)}
       </p>
       {deciding.length > 0 && (
-        <p>
-          Decided by{" "}
-          {deciding
-            .map((r) => `list "${r.acl}"${r.version !== undefined ? ` v${r.version}` : ""} rule ${r.rule}`)
-            .join("; ")}
-          .
-        </p>
+        <p>{m.decidedBy(deciding.map((r) => t.myAccess.rule(r.acl, r.version, r.rule)).join("; "))}</p>
       )}
       {traces.length > 0 && (
         <table className="access-trace">
-          <caption>Every rule read for this type</caption>
+          <caption>{m.traceCaption}</caption>
           <thead>
             <tr>
-              <th>List</th>
-              <th>Rule</th>
-              <th>Effect</th>
-              <th>Matched</th>
-              <th>Why</th>
+              <th>{m.colList}</th>
+              <th>{m.colRule}</th>
+              <th>{m.colEffect}</th>
+              <th>{m.colMatched}</th>
+              <th>{m.colWhy}</th>
             </tr>
           </thead>
           <tbody>
-            {traces.map((t) => (
-              <tr key={`${t.acl}/${t.rule}`}>
+            {traces.map((tr) => (
+              <tr key={`${tr.acl}/${tr.rule}`}>
                 <td>
-                  {t.acl}
-                  {t.version !== undefined && ` v${t.version}`}
+                  {tr.acl}
+                  {tr.version !== undefined && ` v${tr.version}`}
                 </td>
-                <td>{t.rule}</td>
-                <td>{t.effect}</td>
-                <td>{t.matched ? "yes" : "no"}</td>
-                <td>{t.why}</td>
+                <td>{tr.rule}</td>
+                <td>{effect(tr.effect)}</td>
+                <td>{tr.matched ? m.yes : m.no}</td>
+                <td>{tr.why}</td>
               </tr>
             ))}
           </tbody>
         </table>
       )}
-      <p>Lists bound to you: {applied.length ? applied.map(bindingLine).join("; ") : "none"}.</p>
-      {missing.length > 0 && (
-        <p className="access-error">Bound to you but not found, so they decide nothing: {missing.join(", ")}.</p>
-      )}
+      <p>{m.boundLists(applied.length ? applied.map(bindingLine).join("; ") : m.none)}</p>
+      {missing.length > 0 && <p className="access-error">{m.missingLists(missing.join(", "))}</p>}
     </div>
   );
 }

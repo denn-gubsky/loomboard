@@ -1,3 +1,4 @@
+import { en, type AppMessages } from "../i18n/en";
 import type { AppClientConfig, AppClientEntry } from "@loomcycle/client";
 
 // The Apps view's logic, kept pure: reading the app clients loomcycle signs
@@ -24,12 +25,12 @@ export interface AppRow {
   version?: number;
 }
 
-export function appRow(e: AppClientEntry): AppRow {
+export function appRow(e: AppClientEntry, t: AppMessages = en): AppRow {
   const def = e.source === "def";
   return {
     name: e.name,
     label: e.label,
-    serves: e.all_tenants ? "every tenant" : `tenant ${e.tenant_id || "default"}`,
+    serves: e.all_tenants ? t.appClients.everyTenant : t.appClients.tenant(e.tenant_id || "default"),
     redirectUris: e.redirect_uris,
     origins: (def ? e.client.allowed_origins : e.allowed_origins) ?? [],
     editable: def,

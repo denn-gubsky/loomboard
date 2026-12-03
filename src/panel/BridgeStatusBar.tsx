@@ -1,21 +1,23 @@
 import { useEffect, useState } from "react";
 import { bridgeStatus, type BridgeStatus } from "../bridge/status";
+import { useAppI18n } from "../i18n";
 
 // A thin status line under the toolbar showing whether the client-tool
 // WebSocket is connected. Surfaces the connection state + detail (the principal
 // it runs under, the last tool run) so a broken bridge is visible without devtools.
 export default function BridgeStatusBar() {
+  const { t } = useAppI18n();
   const [s, setS] = useState<BridgeStatus>({ state: "off", detail: "" });
   useEffect(() => bridgeStatus.subscribe(setS), []);
 
   const label =
     s.state === "connected"
-      ? "bridge: connected"
+      ? t.ext.bridgeConnected
       : s.state === "connecting"
-        ? "bridge: connecting"
+        ? t.ext.bridgeConnecting
         : s.state === "error"
-          ? "bridge: disconnected"
-          : "bridge: off";
+          ? t.ext.bridgeDisconnected
+          : t.ext.bridgeOff;
 
   return (
     <div className={`bridge-status ${s.state}`} title={s.detail}>

@@ -1,3 +1,4 @@
+import { en, type AppMessages } from "../i18n/en";
 import type { AgentDefOverlay, LoomcycleClient } from "@loomcycle/client";
 import { ASSISTANT_AGENT } from "./protocol";
 import { CHROME_ASSISTANT_PROMPT } from "./systemPrompt";
@@ -62,13 +63,9 @@ export async function ensureChromeAssistant(client: LoomcycleClient): Promise<Ag
 /** The notice the panel shows for a setup outcome, or null when there is
  *  nothing to say. A refused lookup does not prove the agent is missing (the
  *  operator may have made it), hence "may not be". Pure. */
-export function agentSetupNotice(setup: AgentSetup): string | null {
+export function agentSetupNotice(setup: AgentSetup, t: AppMessages = en): string | null {
   if (setup.kind !== "refused") return null;
-  const who = setup.code === "acl_denied" ? "your access rules don't" : "your sign-in doesn't";
-  return (
-    `The ${ASSISTANT_AGENT} agent may not be on this loomcycle, and ${who} let you set it up. ` +
-    `If the assistant does not answer, ask your operator to create ${ASSISTANT_AGENT} or to let you create agents.`
-  );
+  return t.ext.agentSetup(ASSISTANT_AGENT, setup.code === "acl_denied");
 }
 
 function isNotFound(e: unknown): boolean {

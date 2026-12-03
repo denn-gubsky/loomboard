@@ -6,6 +6,7 @@ import { useUserInterrupts } from "../../hooks/useUserInterrupts";
 import { agentIdentity } from "../../lib/agentIdentity";
 import BoardTile from "./BoardTile";
 import AgentChatOverlay from "./AgentChatOverlay";
+import { useAppI18n } from "../../i18n";
 
 // A responsive grid of compact agent-chat tiles fed by the live run portfolio —
 // ONE aggregate run-state stream + ONE interrupts poll for all tiles; a per-run
@@ -22,6 +23,7 @@ export default function AgentPortfolioGrid({
   userId: string;
 }) {
   const { tiles, connected } = useUserRunStates(client, userId);
+  const { t } = useAppI18n();
   const interrupts = useUserInterrupts(client, userId);
   const [openRunId, setOpenRunId] = useState<string | null>(null);
 
@@ -33,11 +35,9 @@ export default function AgentPortfolioGrid({
       <div className="agentboard-head">
         <span
           className={`agentboard-conn ${connected ? "on" : "off"}`}
-          title={connected ? "live" : "connecting…"}
+          title={connected ? t.board.live : t.board.connecting}
         />
-        <span>
-          {tiles.length} run{tiles.length === 1 ? "" : "s"}
-        </span>
+        <span>{t.board.runs(tiles.length)}</span>
       </div>
 
       <div className="agentboard-grid">
