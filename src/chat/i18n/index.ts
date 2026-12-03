@@ -5,8 +5,10 @@
 // an argument, defaulting to English so callers outside a <Chat> keep working.
 import { createContext, createElement, useContext, useMemo, type ReactNode } from "react";
 import { en, type ChatMessages } from "./en";
+import { ru } from "./ru";
+import { uk } from "./uk";
 
-export { en, type ChatMessages };
+export { en, ru, uk, type ChatMessages };
 
 /** Any depth of a message pack may be left out; what is left out stays English. */
 export type ChatMessagesOverride = {
@@ -19,7 +21,7 @@ export interface ChatI18n {
   t: ChatMessages;
 }
 
-const packs: Record<string, ChatMessages> = { en };
+const packs: Record<string, ChatMessages> = { en, ru, uk };
 
 /** The language part of a tag: "uk-UA" → "uk". */
 function primary(locale: string): string {

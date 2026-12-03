@@ -34,3 +34,24 @@ describe("chat components and their language", () => {
     expect(screen.getByText("Idle, so closed.")).toBeTruthy();
   });
 });
+
+describe("a chat component in a shipped language", () => {
+  it("speaks Ukrainian for uk-UA", () => {
+    render(
+      <ChatLocaleProvider locale="uk-UA">
+        <MetricsHud metrics={metrics} tokensPerSec={0} running={false} servingModel={null} servingProvider={null} />
+      </ChatLocaleProvider>,
+    );
+    expect(screen.getByTitle("Вхідні токени (усього)")).toBeTruthy();
+  });
+
+  it("speaks Russian for ru, with the host's string over it", () => {
+    render(
+      <ChatLocaleProvider locale="ru" messages={{ hud: { output: "Токены ответа" } }}>
+        <MetricsHud metrics={metrics} tokensPerSec={0} running={false} servingModel={null} servingProvider={null} />
+      </ChatLocaleProvider>,
+    );
+    expect(screen.getByTitle("Входные токены (всего)")).toBeTruthy();
+    expect(screen.getByTitle("Токены ответа")).toBeTruthy();
+  });
+});
