@@ -77,7 +77,6 @@ export const en = {
       `Attachments (~${tokens} tokens) exceed the context budget (~${cap}). Remove some, or the model may truncate them.`,
     voiceRepliesOn: "Replies to voice messages are read aloud",
     voiceRepliesOff: "Read replies to voice messages aloud",
-  
     answerAbove: "Answer the agent's question above",
     pickAgent: "Pick an agent to start",
     noAgent: "No agent is set for this chat",
@@ -103,7 +102,6 @@ export const en = {
     dismiss: "Dismiss",
     languageTitle: (language: string) => `Language you will speak: ${language}`,
     languageLabel: "Voice input language",
-  
     micDenied: "Microphone access was denied.",
     micNotFound: "No microphone was found.",
     micInUse: "The microphone is in use by another app.",
