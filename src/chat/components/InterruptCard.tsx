@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { HelpCircle, Send, Loader2, XCircle } from "lucide-react";
 import { optionsToArray, type InterruptionInfo } from "../lib/events";
 import { describeError } from "../lib/errors";
+import { useI18n } from "../i18n";
 
 interface Props {
   interrupt: InterruptionInfo;
@@ -17,6 +18,7 @@ interface Props {
 // won't answer, Cancel (or Esc) stops the pending request and parks the run —
 // the chat stays alive to continue (RFC BH turn-cancel), it isn't terminated.
 export default function InterruptCard({ interrupt, onResolve, onCancel }: Props) {
+  const { t } = useI18n();
   const options = optionsToArray(interrupt.options);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -31,7 +33,7 @@ export default function InterruptCard({ interrupt, onResolve, onCancel }: Props)
       await onResolve(a);
       setText("");
     } catch (e) {
-      setError(describeError(e));
+      setError(describeError(e, t));
       setBusy(false);
     }
     // On success the interrupt clears from state and this card unmounts.
@@ -48,22 +50,22 @@ export default function InterruptCard({ interrupt, onResolve, onCancel }: Props)
     <div className={`interrupt prio-${priority}`}>
       <div className="interrupt-head">
         <HelpCircle size={16} />
-        <span>Agent question</span>
+        <span>{t.interrupt.title}</span>
         <div className="interrupt-head-spacer" />
-        {interrupt.priority && <span className="prio-badge">{priority}</span>}
+        {interrupt.priority && <span className="prio-badge">{t.interrupt.priority(priority)}</span>}
         <button
           type="button"
           className="interrupt-cancel"
           onClick={onCancel}
           disabled={busy}
-          title="Cancel this request (Esc) — keeps the chat"
+          title={t.interrupt.cancelTitle}
         >
-          <XCircle size={14} /> Cancel
+          <XCircle size={14} /> {t.interrupt.cancel}
         </button>
       </div>
 
       <div className="interrupt-q">
-        {interrupt.question || "The agent is awaiting your input."}
+        {interrupt.question || t.interrupt.awaiting}
       </div>
       {interrupt.context && <div className="interrupt-ctx">{interrupt.context}</div>}
 
@@ -86,11 +88,11 @@ export default function InterruptCard({ interrupt, onResolve, onCancel }: Props)
             type="text"
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder="Your answer…"
+            placeholder={t.interrupt.answerPlaceholder}
             disabled={busy}
             autoFocus
           />
-          <button className="composer-btn" disabled={busy || !text.trim()} title="Answer">
+          <button className="composer-btn" disabled={busy || !text.trim()} title={t.interrupt.answer}>
             {busy ? <Loader2 size={15} className="spin" /> : <Send size={15} />}
           </button>
         </form>

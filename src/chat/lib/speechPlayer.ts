@@ -1,3 +1,4 @@
+import { en, type ChatMessages } from "../i18n/en";
 /** What the read-aloud control shows. `loading` while the next piece is not
  *  back yet (the request may also be waiting in loomcycle's engine queue). */
 export type SpeechStatus = "idle" | "loading" | "playing" | "paused";
@@ -30,6 +31,8 @@ export interface SpeechPlayerDeps {
   revokeObjectURL(url: string): void;
   /** A user-facing message for a failure. */
   describe(e: unknown): string;
+  /** The chat's messages, read when a failure is shown. Default English. */
+  messages?(): ChatMessages;
   /** Whether a failure means read-aloud is unavailable to this user. */
   isUnavailable(e: unknown): boolean;
   /** How much synthesised audio to keep for replaying, in bytes. */
@@ -74,6 +77,7 @@ interface Session {
  *  a small cache so a reply reads again for free. */
 export function createSpeechPlayer(deps: SpeechPlayerDeps): SpeechPlayer {
   const cacheLimit = deps.cacheBytes ?? 20 * 1024 * 1024;
+  const strings = deps.messages ?? (() => en);
   const cache = new Map<string, Blob>();
   let cachedBytes = 0;
   const listeners = new Set<() => void>();
@@ -139,7 +143,7 @@ export function createSpeechPlayer(deps: SpeechPlayerDeps): SpeechPlayer {
       };
       el.onerror = () => {
         release(s);
-        reject(new Error("The audio could not be played."));
+        reject(new Error(strings().speech.playFailed));
       };
       el.src = s.url;
       el.play().then(

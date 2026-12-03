@@ -4,6 +4,7 @@ import {
   formatCount,
   type TokenMetrics,
 } from "../lib/metrics";
+import { useI18n } from "../i18n";
 
 interface Props {
   metrics: TokenMetrics;
@@ -36,6 +37,7 @@ export default function MetricsHud({
   showModel = true,
   showMetrics = true,
 }: Props) {
+  const { t } = useI18n();
   const pct = contextPercent(metrics);
   // The transcript is worth showing only once it has clearly outgrown the
   // prompt: that gap IS the evidence that the runtime is distilling. While the
@@ -51,25 +53,25 @@ export default function MetricsHud({
   return (
     <div className="hud">
       {showModel && serving && (
-        <span className="hud-item model" title="Provider/model actually serving this run">
+        <span className="hud-item model" title={t.hud.serving}>
           <Cpu size={13} />
           {serving}
         </span>
       )}
       {showMetrics && (
         <>
-          <span className="hud-item" title="Input tokens (cumulative)">
+          <span className="hud-item" title={t.hud.input}>
             <ArrowUp size={13} />
             {formatCount(metrics.inputTokens)}
           </span>
-          <span className="hud-item" title="Output tokens (cumulative)">
+          <span className="hud-item" title={t.hud.output}>
             <ArrowDown size={13} />
             {formatCount(metrics.outputTokens)}
           </span>
           {tokensPerSec > 0 && (
             <span
               className={running ? "hud-item live" : "hud-item"}
-              title="Tokens per second"
+              title={t.hud.tokensPerSecond}
             >
               <Zap size={13} />
               {tokensPerSec.toFixed(1)}/s
@@ -92,15 +94,13 @@ export default function MetricsHud({
                 // rendered as "90% of 36k", inviting the reader to check 30/36 and
                 // conclude the number was wrong. The denominator is the WINDOW; the
                 // transcript is a second, larger quantity and has to be labelled.
-                <span className="gauge-convo" title="the transcript behind the prompt">
-                  · transcript {formatCount(conversationTokens!)}
+                <span className="gauge-convo" title={t.hud.transcriptTitle}>
+                  · {t.hud.transcript(formatCount(conversationTokens!))}
                 </span>
               )}
               <span className="gauge-popup" role="tooltip">
-                {`the model read ${formatCount(metrics.contextTokens)} of ${formatCount(
-                  metrics.maxContextTokens,
-                )} tokens`}
-                {outgrown ? ` · transcript ${formatCount(conversationTokens!)}` : ""}
+                {t.hud.modelRead(formatCount(metrics.contextTokens), formatCount(metrics.maxContextTokens))}
+                {outgrown ? ` · ${t.hud.transcript(formatCount(conversationTokens!))}` : ""}
               </span>
             </span>
           )}

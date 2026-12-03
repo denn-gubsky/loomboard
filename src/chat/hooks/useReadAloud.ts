@@ -1,8 +1,9 @@
-import { createContext, useContext, useEffect, useMemo, useSyncExternalStore } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { LoomcycleError, type LoomcycleClient, type SpeechDirectionInfo } from "@loomcycle/client";
 import { pickSpeechFormat, splitForSpeech } from "../lib/speech";
 import { createSpeechPlayer, type AudioLike, type SpeechPlayerState } from "../lib/speechPlayer";
 import { describeError } from "../lib/errors";
+import { en, type ChatMessages } from "../i18n/en";
 
 /** Read-aloud as the message controls use it. */
 export interface ReadAloud {
@@ -41,7 +42,11 @@ export function useReadAloud(
   client: LoomcycleClient,
   info: SpeechDirectionInfo | null,
   resetKey: string,
+  t: ChatMessages = en,
 ): ReadAloud | null {
+  // Read when a failure is shown, so a language change needs no new player.
+  const messages = useRef(t);
+  messages.current = t;
   const format = useMemo(() => {
     if (!info) return null;
     const probe = typeof Audio === "undefined" ? null : new Audio();
@@ -58,7 +63,8 @@ export function useReadAloud(
       createAudio: () => new Audio() as unknown as AudioLike,
       createObjectURL: (blob) => URL.createObjectURL(blob),
       revokeObjectURL: (url) => URL.revokeObjectURL(url),
-      describe: describeError,
+      describe: (e) => describeError(e, messages.current),
+      messages: () => messages.current,
       isUnavailable,
     });
   }, [client, format, info]);

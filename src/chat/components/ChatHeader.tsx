@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import type { ResolvedHeader } from "../lib/header";
+import { useI18n } from "../i18n";
 
 interface Props {
   options: ResolvedHeader;
@@ -16,6 +17,7 @@ interface Props {
 // that expands it again, so a host that lets the user fold the bar away never
 // leaves them without a way back.
 export default function ChatHeader({ options, collapsed, onCollapsedChange, start, end }: Props) {
+  const { t } = useI18n();
   if (options.collapsible && collapsed) {
     return (
       <header className="chat-header collapsed">
@@ -23,8 +25,8 @@ export default function ChatHeader({ options, collapsed, onCollapsedChange, star
           type="button"
           className="header-fold"
           onClick={() => onCollapsedChange(false)}
-          title="Show the top bar"
-          aria-label="Show the top bar"
+          title={t.header.expand}
+          aria-label={t.header.expand}
           aria-expanded={false}
         >
           <ChevronDown size={14} />
@@ -42,8 +44,8 @@ export default function ChatHeader({ options, collapsed, onCollapsedChange, star
           type="button"
           className="header-fold"
           onClick={() => onCollapsedChange(true)}
-          title="Collapse the top bar"
-          aria-label="Collapse the top bar"
+          title={t.header.collapse}
+          aria-label={t.header.collapse}
           aria-expanded={true}
         >
           <ChevronUp size={14} />

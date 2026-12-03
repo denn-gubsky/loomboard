@@ -2,6 +2,7 @@ import { agentDefRegistry, type DefRegistry, type FieldSpec } from "@loomcycle/d
 import type { EffectiveValue, LibraryAgentDefinition } from "@loomcycle/client";
 import { RETUNABLE_KEYS, START_ONLY_KEYS } from "./overrides";
 import { describeEffective, placeholderFor } from "./effective";
+import { en, type ChatMessages } from "../i18n/en";
 
 // The field registry behind the chat's overrides panel: the RFC DC vocabulary,
 // borrowed from @loomcycle/def-fields' agentDefRegistry rather than redeclared.
@@ -17,8 +18,9 @@ import { describeEffective, placeholderFor } from "./effective";
 // conversation you are looking at and the other cannot. Grouping by subject here
 // would quietly imply the four Limits fields behave alike.
 
-export const THIS_CHAT = "This chat";
-export const NEXT_RUN = "Next run only";
+// The groups' names are also their ids in the registry; in English, these.
+export const THIS_CHAT = en.overrides.thisChat;
+export const NEXT_RUN = en.overrides.nextRun;
 
 /** The six retunable keys the Library's agent report actually carries, so an
  *  unset field can name the value it would inherit instead of describing it. */
@@ -58,7 +60,9 @@ function inheritedValue(
 export function buildOverrideRegistry(
   baseDef?: LibraryAgentDefinition,
   effective: Readonly<Record<string, EffectiveValue>> = {},
+  t: ChatMessages = en,
 ): DefRegistry {
+  const o = t.overrides;
   const byKey = new Map(agentDefRegistry.fields.map((f) => [f.key, f]));
 
   const take = (key: string, group: string, extraHint?: string): FieldSpec | null => {
@@ -73,7 +77,7 @@ export function buildOverrideRegistry(
     // states — `unsetMeans` is a tooltip and `placeholder` is ignored by the
     // bool, enum and object controls. So the value in force goes here, where it
     // is actually read.
-    const inForce = describeEffective(effective[key]);
+    const inForce = describeEffective(effective[key], t);
     const declared = inheritedValue(baseDef, key);
     const preview = placeholderFor(effective[key]) ?? declared;
 
@@ -83,42 +87,27 @@ export function buildOverrideRegistry(
       group,
       hint,
       ...(preview ? { placeholder: preview } : {}),
-      ...(declared ? { unsetMeans: `the agent's own: ${declared}` } : {}),
+      ...(declared ? { unsetMeans: o.agentsOwn(declared) } : {}),
     };
   };
 
   const fields = [
-    ...RETUNABLE_KEYS.map((k) => take(k, THIS_CHAT, ROUTING_NOTES[k])),
-    ...START_ONLY_KEYS.map((k) =>
-      take(
-        k,
-        NEXT_RUN,
-        "Fixed when a run starts, so it reaches this chat's next new run — not the one already in progress.",
-      ),
-    ),
+    ...RETUNABLE_KEYS.map((k) => take(k, o.thisChat, (o.routingNotes as Record<string, string | undefined>)[k])),
+    ...START_ONLY_KEYS.map((k) => take(k, o.nextRun, o.startOnlyHint)),
   ].filter((f): f is FieldSpec => f !== null);
 
   return {
     kind: agentDefRegistry.kind,
     groups: [
       {
-        name: THIS_CHAT,
-        hint: "Applied to this conversation's run. A change takes effect on your next message.",
+        name: o.thisChat,
+        hint: o.thisChatHint,
       },
       {
-        name: NEXT_RUN,
-        hint: "Fixed at run start. These cannot reach a run that is already going.",
+        name: o.nextRun,
+        hint: o.nextRunHint,
       },
     ],
     fields,
   };
 }
-
-// Server-side authority rules that are NOT obvious from a field on its own, and
-// which we deliberately do not enforce client-side: the authority is loomcycle's
-// and a copy here would drift. Saying them is the useful half.
-const ROUTING_NOTES: Record<string, string | undefined> = {
-  model: "Naming a model PINS it: the tier stops choosing and stops falling back.",
-  provider: "Narrows the tier's choice to one vendor; it still picks the model and still falls back.",
-  max_concurrent_children: "May only be LOWERED below what the agent allows.",
-};

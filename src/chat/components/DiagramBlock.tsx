@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { useI18n } from "../i18n";
 
 // Renders a ```mermaid fenced block from agent output as a diagram.
 //
@@ -36,6 +37,7 @@ function resolveTheme(el: HTMLElement | null): Theme {
 
 export default function DiagramBlock({ code }: { code: string }) {
   // Mermaid needs a unique, selector-safe id; useId() contains colons.
+  const { t } = useI18n();
   const domId = "d" + useId().replace(/[^a-zA-Z0-9]/g, "");
   const wrapRef = useRef<HTMLDivElement>(null);
   const [html, setHtml] = useState<string | null>(null);
@@ -97,7 +99,7 @@ export default function DiagramBlock({ code }: { code: string }) {
     <div ref={wrapRef} className="diagram-wrap">
       {status === "error" ? (
         <div className="diagram-error">
-          <div className="diagram-error-note">Diagram failed to render</div>
+          <div className="diagram-error-note">{t.graphic.diagramFailed}</div>
           <pre>
             <code>{code}</code>
           </pre>
@@ -105,7 +107,7 @@ export default function DiagramBlock({ code }: { code: string }) {
       ) : status === "ready" && html != null ? (
         <div className="diagram" dangerouslySetInnerHTML={{ __html: html }} />
       ) : (
-        <div className="diagram-loading">Rendering diagram…</div>
+        <div className="diagram-loading">{t.graphic.diagramRendering}</div>
       )}
     </div>
   );

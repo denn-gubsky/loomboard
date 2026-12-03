@@ -5,6 +5,7 @@ import { canSendRecording, recordingLimitSeconds, transcriptText, voiceLanguage,
 import { createVoiceRecorder, type RecorderLike, type VoiceRecorder, type VoiceRecorderState } from "../lib/voiceRecorder";
 import { recordingToWav } from "../lib/wav";
 import { describeError } from "../lib/errors";
+import { en, type ChatMessages } from "../i18n/en";
 
 /** Voice input as the composer's mic uses it. */
 export interface VoiceInput {
@@ -39,11 +40,11 @@ interface Platform {
 }
 
 /** Why the page cannot record, or null. Pure. */
-export function micUnavailable(p: Platform): string | null {
+export function micUnavailable(p: Platform, t: ChatMessages = en): string | null {
   // getUserMedia exists only in secure contexts: a loomboard served over plain
   // HTTP on a LAN name (the Docker image on TrueNAS) has no microphone.
-  if (!p.isSecureContext) return "Voice input needs HTTPS (or localhost).";
-  if (!p.getUserMedia || !p.mediaRecorder) return "This browser cannot record audio.";
+  if (!p.isSecureContext) return t.voice.needsHttps;
+  if (!p.getUserMedia || !p.mediaRecorder) return t.voice.cannotRecord;
   return null;
 }
 
@@ -95,6 +96,8 @@ interface Options {
   onGesture?(): void;
   /** ChatProps.voice.ensureMicrophone: asked before each take opens the mic. */
   ensureMicrophone?: () => Promise<boolean>;
+  /** The chat's messages. Default English. */
+  t?: ChatMessages;
 }
 
 /** Voice input for one chat, or null where loomcycle does not offer
@@ -115,8 +118,9 @@ export function useVoiceInput(
 
   // Read at send time, so a recording made before a pick or a re-render uses
   // what is current then, without rebuilding the recorder.
-  const latest = useRef({ language, onText: opts.onText, onGesture: opts.onGesture, ensureMicrophone: opts.ensureMicrophone });
-  latest.current = { language, onText: opts.onText, onGesture: opts.onGesture, ensureMicrophone: opts.ensureMicrophone };
+  const t = opts.t ?? en;
+  const latest = useRef({ language, onText: opts.onText, onGesture: opts.onGesture, ensureMicrophone: opts.ensureMicrophone, t });
+  latest.current = { language, onText: opts.onText, onGesture: opts.onGesture, ensureMicrophone: opts.ensureMicrophone, t };
   // Only a host that gets permission itself puts a wait before getUserMedia.
   const hostEnsures = !!opts.ensureMicrophone;
 
@@ -124,7 +128,7 @@ export function useVoiceInput(
   const pressedAt = useRef<number | null>(null);
   const holdTake = useRef(false);
 
-  const unavailable = useMemo(() => micUnavailable(platform()), []);
+  const unavailable = useMemo(() => micUnavailable(platform(), t), [t]);
   const limitSeconds = transcription ? recordingLimitSeconds(transcription) : 0;
 
   const recorder = useMemo(() => {
@@ -152,7 +156,8 @@ export function useVoiceInput(
         holdTake.current = false;
         latest.current.onText(text, fromHold);
       },
-      describe: describeError,
+      describe: (e) => describeError(e, latest.current.t),
+      messages: () => latest.current.t,
       limitSeconds: recordingLimitSeconds(transcription),
     });
   }, [client, transcription, unavailable, hostEnsures]);
