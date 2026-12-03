@@ -1,4 +1,5 @@
 import type { AuthzAppliedBinding, AuthzDecision, AuthzEvaluationRequest, WhoamiResponse } from "@loomcycle/client";
+import { en, type AppMessages } from "../i18n/en";
 
 // The "My access" view's logic, kept pure: what /v1/_me says about how the
 // principal is connected, and how to ask and read a "may I…?" question about
@@ -14,48 +15,48 @@ export interface Fact {
 
 /** How the principal is connected, one fact per thing /v1/_me told us. A
  *  field the server did not send is left out rather than shown as "—". */
-export function connectionFacts(p: WhoamiResponse, signedIn: boolean): Fact[] {
+export function connectionFacts(p: WhoamiResponse, signedIn: boolean, t: AppMessages = en, locale?: string): Fact[] {
+  const m = t.myAccess;
+  const when = (iso: string): string => {
+    const d = new Date(iso);
+    return Number.isNaN(d.getTime()) ? iso : d.toLocaleString(locale ? [locale] : []);
+  };
   const out: Fact[] = [
-    { label: "Subject", value: p.subject || "—" },
-    { label: "Tenant", value: p.tenant_id || "default" },
-    { label: "Connected with", value: signedIn ? "Sign in with loomcycle" : p.open_mode ? "No credential (open mode)" : "A token" },
+    { label: m.subject, value: p.subject || "—" },
+    { label: m.tenant, value: p.tenant_id || "default" },
+    { label: m.connectedWith, value: signedIn ? m.viaSignIn : p.open_mode ? m.viaOpenMode : m.viaToken },
   ];
   const a = p.auth;
-  if (a?.gate) out.push({ label: "Sign-in option", value: a.gate });
-  if (a?.amr?.length) out.push({ label: "Methods", value: a.amr.join(", ") });
-  if (a?.auth_time) out.push({ label: "Signed in", value: when(a.auth_time) });
+  if (a?.gate) out.push({ label: m.signInOption, value: a.gate });
+  if (a?.amr?.length) out.push({ label: m.methods, value: a.amr.join(", ") });
+  if (a?.auth_time) out.push({ label: m.signedIn, value: when(a.auth_time) });
   if (a?.session_expires_at) {
-    out.push({ label: "Session ends", value: `${when(a.session_expires_at)} unless you stay active` });
+    out.push({ label: m.sessionEnds, value: m.sessionEndsAt(when(a.session_expires_at)) });
   }
-  if (a?.status === "pending") out.push({ label: "Status", value: "Waiting for an operator's approval" });
+  if (a?.status === "pending") out.push({ label: m.status, value: m.awaitingApproval });
   const r = p.restrictions;
-  if (r?.agents?.length) out.push({ label: "Limited to agents", value: r.agents.join(", ") });
+  if (r?.agents?.length) out.push({ label: m.limitedToAgents, value: r.agents.join(", ") });
   if (r?.overrides) {
-    out.push({ label: "Run settings you may change", value: r.overrides === "none" ? "none" : r.overrides.join(", ") });
+    out.push({ label: m.mayChange, value: r.overrides === "none" ? m.none : r.overrides.join(", ") });
   }
   if (r?.rate) {
-    out.push({ label: "Run starts", value: `at most ${r.rate.per_minute} a minute${r.rate.burst ? `, ${r.rate.burst} at once` : ""}` });
+    out.push({ label: m.runStarts, value: m.rate(r.rate.per_minute, r.rate.burst || undefined) });
   }
-  if (r?.retention === "none") out.push({ label: "Run history", value: "not kept for runs this token starts" });
+  if (r?.retention === "none") out.push({ label: m.runHistory, value: m.historyNotKept });
   return out;
 }
 
-function when(iso: string): string {
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? iso : d.toLocaleString();
-}
-
 /** What the access-rule mode means for this principal, in a sentence. */
-export function modeNote(mode: string | undefined): string {
+export function modeNote(mode: string | undefined, t: AppMessages = en): string {
   switch (mode) {
     case "enforce":
-      return "Access rules decide what you may do; a request no rule allows is refused.";
+      return t.myAccess.modeEnforce;
     case "shadow":
-      return "Your token's scopes decide; access rules are checked alongside, and where they would decide differently it is logged.";
+      return t.myAccess.modeShadow;
     case "compat":
-      return "Your token's scopes decide; access rules only add refusals they state.";
+      return t.myAccess.modeCompat;
     default:
-      return "This loomcycle has no access rules.";
+      return t.myAccess.modeNone;
   }
 }
 
@@ -83,12 +84,11 @@ export function bindingLine(b: AuthzAppliedBinding): string {
 }
 
 /** The outcome, in a sentence. */
-export function outcomeNote(d: AuthzDecision): string {
+export function outcomeNote(d: AuthzDecision, t: AppMessages = en): string {
+  const m = t.myAccess;
   if (d.outcome === "no_match") {
-    return d.mode === "enforce"
-      ? "No rule answers this; in enforce mode that is a refusal."
-      : `No rule answers this; in ${d.mode} mode your token's scopes decide.`;
+    return d.mode === "enforce" ? m.noMatchEnforce : m.noMatchMode(d.mode);
   }
-  if (d.tenant_floor) return "Refused by the tenant floor: the resource is in another tenant.";
-  return d.outcome === "allow" ? "A rule allows it and no rule denies it." : "A rule denies it; a deny beats every allow.";
+  if (d.tenant_floor) return m.tenantFloor;
+  return d.outcome === "allow" ? m.allowNote : m.denyNote;
 }

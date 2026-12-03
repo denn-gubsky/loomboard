@@ -4,6 +4,7 @@ import { LoomcycleError, type UserIdentity, type UserSummary } from "@loomcycle/
 import { useConnection, useLoomcycle } from "../state/connection";
 import { describeError } from "../chat/lib/errors";
 import { nameOf, pendingUsers } from "../lib/pendingUsers";
+import { useAppI18n, useI18nRef } from "../i18n";
 
 // The people a sign-in gate has let sign in but nobody has approved yet: until
 // approved, loomcycle refuses them everything. A tenant operator lets them in
@@ -13,6 +14,9 @@ import { nameOf, pendingUsers } from "../lib/pendingUsers";
 export default function PendingApprovals() {
   const client = useLoomcycle();
   const { principal } = useConnection();
+  const { t } = useAppI18n();
+  const i18n = useI18nRef();
+  const u = t.approvals;
   // Named explicitly so an admin, whose list would otherwise span every
   // tenant, sees and approves in its own one.
   const tenant = principal?.tenant_id || undefined;
@@ -31,9 +35,9 @@ export default function PendingApprovals() {
         setUsers(pendingUsers(r.users));
         setError(undefined);
       })
-      .catch((e) => !ac.signal.aborted && setError(describeError(e)));
+      .catch((e) => !ac.signal.aborted && setError(describeError(e, i18n.current.chatT)));
     return () => ac.abort();
-  }, [client, tenant, reloadKey]);
+  }, [client, tenant, reloadKey, i18n]);
 
   async function approve(subject: string) {
     setApproving(subject);
@@ -47,7 +51,7 @@ export default function PendingApprovals() {
       if (e instanceof LoomcycleError && (e.code === "not_pending" || e.code === "user_not_found")) {
         setReloadKey((k) => k + 1);
       } else {
-        setRowError({ subject, message: describeError(e) });
+        setRowError({ subject, message: describeError(e, i18n.current.chatT) });
       }
     } finally {
       setApproving(undefined);
@@ -57,57 +61,54 @@ export default function PendingApprovals() {
   return (
     <section className="users-pane">
       <header className="users-pane__bar">
-        <h2>Waiting for approval</h2>
-        <button type="button" className="btn-ghost sm" onClick={() => setReloadKey((k) => k + 1)} title="Refresh">
-          <RefreshCw size={14} /> Refresh
+        <h2>{u.title}</h2>
+        <button type="button" className="btn-ghost sm" onClick={() => setReloadKey((k) => k + 1)} title={t.common.refresh}>
+          <RefreshCw size={14} /> {t.common.refresh}
         </button>
       </header>
-      <p className="users-pane__note">
-        These people signed in through a sign-in option that holds new users for approval. loomcycle refuses
-        them everything until you approve them.
-      </p>
+      <p className="users-pane__note">{u.note}</p>
       {error ? (
         <p className="users-pane__error" role="alert">
           {error}
         </p>
       ) : users === null ? (
         <p className="users-pane__empty">
-          <Loader2 size={16} className="spin" /> Loading…
+          <Loader2 size={16} className="spin" /> {t.common.loading}
         </p>
       ) : users.length === 0 ? (
-        <p className="users-pane__empty">No one is waiting for approval.</p>
+        <p className="users-pane__empty">{u.none}</p>
       ) : (
         <ul className="users-list">
-          {users.map((u) => (
-            <li key={u.user_id} className="users-row">
+          {users.map((user) => (
+            <li key={user.user_id} className="users-row">
               <div className="users-row__head">
                 <div className="users-row__who">
-                  <strong>{nameOf(u)}</strong>
-                  {u.display_name && <code>{u.user_id}</code>}
+                  <strong>{nameOf(user)}</strong>
+                  {user.display_name && <code>{user.user_id}</code>}
                 </div>
                 <button
                   type="button"
                   className="btn-ghost sm"
-                  aria-expanded={expanded === u.user_id}
-                  onClick={() => setExpanded((cur) => (cur === u.user_id ? undefined : u.user_id))}
+                  aria-expanded={expanded === user.user_id}
+                  onClick={() => setExpanded((cur) => (cur === user.user_id ? undefined : user.user_id))}
                 >
-                  Sign-in accounts
+                  {u.accounts}
                 </button>
                 <button
                   type="button"
                   className="btn-primary"
                   disabled={approving !== undefined}
-                  onClick={() => void approve(u.user_id)}
+                  onClick={() => void approve(user.user_id)}
                 >
-                  {approving === u.user_id ? <Loader2 size={14} className="spin" /> : <UserCheck size={14} />} Approve
+                  {approving === user.user_id ? <Loader2 size={14} className="spin" /> : <UserCheck size={14} />} {u.approve}
                 </button>
               </div>
-              {rowError?.subject === u.user_id && (
+              {rowError?.subject === user.user_id && (
                 <p className="users-pane__error" role="alert">
                   {rowError.message}
                 </p>
               )}
-              {expanded === u.user_id && <Identities subject={u.user_id} tenant={tenant} />}
+              {expanded === user.user_id && <Identities subject={user.user_id} tenant={tenant} />}
             </li>
           ))}
         </ul>
@@ -120,6 +121,8 @@ export default function PendingApprovals() {
 // who this is before letting them in.
 function Identities({ subject, tenant }: { subject: string; tenant?: string }) {
   const client = useLoomcycle();
+  const { t, locale } = useAppI18n();
+  const i18n = useI18nRef();
   const [rows, setRows] = useState<UserIdentity[] | null>(null);
   const [error, setError] = useState<string>();
 
@@ -128,23 +131,23 @@ function Identities({ subject, tenant }: { subject: string; tenant?: string }) {
     client
       .listUserIdentities(subject, { tenant, signal: ac.signal })
       .then((r) => setRows(r.identities))
-      .catch((e) => !ac.signal.aborted && setError(describeError(e)));
+      .catch((e) => !ac.signal.aborted && setError(describeError(e, i18n.current.chatT)));
     return () => ac.abort();
-  }, [client, subject, tenant]);
+  }, [client, subject, tenant, i18n]);
 
   if (error) return <p className="users-pane__error">{error}</p>;
-  if (rows === null) return <p className="users-ids__empty">Loading…</p>;
+  if (rows === null) return <p className="users-ids__empty">{t.common.loading}</p>;
   // A password-gate login is not an identity-provider account, so it is not
   // listed here.
-  if (rows.length === 0) return <p className="users-ids__empty">No identity-provider account is linked.</p>;
+  if (rows.length === 0) return <p className="users-ids__empty">{t.approvals.noAccounts}</p>;
   return (
     <table className="users-ids">
       <thead>
         <tr>
-          <th>Sign-in option</th>
-          <th>Account</th>
-          <th>Email</th>
-          <th>Last sign-in</th>
+          <th>{t.myAccess.signInOption}</th>
+          <th>{t.approvals.account}</th>
+          <th>{t.approvals.email}</th>
+          <th>{t.approvals.lastSignIn}</th>
         </tr>
       </thead>
       <tbody>
@@ -157,9 +160,9 @@ function Identities({ subject, tenant }: { subject: string; tenant?: string }) {
             </td>
             <td>
               {i.email ?? "—"}
-              {i.email && !i.email_verified && <span className="users-ids__unverified"> (not verified)</span>}
+              {i.email && !i.email_verified && <span className="users-ids__unverified"> ({t.approvals.notVerified})</span>}
             </td>
-            <td>{i.last_login_at ? new Date(i.last_login_at).toLocaleString() : "never"}</td>
+            <td>{i.last_login_at ? new Date(i.last_login_at).toLocaleString([locale]) : t.approvals.never}</td>
           </tr>
         ))}
       </tbody>

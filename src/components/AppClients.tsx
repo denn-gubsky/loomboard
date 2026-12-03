@@ -6,6 +6,8 @@ import { describeError } from "../chat/lib/errors";
 import { isTauri } from "../lib/proxyMode";
 import { webRedirectUri } from "../lib/webSignIn";
 import { EXTENSION_CLIENT_ID } from "../lib/appSignIn";
+import { useAppI18n, useI18nRef } from "../i18n";
+import { rich } from "../i18n/rich";
 import {
   admitsThisApp,
   appRow,
@@ -36,6 +38,9 @@ function thisApp(): ThisApp | null {
 export default function AppClients() {
   const client = useLoomcycle();
   const { principal } = useConnection();
+  const { t } = useAppI18n();
+  const i18n = useI18nRef();
+  const a = t.appClients;
   const [entries, setEntries] = useState<AppClientEntry[] | null>(null);
   const [error, setError] = useState<string>();
   const [reloadKey, setReloadKey] = useState(0);
@@ -52,7 +57,7 @@ export default function AppClients() {
         setEntries(r.clients);
         setError(undefined);
       })
-      .catch((e) => !ac.signal.aborted && setError(describeError(e)));
+      .catch((e) => !ac.signal.aborted && setError(describeError(e, i18n.current.chatT)));
     return () => ac.abort();
   }, [client, reloadKey]);
 
@@ -64,7 +69,7 @@ export default function AppClients() {
       setRetiring(undefined);
       setReloadKey((k) => k + 1);
     } catch (e) {
-      setRowError({ name, message: describeError(e) });
+      setRowError({ name, message: describeError(e, i18n.current.chatT) });
     } finally {
       setBusy(undefined);
     }
@@ -73,20 +78,14 @@ export default function AppClients() {
   return (
     <section className="apps-pane">
       <header className="apps-pane__bar">
-        <h2>Apps</h2>
-        <button type="button" className="btn-ghost sm" onClick={() => setReloadKey((k) => k + 1)} title="Refresh">
-          <RefreshCw size={14} /> Refresh
+        <h2>{t.nav.apps.label}</h2>
+        <button type="button" className="btn-ghost sm" onClick={() => setReloadKey((k) => k + 1)} title={t.common.refresh}>
+          <RefreshCw size={14} /> {t.common.refresh}
         </button>
       </header>
       <p className="apps-pane__note">
-        The apps that may send people to loomcycle to sign in. An app signs people in only from the redirect URIs
-        listed for it, and its browser calls only from the origins listed.
-        {me && (
-          <>
-            {" "}
-            This loomboard signs in from <code>{me.redirectUri}</code>.
-          </>
-        )}
+        {a.note}
+        {me && <> {rich(a.thisSignsInFrom, { uri: <code>{me.redirectUri}</code> })}</>}
       </p>
 
       {error ? (
@@ -95,22 +94,22 @@ export default function AppClients() {
         </p>
       ) : entries === null ? (
         <p className="apps-pane__note apps-pane__loading">
-          <Loader2 size={16} className="spin" /> Loading…
+          <Loader2 size={16} className="spin" /> {t.common.loading}
         </p>
       ) : entries.length === 0 ? (
-        <p className="apps-pane__note">No apps are registered.</p>
+        <p className="apps-pane__note">{a.none}</p>
       ) : (
         <ul className="apps-list">
           {entries.map((e) => {
-            const row = appRow(e);
+            const row = appRow(e, t);
             return (
               <li key={row.name} className="apps-row">
                 <div className="apps-row__head">
                   <div className="apps-row__who">
                     <strong>{row.label || row.name}</strong>
                     <span>
-                      <code>{row.name}</code> · signs in people of {row.serves}
-                      {row.editable ? ` · v${row.version}` : " · in loomcycle's config, read-only here"}
+                      <code>{row.name}</code> · {a.signsInPeopleOf(row.serves)}
+                      {row.editable ? ` · v${row.version}` : ` · ${a.readOnly}`}
                     </span>
                   </div>
                   {row.editable &&
@@ -123,9 +122,9 @@ export default function AppClients() {
                       className="btn-ghost sm"
                       disabled={busy !== undefined}
                       onClick={() => void act(row.name, () => client.updateClientDef(row.name, withThisApp(e.client, me)))}
-                      title={`Add ${me.redirectUri} and ${me.origin} to this app`}
+                      title={a.addThisTitle(me.redirectUri, me.origin)}
                     >
-                      Add this loomboard
+                      {a.addThis}
                     </button>
                   )}
                   {row.editable && (
@@ -135,20 +134,20 @@ export default function AppClients() {
                       disabled={busy !== undefined}
                       onClick={() => setRetiring(row.name)}
                     >
-                      Retire
+                      {a.retire}
                     </button>
                   )}
                 </div>
                 <dl className="apps-row__lists">
-                  <dt>Redirect URIs</dt>
-                  <dd>{row.redirectUris.join("\n") || "none"}</dd>
-                  <dt>Allowed origins</dt>
-                  <dd>{row.origins.join("\n") || "none"}</dd>
+                  <dt>{a.redirectUris}</dt>
+                  <dd>{row.redirectUris.join("\n") || t.myAccess.none}</dd>
+                  <dt>{a.origins}</dt>
+                  <dd>{row.origins.join("\n") || t.myAccess.none}</dd>
                 </dl>
                 {row.editable && e.source === "def" && row.name === EXTENSION_CLIENT_ID && (
                   <ExtensionInstallField
-                    label="Add a Chrome extension install"
-                    action="Add install"
+                    label={a.addInstallLabel}
+                    action={a.addInstall}
                     disabled={busy !== undefined}
                     admitted={(i) => admitsThisApp(row, i)}
                     onInstall={(i) =>
@@ -157,13 +156,10 @@ export default function AppClients() {
                   />
                 )}
                 {retiring === row.name && (
-                  <div className="apps-confirm" role="dialog" aria-label={`Retire ${row.name}`}>
-                    <p>
-                      Retire <strong>{row.name}</strong>? Everyone signed in through it is signed out now, and the name
-                      cannot be used again.
-                    </p>
+                  <div className="apps-confirm" role="dialog" aria-label={a.retireLabel(row.name)}>
+                    <p>{rich(a.retireConfirm, { name: <strong>{row.name}</strong> })}</p>
                     <button type="button" className="btn-ghost sm" autoFocus onClick={() => setRetiring(undefined)}>
-                      Cancel
+                      {t.common.cancel}
                     </button>
                     <button
                       type="button"
@@ -171,7 +167,7 @@ export default function AppClients() {
                       disabled={busy !== undefined}
                       onClick={() => void act(row.name, () => client.retireClientDef(row.name))}
                     >
-                      {busy === row.name ? <Loader2 size={14} className="spin" /> : "Retire"}
+                      {busy === row.name ? <Loader2 size={14} className="spin" /> : a.retire}
                     </button>
                   </div>
                 )}
@@ -209,6 +205,9 @@ function RegisterForm({
   onRegistered: () => void;
 }) {
   const client = useLoomcycle();
+  const { t } = useAppI18n();
+  const i18n = useI18nRef();
+  const a = t.appClients;
   const [name, setName] = useState("");
   const [label, setLabel] = useState("");
   const [redirects, setRedirects] = useState("");
@@ -239,7 +238,7 @@ function RegisterForm({
         ...(description.trim() ? { description: description.trim() } : {}),
         ...(tenant !== undefined ? { tenant } : {}),
       });
-      setDone(`Registered ${rec.name}.`);
+      setDone(i18n.current.t.appClients.registered(rec.name));
       setName("");
       setLabel("");
       setRedirects("");
@@ -247,7 +246,7 @@ function RegisterForm({
       setDescription("");
       onRegistered();
     } catch (err) {
-      setError(describeError(err));
+      setError(describeError(err, i18n.current.chatT));
     } finally {
       setBusy(false);
     }
@@ -255,58 +254,58 @@ function RegisterForm({
 
   return (
     <form className="apps-form" onSubmit={register}>
-      <h3>Register an app</h3>
+      <h3>{a.registerTitle}</h3>
       {me && (
         <button type="button" className="btn-ghost sm" onClick={() => fill(me, "loomboard", "loomboard")}>
-          Fill in this loomboard
+          {a.fillThis}
         </button>
       )}
       <ExtensionInstallField
-        label="Or fill in a Chrome extension install"
-        action="Fill in"
+        label={a.fillInstallLabel}
+        action={a.fillIn}
         onInstall={(i) => fill(i, EXTENSION_CLIENT_ID, "loomboard Chrome extension")}
       />
       <label className="field">
-        <span>Name</span>
+        <span>{a.name}</span>
         <input value={name} onChange={(e) => setName(e.target.value)} placeholder="loomboard" spellCheck={false} />
-        <small>The app's client id. It cannot be reused once the app is retired.</small>
+        <small>{a.nameHint}</small>
       </label>
       <label className="field">
-        <span>Label</span>
-        <input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="shown on the sign-in page" />
+        <span>{a.label}</span>
+        <input value={label} onChange={(e) => setLabel(e.target.value)} placeholder={a.labelPlaceholder} />
       </label>
       <label className="field">
-        <span>Redirect URIs</span>
+        <span>{a.redirectUris}</span>
         <textarea
           rows={3}
           value={redirects}
           onChange={(e) => setRedirects(e.target.value)}
-          placeholder="one per line: https://…, http://127.0.0.1:port/…, or myapp://callback"
+          placeholder={a.redirectPlaceholder}
           spellCheck={false}
         />
-        <small>The extension shows its own on its sign-in screen.</small>
+        <small>{a.redirectHint}</small>
       </label>
       <label className="field">
-        <span>Allowed origins</span>
+        <span>{a.origins}</span>
         <textarea
           rows={2}
           value={origins}
           onChange={(e) => setOrigins(e.target.value)}
-          placeholder="one per line: https://…, http://127.0.0.1:port, chrome-extension://…"
+          placeholder={a.originsPlaceholder}
           spellCheck={false}
         />
       </label>
       <label className="field">
-        <span>Description</span>
-        <input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="optional" />
+        <span>{a.description}</span>
+        <input value={description} onChange={(e) => setDescription(e.target.value)} placeholder={a.optional} />
       </label>
       {adminTenant ? (
         <label className="apps-form__check">
           <input type="checkbox" checked={everyTenant} onChange={(e) => setEveryTenant(e.target.checked)} />
-          Sign in people of every tenant (otherwise only tenant {adminTenant})
+          {a.everyTenantCheck(adminTenant)}
         </label>
       ) : adminTenant === "" ? (
-        <p className="apps-pane__note">It will sign in people of every tenant.</p>
+        <p className="apps-pane__note">{a.willSignInEveryTenant}</p>
       ) : null}
       {error && (
         <p className="apps-pane__error" role="alert">
@@ -315,7 +314,7 @@ function RegisterForm({
       )}
       {done && <p className="apps-pane__note">{done}</p>}
       <button type="submit" className="btn-primary" disabled={busy || !name.trim() || redirectUris.length === 0}>
-        {busy ? <Loader2 size={14} className="spin" /> : "Register"}
+        {busy ? <Loader2 size={14} className="spin" /> : a.register}
       </button>
     </form>
   );
@@ -337,17 +336,18 @@ function ExtensionInstallField({
   admitted?: (install: ThisApp) => boolean;
   onInstall: (install: ThisApp) => void;
 }) {
+  const { t } = useAppI18n();
   const [text, setText] = useState("");
   const [note, setNote] = useState<string>();
 
   function submit() {
     const install = extensionInstall(text);
     if (!install) {
-      setNote("Enter the extension's ID, or an address from its sign-in screen.");
+      setNote(t.appClients.installInvalid);
       return;
     }
     if (admitted?.(install)) {
-      setNote("This install is already on the app.");
+      setNote(t.appClients.installPresent);
       return;
     }
     setNote(undefined);
@@ -368,7 +368,7 @@ function ExtensionInstallField({
               submit();
             }
           }}
-          placeholder="extension ID, or chrome-extension://…"
+          placeholder={t.appClients.installPlaceholder}
           spellCheck={false}
         />
       </label>

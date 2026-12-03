@@ -4,6 +4,7 @@ import type { ChunkRow, DocRow } from "../../lib/workflowApi";
 import WorkflowTree from "./WorkflowTree";
 import TeamDiagramPanel from "./TeamDiagramPanel";
 import Splitter from "./Splitter";
+import { useAppI18n } from "../../i18n";
 
 // Left panel: pick a board Document, navigate its chunk TREE (select a section,
 // drag its child tasks onto the board), and bind a TeamDef (the binding is a
@@ -48,6 +49,7 @@ export default function WorkflowLeft({
   /** The selected card's status — highlighted in the team diagram. */
   highlightState?: string;
 }) {
+  const { t } = useAppI18n();
   // Section heights (px) when the splitter layout is active. The Document tree
   // flexes between them.
   const [boardsH, setBoardsH] = useState(160);
@@ -82,9 +84,9 @@ export default function WorkflowLeft({
         value={boundTeam ?? ""}
         onChange={(e) => onBindTeam(e.target.value || undefined)}
         disabled={!selectedDocId}
-        title={selectedDocId ? "Bind a TeamDef to this board" : "Pick a board first"}
+        title={selectedDocId ? t.workflow.bindTeam : t.workflow.pickBoardFirst}
       >
-        <option value="">— no team —</option>
+        <option value="">— {t.workflow.noTeam} —</option>
         {teams.map((t) => (
           <option key={t.name} value={t.name}>
             {t.name}
@@ -120,7 +122,7 @@ export default function WorkflowLeft({
       </div>
       <Splitter
         orientation="horizontal"
-        label="Resize boards section"
+        label={t.workflow.resizeBoards}
         getSize={() => boardsH}
         setSize={setBoardsH}
         min={80}
@@ -140,7 +142,7 @@ export default function WorkflowLeft({
       <Splitter
         orientation="horizontal"
         invert
-        label="Resize team section"
+        label={t.workflow.resizeTeam}
         getSize={() => teamH}
         setSize={setTeamH}
         min={120}

@@ -34,7 +34,7 @@ export default function AgentChatOverlay({
   question,
   onClose,
 }: AgentChatOverlayProps) {
-  const { locale } = useAppI18n();
+  const { t, locale } = useAppI18n();
   const { Icon } = identity;
 
   // A local, controlled conversation built from the run — portfolio runs aren't
@@ -69,7 +69,7 @@ export default function AgentChatOverlay({
         style={accentStyle}
         onClick={(e) => e.stopPropagation()}
         role="dialog"
-        aria-label={`${tile.agent} chat`}
+        aria-label={t.board.chatWith(tile.agent)}
       >
         <header className="aco-head">
           <span className="aco-avatar" style={{ color: identity.color }} aria-hidden>

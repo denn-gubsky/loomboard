@@ -3,6 +3,7 @@ import { DocumentViewer, PathExplorer, type DocScope } from "@loomcycle/explorer
 import { useConnection } from "../state/connection";
 import type { Connection } from "../chat/lib/createClient";
 import { buildConnection } from "../lib/buildConnection";
+import { useAppI18n } from "../i18n";
 
 // The `stars` navigator (loomcycle RFC FQ): the 3D star map of the scope, in
 // its own lazy chunk so three.js is fetched only when a reader flips the
@@ -44,6 +45,7 @@ export default function DocumentsArea({
   onClearTarget: () => void;
 }) {
   const { settings, principal, signIn } = useConnection();
+  const { t } = useAppI18n();
   const connection = useMemo<Connection | null>(
     () => (settings ? buildConnection(settings, signIn) : null),
     [settings, signIn],
@@ -84,7 +86,7 @@ export default function DocumentsArea({
         // the tree stays the default. The `target` branch above is a single
         // DocumentViewer and has no navigator.
         renderNavigator={(ctx) => (
-          <Suspense fallback={<div className="explorer-pane__loading">Loading the star map…</div>}>
+          <Suspense fallback={<div className="explorer-pane__loading">{t.board.loadingStarMap}</div>}>
             <UniverseNavigatorPane ctx={ctx} connection={connection} initialView={starView?.viewId} />
           </Suspense>
         )}

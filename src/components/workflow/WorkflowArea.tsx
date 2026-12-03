@@ -12,6 +12,7 @@ import WorkflowLeft from "./WorkflowLeft";
 import WorkflowBoard from "./WorkflowBoard";
 import WorkflowChatDock, { type WorkflowPane } from "./WorkflowChatDock";
 import Splitter from "./Splitter";
+import { useAppI18n, type AppMessages } from "../../i18n";
 
 // How often to re-query task chunk statuses while a board is open (live card
 // movement). The agent miniatures update live off the run-state SSE; only the
@@ -29,22 +30,11 @@ const DOCK = { def: 420, min: 300, max: 760 };
 // The seed message for the orchestrator pane (M5): hands the team/orchestrator
 // the board's identity + scope so it can drive the tasks via its Document and
 // TeamDef tools. The user reviews and sends it — no run starts until they do.
-function orchestratorPrompt(doc: DocRow, scope: BoardScope, team?: string): string {
-  const lines = [
-    `Drive the workflow board "${doc.title}".`,
-    ``,
-    `- Document id: ${doc.document_id}`,
-    `- Scope: ${scope}`,
-  ];
-  if (team) lines.push(`- Bound team: ${team}`);
-  lines.push(
-    ``,
-    `Inspect the board's task chunks with your Document tool (query_chunks on ` +
-      `this document_id, ${scope} scope) and drive them through the team's states. ` +
-      `When you run a team on a task, pass that task's chunk id as board_chunk_id ` +
-      `so its progress shows on the board. Start by summarizing the current board ` +
-      `and proposing the next actions.`,
-  );
+function orchestratorPrompt(doc: DocRow, scope: BoardScope, team: string | undefined, t: AppMessages): string {
+  const p = t.workflow.prompt;
+  const lines = [p.drive(doc.title), ``, `- ${p.documentId(doc.document_id)}`, `- ${p.scope(scope)}`];
+  if (team) lines.push(`- ${p.team(team)}`);
+  lines.push(``, p.instructions(scope));
   return lines.join("\n");
 }
 
@@ -55,6 +45,7 @@ function orchestratorPrompt(doc: DocRow, scope: BoardScope, team?: string): stri
 // states, client-validated against the graph. Live agent miniatures + the
 // right-panel chats land in later milestones.
 export default function WorkflowArea() {
+  const { t } = useAppI18n();
   const [scope, setScope] = useState<BoardScope>("user");
   const [selected, setSelected] = useState<DocRow | null>(null);
   const [sectionId, setSectionId] = useState<string | null>(null);
@@ -127,7 +118,7 @@ export default function WorkflowArea() {
       panes.push({
         id: orchestratorId,
         agent: "team/orchestrator",
-        initialInput: orchestratorPrompt(selected, scope, data?.team),
+        initialInput: orchestratorPrompt(selected, scope, data?.team, t),
       });
     }
     for (const t of dockRuns) {
@@ -213,9 +204,9 @@ export default function WorkflowArea() {
             type="button"
             className="wf-orchestrate"
             onClick={startOrchestrator}
-            title="Open a team orchestrator chat to drive this board"
+            title={t.workflow.orchestratorTitle}
           >
-            <Bot size={14} /> Orchestrator
+            <Bot size={14} /> {t.workflow.orchestrator}
           </button>
         )}
       </div>
@@ -240,7 +231,7 @@ export default function WorkflowArea() {
           highlightState={highlightState}
         />
         <Splitter
-          label="Resize board panel"
+          label={t.workflow.resizeBoard}
           getSize={() => leftWidth}
           setSize={setLeftWidth}
           min={LEFT.min}
@@ -278,7 +269,7 @@ export default function WorkflowArea() {
         {connection && dockPanes.length > 0 && (
           <>
             <Splitter
-              label="Resize chat panel"
+              label={t.workflow.resizeChat}
               getSize={() => dockWidth}
               setSize={setDockWidth}
               min={DOCK.min}

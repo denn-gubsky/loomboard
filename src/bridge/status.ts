@@ -1,3 +1,4 @@
+import { en, type AppMessages } from "../i18n/en";
 // Tiny observable for the browser-bridge state, so the panel can show whether
 // the client-tool WebSocket is connected (and what it last ran) without opening
 // devtools. The non-React client-tool host + PanelApp write to it;
@@ -37,8 +38,6 @@ export const bridgeStatus = new BridgeStatusStore();
  *  subprotocol (RFC FA §4), and a browser cannot send an Authorization header
  *  on a WebSocket, so the client-tool host would only loop on refused
  *  handshakes. Delete once loomcycle offers a WebSocket ticket (G34). Pure. */
-export function bridgeBlockedBy(authMode: string | undefined): string | null {
-  return authMode === "strict"
-    ? "browser tools are off: this loomcycle uses strict sign-in, which needs loomcycle G34"
-    : null;
+export function bridgeBlockedBy(authMode: string | undefined, t: AppMessages = en): string | null {
+  return authMode === "strict" ? t.ext.bridgeBlocked : null;
 }

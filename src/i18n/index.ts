@@ -2,7 +2,7 @@
 // Same pattern as the chat's (src/chat/i18n): typed packs, functions for text
 // that takes values, `plural` for counts. Pure libs take the pack as an
 // argument defaulting to English, so their callers outside React keep working.
-import { createContext, createElement, useCallback, useContext, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, createElement, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { en, type AppMessages } from "./en";
 import { ru } from "./ru";
 import { uk } from "./uk";
@@ -29,6 +29,15 @@ const AppI18nContext = createContext<AppI18n>({ locale: "en", t: en, chatT: chat
 
 export function useAppI18n(): AppI18n {
   return useContext(AppI18nContext);
+}
+
+/** The language as a ref, for effects and callbacks that write a message:
+ *  they read the current one without depending on it (and re-running). */
+export function useI18nRef(): { readonly current: AppI18n } {
+  const i18n = useAppI18n();
+  const ref = useRef(i18n);
+  ref.current = i18n;
+  return ref;
 }
 
 /** Holds the app's language: starts from the saved choice or the browser's,

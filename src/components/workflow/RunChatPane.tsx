@@ -31,7 +31,7 @@ export function RunChatPane({
   client: LoomcycleClient;
   target: RunChatTarget;
 }) {
-  const { locale } = useAppI18n();
+  const { t, locale } = useAppI18n();
   const [conv, setConv] = useState<ChatConversation>();
   const [error, setError] = useState<string>();
 
@@ -65,10 +65,10 @@ export function RunChatPane({
     <div className="run-chat-pane">
       <p className="run-chat-pane__note">
         {target.live
-          ? "Running — the agent reads a message after its current step, and answers it before it finishes."
-          : "This run has finished — a message starts a new turn in its session, outside the walk."}
+          ? t.canvas.runLive
+          : t.canvas.runFinished}
       </p>
-      {error && <p className="run-chat-pane__error">Could not open this run: {error}</p>}
+      {error && <p className="run-chat-pane__error">{t.canvas.runOpenFailed(error)}</p>}
       {conv && (
         <div className="run-chat-pane__chat">
           <Chat locale={locale} connection={connection} conversation={conv} onConversationChange={onConversationChange} voice={appVoice} />
