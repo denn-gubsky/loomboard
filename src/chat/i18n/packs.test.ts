@@ -44,6 +44,13 @@ describe.each([
     }
   });
 
+  it("shows a priority it does not know as it came, even a key of Object's prototype", () => {
+    // The priority is the agent's text; a lookup that reached the prototype
+    // would hand React an object and take the chat down.
+    for (const p of ["__proto__", "constructor", "toString", "critical"]) expect(pack.interrupt.priority(p)).toBe(p);
+    expect(pack.interrupt.priority("high")).not.toBe("high");
+  });
+
   it("is translated, not English", () => {
     expect(pack.composer.send).not.toBe(en.composer.send);
     expect(pack.voice.noSpeech).not.toBe(en.voice.noSpeech);

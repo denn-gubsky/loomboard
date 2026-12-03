@@ -125,7 +125,7 @@ export const uk: ChatMessages = {
   },
   interrupt: {
     title: "Запитання агента",
-    priority: (priority) => PRIORITY[priority] ?? priority,
+    priority: (priority) => (Object.hasOwn(PRIORITY, priority) ? PRIORITY[priority] : priority),
     cancel: "Скасувати",
     cancelTitle: "Скасувати цей запит (Esc) — чат збережеться",
     awaiting: "Агент чекає на вашу відповідь.",
