@@ -1,5 +1,6 @@
 import { Bot } from "lucide-react";
 import { isRetiredAgent, pickableAgents, type AgentEntry } from "../hooks/useAgents";
+import { useI18n } from "../i18n";
 
 interface Props {
   value: string;
@@ -27,6 +28,7 @@ export default function AgentPicker({
   knownAgents = [],
   agentFilter,
 }: Props) {
+  const { t } = useI18n();
   if (error) {
     const commit = (raw: string) => {
       const name = raw.trim();
@@ -43,9 +45,9 @@ export default function AgentPicker({
           className="agent-freetext"
           list="agent-name-suggestions"
           defaultValue={value}
-          placeholder="Agent name…"
-          aria-label="Agent name"
-          title="Enter the agent to run (the agent list isn't available for this token)"
+          placeholder={t.agents.namePlaceholder}
+          aria-label={t.agents.nameLabel}
+          title={t.agents.nameTitle}
           onKeyDown={(e) => {
             if (e.key === "Enter") {
               e.preventDefault();
@@ -76,13 +78,13 @@ export default function AgentPicker({
         disabled={loading}
       >
         <option value="" disabled>
-          {loading ? "Loading agents…" : "Select an agent"}
+          {loading ? t.agents.loading : t.agents.select}
         </option>
         {options.map((a) => (
           <option key={a.name} value={a.name}>
             {a.name}
             {isRetiredAgent(a)
-              ? " · retired"
+              ? ` · ${t.agents.retired}`
               : a.static_definition?.tier
                 ? ` · ${a.static_definition.tier}`
                 : ""}

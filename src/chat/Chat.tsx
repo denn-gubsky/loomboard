@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Settings2 } from "lucide-react";
 import { createLoomcycleClient, type Connection } from "./lib/createClient";
-import { configIsCustom, type ChatConversation } from "./types";
+import { configIsCustom, type ChatConversation, type ConversationOverrides } from "./types";
 import { changedSurfaces, surfacesOf, type SurfaceItem, type UserMessage } from "./lib/eventReducer";
 import { useAgents } from "./hooks/useAgents";
 import { useChat } from "./hooks/useChat";
@@ -24,6 +24,10 @@ import Composer, { type ComposerHandle } from "./components/Composer";
 import MetricsHud from "./components/MetricsHud";
 import CompactButton from "./components/CompactButton";
 import InterruptCard from "./components/InterruptCard";
+import ChatHeader from "./components/ChatHeader";
+import { resolveHeader, type ChatHeaderOptions } from "./lib/header";
+import { pinConversation, unpinConfig } from "./lib/pinned";
+import { I18nContext, resolveMessages, type ChatI18n, type ChatMessagesOverride } from "./i18n";
 
 export interface ChatProps {
   /** How to reach loomcycle. The component builds (and memoizes) its client. */
@@ -93,6 +97,28 @@ export interface ChatProps {
   pinnedSurfaces?: readonly string[];
   /** Pin (`pin` true) or unpin a page, for a host that keeps an app panel. */
   onPinSurface?: (surface: SurfaceItem, pin: boolean) => void;
+  /** The top bar. `false` renders none — for a host that has chosen the
+   *  agent itself. An object turns single controls off (each defaults to
+   *  shown) and can let the user collapse the bar to a strip. A control the
+   *  host turns off cannot be turned back on by the user. */
+  header?: ChatHeaderOptions | false;
+  /** Run this agent, whatever the conversation record names. The picker is not
+   *  shown, and the agent is never written into the record. */
+  agent?: string;
+  /** Override keys (model, tier, effort, …) fixed by the host. Each key with a
+   *  value wins over the user's settings for that key and is never written into
+   *  the record; keys the host leaves out stay the user's. Hide the Config
+   *  control (`header.config: false`) to keep the user out of the settings. */
+  overrides?: ConversationOverrides;
+  /** The chat's language, as a BCP 47 tag ("ru", "uk-UA"). The chat ships
+   *  English, Russian and Ukrainian; any other language shows English unless
+   *  `messages` supplies it. Also the voice input language, when `voice` names
+   *  none. Default English. */
+  locale?: string;
+  /** Strings over the language's own, section by section — to reword one, or
+   *  to supply a language the chat does not ship. Pass a stable object (a
+   *  module constant or a memo): a new one rebuilds the chat's text. */
+  messages?: ChatMessagesOverride;
 }
 
 // The embeddable chat surface for a single conversation: agent picker, model /
@@ -117,7 +143,17 @@ export default function Chat({
   onSurface,
   pinnedSurfaces,
   onPinSurface,
+  header,
+  agent,
+  overrides,
+  locale,
+  messages,
 }: ChatProps) {
+  const i18n = useMemo<ChatI18n>(
+    () => ({ locale: locale ?? "en", t: resolveMessages(locale, messages) }),
+    [locale, messages],
+  );
+  const { t } = i18n;
   const client = useMemo(
     () => createLoomcycleClient(connection),
     // A new client only when the connection identity changes; the host should
@@ -126,14 +162,17 @@ export default function Chat({
   );
   const { agents, loading, error } = useAgents(client);
   // One preview cache per client, shared by every link in the conversation.
-  const previews = useMemo(() => createDocPreviewCache((input) => client.document(input)), [client]);
+  const previews = useMemo(() => createDocPreviewCache((input) => client.document(input), t), [client, t]);
   const docLinks = useMemo<DocLinks>(() => ({ previews, open: onOpenDocument }), [previews, onOpenDocument]);
   const [showConfig, setShowConfig] = useState(false);
+  // A pinned agent leaves the picker nothing to choose.
+  const bar = resolveHeader(agent && header !== false ? { ...header, agent: false } : header);
+  const [barCollapsed, setBarCollapsed] = useState(() => bar?.defaultCollapsed ?? false);
   const speechCaps = useSpeechCaps(client, {
     output: voice !== false && voice?.output !== false,
     input: voice !== false && voice?.input !== false,
   });
-  const readAloud = useReadAloud(client, speechCaps.speech, conversation.id);
+  const readAloud = useReadAloud(client, speechCaps.speech, conversation.id, t);
   const composerRef = useRef<ComposerHandle>(null);
   const pickVoiceLanguage = useCallback(
     (language: string) => onConversationChange({ voiceLanguage: language }),
@@ -142,7 +181,8 @@ export default function Chat({
   const voiceInput = useVoiceInput(client, speechCaps.transcription, speechCaps.speech, {
     picked: conversation.voiceLanguage,
     onPick: pickVoiceLanguage,
-    host: voice ? voice.language : undefined,
+    host: (voice && voice.language) || locale,
+    t,
     onText: (text, fromHold) => composerRef.current?.insert(text, { send: fromHold }),
     resetKey: conversation.id,
     // Stop a reading (the mic would record it) and unlock audio inside the
@@ -151,10 +191,15 @@ export default function Chat({
     ensureMicrophone: voice ? voice.ensureMicrophone : undefined,
   });
 
+  // What the chat runs: the record with the host's pins over it.
+  const pinned = useMemo(
+    () => pinConversation(conversation, { agent, overrides }),
+    [conversation, agent, overrides],
+  );
   const baseDef = agents.find(
-    (a) => a.name === conversation.baseAgent,
+    (a) => a.name === pinned.baseAgent,
   )?.static_definition;
-  const chat = useChat(client, conversation, onConversationChange);
+  const chat = useChat(client, pinned, onConversationChange, t);
   const surfaces = useMemo(() => surfacesOf(chat.state.messages), [chat.state.messages]);
   const reportedSurfaces = useRef<SurfaceItem[]>([]);
   useEffect(() => {
@@ -233,8 +278,8 @@ export default function Chat({
     [onRunStatus],
   );
 
-  const custom = configIsCustom(conversation.config);
-  const noAgent = !conversation.baseAgent;
+  const custom = configIsCustom(pinned.config);
+  const noAgent = !pinned.baseAgent;
   const m = chat.state.metrics;
   // What the whole conversation weighs, beside what the last prompt carried.
   const conversationTokens = useMemo(
@@ -252,53 +297,70 @@ export default function Chat({
     .map((msg) => msg.text);
 
   return (
-    <section className="loomchat" data-theme={theme} style={style}>
-      <header className="chat-header">
-        <AgentPicker
-          value={conversation.baseAgent}
-          onChange={(name) => onConversationChange({ baseAgent: name })}
-          agents={agents}
-          loading={loading}
-          error={error}
-          knownAgents={knownAgents}
-          agentFilter={agentFilter}
+    <I18nContext.Provider value={i18n}>
+    <section className="loomchat" data-theme={theme} style={style} lang={locale}>
+      {bar && (
+        <ChatHeader
+          options={bar}
+          collapsed={barCollapsed}
+          onCollapsedChange={setBarCollapsed}
+          start={
+            <>
+              {bar.agent && (
+                <AgentPicker
+                  value={conversation.baseAgent}
+                  onChange={(name) => onConversationChange({ baseAgent: name })}
+                  agents={agents}
+                  loading={loading}
+                  error={error}
+                  knownAgents={knownAgents}
+                  agentFilter={agentFilter}
+                />
+              )}
+              {bar.config && (
+                <button
+                  className={custom ? "config-toggle active" : "config-toggle"}
+                  onClick={() => setShowConfig((s) => !s)}
+                  title={t.overrides.configTitle}
+                >
+                  <Settings2 size={16} /> {custom ? t.overrides.customButton : t.overrides.configButton}
+                </button>
+              )}
+            </>
+          }
+          end={
+            <>
+              {(bar.model || bar.metrics) && (hasUsage || chat.running) && (
+                <MetricsHud
+                  metrics={chat.state.metrics}
+                  conversationTokens={conversationTokens}
+                  tokensPerSec={chat.tokensPerSec}
+                  running={chat.running}
+                  servingModel={chat.state.servingModel}
+                  servingProvider={chat.state.servingProvider}
+                  showModel={bar.model}
+                  showMetrics={bar.metrics}
+                />
+              )}
+              {bar.compact && chat.state.runId && (
+                <CompactButton
+                  enabled={chat.state.awaitingInput && !chat.running}
+                  onCompact={chat.compact}
+                />
+              )}
+            </>
+          }
         />
-        <button
-          className={custom ? "config-toggle active" : "config-toggle"}
-          onClick={() => setShowConfig((s) => !s)}
-          title="Model & thinking configuration"
-        >
-          <Settings2 size={16} /> {custom ? "Custom" : "Config"}
-        </button>
+      )}
 
-        <div className="header-spacer" />
-
-        {(hasUsage || chat.running) && (
-          <MetricsHud
-            metrics={chat.state.metrics}
-            conversationTokens={conversationTokens}
-            tokensPerSec={chat.tokensPerSec}
-            running={chat.running}
-            servingModel={chat.state.servingModel}
-            servingProvider={chat.state.servingProvider}
-          />
-        )}
-        {chat.state.runId && (
-          <CompactButton
-            enabled={chat.state.awaitingInput && !chat.running}
-            onCompact={chat.compact}
-          />
-        )}
-      </header>
-
-      {showConfig && (
+      {showConfig && bar?.config && !barCollapsed && (
         <OverridesPanel
-          config={conversation.config}
+          config={pinned.config}
           baseDef={baseDef}
           effective={effective}
           inert={inert}
           legacyFork={conversation.forkDefName}
-          onChange={(next) => onConversationChange({ config: next })}
+          onChange={(next) => onConversationChange({ config: unpinConfig(next, conversation.config, overrides) })}
         />
       )}
 
@@ -311,7 +373,7 @@ export default function Chat({
                 running={chat.running}
                 recap={recap}
                 compacting={chat.compacting}
-                agent={conversation.baseAgent || undefined}
+                agent={pinned.baseAgent || undefined}
               />
             </SurfaceHostContext.Provider>
           </SurfacePinsContext.Provider>
@@ -344,12 +406,15 @@ export default function Chat({
         }
         placeholder={
           chat.state.pendingInterrupt
-            ? "Answer the agent's question above"
+            ? t.composer.answerAbove
             : noAgent
-              ? "Pick an agent to start"
-              : `Message ${conversation.baseAgent}…`
+              ? bar?.agent
+                ? t.composer.pickAgent
+                : t.composer.noAgent
+              : t.composer.messageAgent(pinned.baseAgent)
         }
       />
     </section>
+    </I18nContext.Provider>
   );
 }

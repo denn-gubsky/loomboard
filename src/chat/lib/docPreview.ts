@@ -1,5 +1,6 @@
 import type { DocRef, DocRefScope } from "./docRefs";
 import { describeError } from "./errors";
+import { en, type ChatMessages } from "../i18n/en";
 
 // What the preview popover shows for a document link, and how it is fetched.
 // Kept off React so the mapping and the cache are testable with a fake call.
@@ -96,8 +97,8 @@ function own(s: Summary | undefined): Pick<DocPreview, "brief" | "abstract" | "s
   return { brief: s.brief, ...(s.abstract ? { abstract: s.abstract } : {}), ...(s.stale ? { stale: true } : {}) };
 }
 
-function unavailable(e: unknown): DocPreviewResult {
-  const reason = describeError(e);
+function unavailable(e: unknown, t: ChatMessages): DocPreviewResult {
+  const reason = describeError(e, t);
   // loomcycle answers a missing id as a refused tool call (422) whose text is
   // "get_chunk: no such chunk: <id>" / "… no such document …".
   return { ok: false, notFound: /no such (chunk|document)/i.test(reason), reason };
@@ -111,7 +112,7 @@ function unavailable(e: unknown): DocPreviewResult {
  *  the popover and its abstract stands in for the excerpt, which stays the
  *  fallback when no annotation has been written (a document with an abstract
  *  needs no second read). */
-export async function loadDocPreview(call: DocumentCall, ref: DocRef): Promise<DocPreviewResult> {
+export async function loadDocPreview(call: DocumentCall, ref: DocRef, t: ChatMessages = en): Promise<DocPreviewResult> {
   const { id, scope } = ref;
   const opt = summaryOption(scope);
   // A server older than annotations refuses with_summary as an unknown
@@ -141,7 +142,7 @@ export async function loadDocPreview(call: DocumentCall, ref: DocRef): Promise<D
         ok: true,
         preview: {
           documentId: str(doc.document_id) ?? id,
-          title: str(doc.title) ?? "Untitled document",
+          title: str(doc.title) ?? t.docs.untitledDocument,
           type: str(doc.type),
           tags: tags(doc.tags),
           excerpt: ex.text,
@@ -152,7 +153,7 @@ export async function loadDocPreview(call: DocumentCall, ref: DocRef): Promise<D
     }
     const chunk = row(await first({ op: "get_chunk", id, scope }));
     const documentId = str(chunk.document_id);
-    if (!documentId) return { ok: false, notFound: true, reason: "The chunk has no document." };
+    if (!documentId) return { ok: false, notFound: true, reason: t.docs.chunkHasNoDocument };
     const doc = row(await call({ op: "get_document", id: documentId, scope }).catch(() => null));
     const ex = excerpt(str(chunk.body) ?? "");
     // The chunk's own annotation only: a summary inherited from an ancestor
@@ -165,7 +166,7 @@ export async function loadDocPreview(call: DocumentCall, ref: DocRef): Promise<D
       preview: {
         documentId,
         chunkId: id,
-        title: str(chunk.title) ?? "Untitled section",
+        title: str(chunk.title) ?? t.docs.untitledSection,
         // A document's root chunk is the document: "in <itself>" says nothing.
         documentTitle: str(doc.root_chunk_id) === id ? undefined : str(doc.title),
         type: str(chunk.type),
@@ -177,7 +178,7 @@ export async function loadDocPreview(call: DocumentCall, ref: DocRef): Promise<D
       },
     };
   } catch (e) {
-    return unavailable(e);
+    return unavailable(e, t);
   }
 }
 
@@ -192,7 +193,7 @@ const key = (r: DocRef) => `${r.scope}:${r.kind}:${r.id}`;
 /** Previews per link, shared by every mention of it in the conversation. Two
  *  hovers in flight share one fetch. A failure other than "not found" is not
  *  kept, so the next hover tries again (the runtime may have been down). */
-export function createDocPreviewCache(call: DocumentCall): DocPreviewCache {
+export function createDocPreviewCache(call: DocumentCall, t: ChatMessages = en): DocPreviewCache {
   const pending = new Map<string, Promise<DocPreviewResult>>();
   const settled = new Map<string, DocPreviewResult>();
   return {
@@ -202,7 +203,7 @@ export function createDocPreviewCache(call: DocumentCall): DocPreviewCache {
       if (done) return Promise.resolve(done);
       let p = pending.get(k);
       if (!p) {
-        p = loadDocPreview(call, ref).then((res) => {
+        p = loadDocPreview(call, ref, t).then((res) => {
           pending.delete(k);
           if (res.ok || res.notFound) settled.set(k, res);
           return res;

@@ -2,8 +2,9 @@ import { useMemo } from "react";
 import { FoldedFieldList, type DefValue } from "@loomcycle/def-fields";
 import type { EffectiveValue, LibraryAgentDefinition } from "@loomcycle/client";
 import type { ConversationOverrides } from "../types";
-import { THIS_CHAT, buildOverrideRegistry } from "../lib/overrideRegistry";
+import { buildOverrideRegistry } from "../lib/overrideRegistry";
 import type { InertSetting } from "../lib/effective";
+import { useI18n } from "../i18n";
 
 // The chat's per-run overrides editor.
 //
@@ -43,9 +44,10 @@ export default function OverridesPanel({
   disabled?: boolean;
   onChange: (next: ConversationOverrides) => void;
 }) {
+  const { t } = useI18n();
   const registry = useMemo(
-    () => buildOverrideRegistry(baseDef, effective),
-    [baseDef, effective],
+    () => buildOverrideRegistry(baseDef, effective, t),
+    [baseDef, effective, t],
   );
 
   return (
@@ -55,9 +57,9 @@ export default function OverridesPanel({
         // chat starts fresh. What they cannot reach is the session already bound
         // to the forked def server-side.
         <p className="config-legacy-note">
-          This chat runs on a private agent copy (<code>{legacyFork}</code>) made by an
-          older version. Per-run overrides cannot reach it — start a new chat to use
-          them.
+          {t.overrides.legacyFork[0]}
+          <code>{legacyFork}</code>
+          {t.overrides.legacyFork[1]}
         </p>
       )}
       {inert && inert.length > 0 && (
@@ -72,9 +74,7 @@ export default function OverridesPanel({
         // up printing its own clause twice.
         <div className="config-inert" role="note">
           <p className="config-inert__head">
-            {inert.length === 1
-              ? "One setting on this run cannot take effect:"
-              : `${inert.length} settings on this run cannot take effect:`}
+            {t.overrides.inertHead(inert.length)}
           </p>
           <ul className="config-inert__list">
             {inert.map((i) => (
@@ -83,7 +83,9 @@ export default function OverridesPanel({
                 {i.fix && (
                   <>
                     {" "}
-                    Use <code>{i.fix}</code> instead.
+                    {t.overrides.inertFix[0]}
+                    <code>{i.fix}</code>
+                    {t.overrides.inertFix[1]}
                   </>
                 )}
               </li>
@@ -99,7 +101,7 @@ export default function OverridesPanel({
         // diffs this into a patch because its host is patch-shaped; ours is not.)
         onChange={(next) => onChange(next as ConversationOverrides)}
         disabled={disabled}
-        defaultOpenGroups={[THIS_CHAT]}
+        defaultOpenGroups={[t.overrides.thisChat]}
       />
     </div>
   );

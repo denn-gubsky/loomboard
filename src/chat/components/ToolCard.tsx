@@ -9,6 +9,7 @@ import {
 import type { ToolCall } from "../lib/eventReducer";
 import { refsInToolResult } from "../lib/docRefs";
 import DocRef from "./DocRef";
+import { useI18n } from "../i18n";
 
 function formatInput(input: unknown): string {
   if (input == null) return "";
@@ -47,6 +48,7 @@ function ResultText({ call, result }: { call: ToolCall; result: string }) {
 // Collapsible tool invocation: name + status badge in the header, input and
 // result revealed on expand. Pending while the result hasn't arrived.
 export default function ToolCard({ call }: { call: ToolCall }) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const pending = call.result === undefined;
   const input = formatInput(call.input);
@@ -73,13 +75,13 @@ export default function ToolCard({ call }: { call: ToolCall }) {
         <div className="tool-body">
           {input && (
             <>
-              <div className="tool-label">input</div>
+              <div className="tool-label">{t.tool.input}</div>
               <pre className="tool-pre">{input}</pre>
             </>
           )}
           {!pending && (
             <>
-              <div className="tool-label">result</div>
+              <div className="tool-label">{t.tool.result}</div>
               <pre className={call.isError ? "tool-pre error" : "tool-pre"}>
                 <ResultText call={call} result={call.result ?? ""} />
               </pre>

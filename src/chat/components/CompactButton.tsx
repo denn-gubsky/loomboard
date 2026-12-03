@@ -3,6 +3,7 @@ import { Minimize2, Loader2 } from "lucide-react";
 import type { CompactRunResult } from "@loomcycle/client";
 import { describeError } from "../lib/errors";
 import { describeCompactResult } from "../lib/compactResult";
+import { useI18n } from "../i18n";
 
 interface Props {
   /** Only enabled while the run is parked — compactRun 409s mid-turn. */
@@ -16,6 +17,7 @@ interface Props {
 // WHICH no-op, because "nothing to compact" beside a nearly-full window reads as
 // reassurance when the server meant "the list I rebuilt was too short".
 export default function CompactButton({ enabled, onCompact }: Props) {
+  const { t } = useI18n();
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
 
@@ -24,9 +26,9 @@ export default function CompactButton({ enabled, onCompact }: Props) {
     setNote(null);
     try {
       const r = await onCompact();
-      if (r && !r.compacted) setNote(describeCompactResult(r));
+      if (r && !r.compacted) setNote(describeCompactResult(r, t));
     } catch (e) {
-      setNote(describeError(e));
+      setNote(describeError(e, t));
     } finally {
       setBusy(false);
     }
@@ -39,13 +41,11 @@ export default function CompactButton({ enabled, onCompact }: Props) {
         onClick={run}
         disabled={!enabled || busy}
         title={
-          enabled
-            ? "Summarize the conversation to free context"
-            : "Available when the agent is idle"
+          enabled ? t.compact.title : t.compact.titleBusy
         }
       >
         {busy ? <Loader2 size={15} className="spin" /> : <Minimize2 size={15} />}
-        Compact
+        {t.compact.button}
       </button>
       {note && <span className="compact-note">{note}</span>}
     </div>

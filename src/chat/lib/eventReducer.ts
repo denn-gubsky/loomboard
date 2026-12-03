@@ -19,6 +19,7 @@ import {
   type InterruptionInfo,
 } from "./events";
 import type { SentAttachment } from "./attachments";
+import { en, type ChatMessages } from "../i18n/en";
 
 // ---- View model ----
 
@@ -341,7 +342,9 @@ function stampThinkingDuration(messages: ChatMessage[], ms: number): ChatMessage
 
 // ---- Reducer ----
 
-export function chatReducer(state: ChatState, action: ChatAction): ChatState {
+/** `t` words the notes the chat itself writes into the transcript; React's
+ *  useReducer passes only the first two, so it is English unless bound. */
+export function chatReducer(state: ChatState, action: ChatAction, t: ChatMessages = en): ChatState {
   switch (action.kind) {
     case "reset":
       return { ...initialChatState, ...action.seed };
@@ -361,7 +364,7 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
           {
             role: "assistant",
             status: "done",
-            parts: [{ type: "notice", level: "info", text: "Stopped." }],
+            parts: [{ type: "notice", level: "info", text: t.notices.stopped }],
           },
         ],
       };
@@ -381,7 +384,7 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
               {
                 type: "notice",
                 level: "info",
-                text: `Context compacted: ${formatCount(action.before)} → ${formatCount(action.after)} tokens`,
+                text: `${t.notices.compacted}: ${t.notices.tokensMoved(formatCount(action.before), formatCount(action.after))}`,
               },
             ],
           },
@@ -400,11 +403,11 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
         messages: stampThinkingDuration(state.messages, action.ms),
       };
     case "event":
-      return applyEvent(state, action.event);
+      return applyEvent(state, action.event, t);
   }
 }
 
-function applyEvent(state: ChatState, ev: ChatEvent): ChatState {
+function applyEvent(state: ChatState, ev: ChatEvent, t: ChatMessages): ChatState {
   switch (ev.type) {
     case "agent":
     case "session":
@@ -474,7 +477,7 @@ function applyEvent(state: ChatState, ev: ChatEvent): ChatState {
             servingModel: ev.fallback.new_model ?? state.servingModel,
             servingProvider: ev.fallback.new_provider ?? state.servingProvider,
             messages: updateOpenAssistant(state.messages, (m) =>
-              addNotice(m, "warn", describeFallback(ev.fallback!)),
+              addNotice(m, "warn", describeFallback(ev.fallback!, t)),
             ),
           }
         : state;
@@ -487,7 +490,7 @@ function applyEvent(state: ChatState, ev: ChatEvent): ChatState {
       return {
         ...state,
         messages: updateOpenAssistant(state.messages, (m) =>
-          addNotice(m, ev.limit!.severity === "hard" ? "error" : "warn", describeLimit(ev.limit!)),
+          addNotice(m, ev.limit!.severity === "hard" ? "error" : "warn", describeLimit(ev.limit!, t)),
         ),
       };
 
@@ -500,7 +503,7 @@ function applyEvent(state: ChatState, ev: ChatEvent): ChatState {
       if (!ev.capability_inert) return state;
       return {
         ...state,
-        messages: postNotice(state.messages, "warn", describeInert(ev.capability_inert)),
+        messages: postNotice(state.messages, "warn", describeInert(ev.capability_inert, t)),
       };
 
     case "context_compaction":
@@ -521,7 +524,7 @@ function applyEvent(state: ChatState, ev: ChatEvent): ChatState {
           typeof d.after_tokens === "number"
             ? { ...state.metrics, contextTokens: d.after_tokens }
             : state.metrics,
-        messages: postNotice(state.messages, "info", describeDistill(kind, d)),
+        messages: postNotice(state.messages, "info", describeDistill(kind, d, t)),
       };
     }
 
@@ -546,7 +549,7 @@ function applyEvent(state: ChatState, ev: ChatEvent): ChatState {
         messages: postNotice(
           state.messages,
           ev.context_distill.severity === "info" ? "info" : "warn",
-          describeDistillDeclined(ev.context_distill),
+          describeDistillDeclined(ev.context_distill, t),
         ),
       };
     }
@@ -568,7 +571,7 @@ function applyEvent(state: ChatState, ev: ChatEvent): ChatState {
         messages: postNotice(
           state.messages,
           "error",
-          describeContextExhausted(ev.context_exhausted),
+          describeContextExhausted(ev.context_exhausted, t),
         ),
       };
     }
@@ -585,7 +588,7 @@ function applyEvent(state: ChatState, ev: ChatEvent): ChatState {
       if (!ev.override || !shouldPostOverride(ev.override)) return state;
       return {
         ...state,
-        messages: postNotice(state.messages, "info", describeOverride(ev.override)),
+        messages: postNotice(state.messages, "info", describeOverride(ev.override, t)),
       };
     }
 
@@ -665,10 +668,10 @@ function finalizeError(messages: ChatMessage[], error: string): ChatMessage[] {
  *  exact live-stream path (transcriptToEvents → the reducer). For read-only
  *  consumers (e.g. a compact tile preview) that want messages without running a
  *  full <Chat>. Pure. */
-export function foldTranscript(t: TranscriptResponse): ChatMessage[] {
+export function foldTranscript(transcript: TranscriptResponse, t: ChatMessages = en): ChatMessage[] {
   let state = initialChatState;
-  for (const event of transcriptToEvents(t)) {
-    state = chatReducer(state, { kind: "event", event });
+  for (const event of transcriptToEvents(transcript)) {
+    state = chatReducer(state, { kind: "event", event }, t);
   }
   return state.messages;
 }

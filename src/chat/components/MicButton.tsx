@@ -3,6 +3,7 @@ import { AlertCircle, Loader2, Mic, RotateCcw, Square, X } from "lucide-react";
 import type { VoiceInput } from "../hooks/useVoiceInput";
 import { languageName } from "../lib/voiceInput";
 import { SEND_DELAY_MS } from "../lib/pushToTalk";
+import { useI18n } from "../i18n";
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
@@ -57,6 +58,7 @@ interface SendWindow {
  *  tap. Release off the mic discards. One element throughout, so pointer
  *  capture survives the state changes a press causes. */
 export function MicButton({ voice, disabled, sendAt, onCancelSend }: { voice: VoiceInput; disabled: boolean } & SendWindow) {
+  const { t } = useI18n();
   const { status } = voice.state;
   const [holding, setHolding] = useState(false);
   const pressed = useRef(false);
@@ -91,7 +93,7 @@ export function MicButton({ voice, disabled, sendAt, onCancelSend }: { voice: Vo
   let icon: ReactNode;
   let cls = "mic-btn";
   if (sendAt !== null) {
-    label = "Cancel send";
+    label = t.voice.cancelSend;
     cls += " sending";
     icon = (
       <>
@@ -102,14 +104,14 @@ export function MicButton({ voice, disabled, sendAt, onCancelSend }: { voice: Vo
       </>
     );
   } else if (status === "recording") {
-    label = holding ? "Release to send" : "Stop and transcribe";
+    label = holding ? t.voice.releaseToSend : t.voice.stopAndTranscribe;
     cls += " recording";
     icon = holding ? <Mic size={18} /> : <Square size={14} />;
   } else if (status === "starting" || status === "transcribing") {
-    label = "Cancel voice input";
+    label = t.voice.cancelInput;
     icon = <Loader2 size={18} className="spin" />;
   } else {
-    label = "Voice input";
+    label = t.voice.input;
     icon = <Mic size={18} />;
   }
   const lang = voice.language ? ` (${voice.language})` : "";
@@ -119,7 +121,7 @@ export function MicButton({ voice, disabled, sendAt, onCancelSend }: { voice: Vo
       type="button"
       className={cls}
       disabled={idle && disabled}
-      title={idle ? `Hold to talk and send; tap to dictate${lang}` : label}
+      title={idle ? `${t.voice.holdOrTap}${lang}` : label}
       aria-label={label}
       onPointerDown={(e) => {
         if (e.button !== 0) return;
@@ -162,6 +164,7 @@ export function MicButton({ voice, disabled, sendAt, onCancelSend }: { voice: Vo
  *  level and cancel; "Transcribing…"; or the error with Retry. Idle, it
  *  offers the language when there is a choice. */
 export function VoiceStatus({ voice, sendAt, onCancelSend }: { voice: VoiceInput } & SendWindow) {
+  const { t } = useI18n();
   const { status, startedAt, error, canRetry } = voice.state;
   const elapsed = useElapsed(status === "recording" ? startedAt : null);
   const sinceSendWindow = useElapsed(sendAt === null ? null : sendAt - SEND_DELAY_MS);
@@ -186,9 +189,9 @@ export function VoiceStatus({ voice, sendAt, onCancelSend }: { voice: VoiceInput
     const left = Math.max(1, Math.ceil(SEND_DELAY_MS / 1000 - sinceSendWindow));
     return (
       <div className="voice-status" role="status">
-        <span>Sending in {left} s — click the text to edit it</span>
+        <span>{t.voice.sendingIn(left)}</span>
         <span className="voice-spacer" />
-        <button type="button" className="voice-x" onClick={onCancelSend} title="Keep as a draft (Esc)" aria-label="Keep as a draft">
+        <button type="button" className="voice-x" onClick={onCancelSend} title={`${t.voice.keepDraft} (Esc)`} aria-label={t.voice.keepDraft}>
           <X size={14} />
         </button>
       </div>
@@ -203,9 +206,9 @@ export function VoiceStatus({ voice, sendAt, onCancelSend }: { voice: VoiceInput
         <span className="voice-level" aria-hidden>
           <span style={{ width: `${Math.round(level * 100)}%` }} />
         </span>
-        {left <= 15 && <span className="voice-left">stops in {Math.ceil(left)} s</span>}
+        {left <= 15 && <span className="voice-left">{t.voice.stopsIn(Math.ceil(left))}</span>}
         <span className="voice-spacer" />
-        <button type="button" className="voice-x" onClick={voice.cancel} title="Discard (Esc)" aria-label="Discard recording">
+        <button type="button" className="voice-x" onClick={voice.cancel} title={`${t.voice.discard} (Esc)`} aria-label={t.voice.discardRecording}>
           <X size={14} />
         </button>
       </div>
@@ -215,9 +218,9 @@ export function VoiceStatus({ voice, sendAt, onCancelSend }: { voice: VoiceInput
     return (
       <div className="voice-status" role="status">
         <Loader2 size={13} className="spin" />
-        {status === "starting" ? "Waiting for the microphone…" : "Transcribing…"}
+        {status === "starting" ? t.voice.waitingForMic : t.voice.transcribing}
         <span className="voice-spacer" />
-        <button type="button" className="voice-x" onClick={voice.cancel} title="Cancel (Esc)" aria-label="Cancel voice input">
+        <button type="button" className="voice-x" onClick={voice.cancel} title={`${t.voice.cancel} (Esc)`} aria-label={t.voice.cancelInput}>
           <X size={14} />
         </button>
       </div>
@@ -230,11 +233,11 @@ export function VoiceStatus({ voice, sendAt, onCancelSend }: { voice: VoiceInput
         <span>{error}</span>
         <span className="voice-spacer" />
         {canRetry && (
-          <button type="button" className="voice-x" onClick={voice.retry} title="Send the recording again" aria-label="Retry">
+          <button type="button" className="voice-x" onClick={voice.retry} title={t.voice.retryTitle} aria-label={t.voice.retry}>
             <RotateCcw size={14} />
           </button>
         )}
-        <button type="button" className="voice-x" onClick={voice.dismiss} title="Dismiss" aria-label="Dismiss">
+        <button type="button" className="voice-x" onClick={voice.dismiss} title={t.voice.dismiss} aria-label={t.voice.dismiss}>
           <X size={14} />
         </button>
       </div>
@@ -248,15 +251,16 @@ export function VoiceStatus({ voice, sendAt, onCancelSend }: { voice: VoiceInput
  *  under the mic and shows only the code, so it takes none of the input's
  *  width; the native list it opens still names each language. */
 export function VoiceLanguage({ voice }: { voice: VoiceInput }) {
+  const { t } = useI18n();
   if (voice.languages.length < 2 || voice.state.status !== "idle" || voice.unavailable) return null;
   const current = voice.language ?? "";
   return (
-    <span className="voice-lang" title={`Language you will speak: ${languageName(current)}`}>
+    <span className="voice-lang" title={t.voice.languageTitle(languageName(current))}>
       <span aria-hidden>{current.split("-")[0]}</span>
       <select
         value={current}
         onChange={(e) => voice.pickLanguage(e.target.value)}
-        aria-label="Voice input language"
+        aria-label={t.voice.languageLabel}
       >
         {voice.languages.map((l) => (
           <option key={l} value={l}>

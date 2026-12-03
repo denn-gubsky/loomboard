@@ -8,6 +8,7 @@ import CopyButton from "./CopyButton";
 import SpeakButton from "./SpeakButton";
 import { answerText } from "../lib/speech";
 import { useReadAloudContext } from "../hooks/useReadAloud";
+import { useI18n } from "../i18n";
 
 /** `speechKey` names the reply to read-aloud; without it there is no speaker.
  *  `agent` names who made a page the reply shows. */
@@ -21,6 +22,7 @@ export default function Message({
   agent?: string;
 }) {
   const speech = useReadAloudContext();
+  const { t } = useI18n();
   if (message.role === "user") {
     // User text is shown verbatim (not parsed as markdown).
     return (
@@ -94,7 +96,7 @@ export default function Message({
 
         {!streaming && copyText && (
           <div className={speaking ? "msg-actions active" : "msg-actions"}>
-            <CopyButton text={copyText} title="Copy message" />
+            <CopyButton text={copyText} title={t.chat.copyMessage} />
             {speechKey !== undefined && <SpeakButton speechKey={speechKey} text={copyText} />}
           </div>
         )}

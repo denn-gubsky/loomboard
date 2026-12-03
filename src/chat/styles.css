@@ -208,6 +208,25 @@
 .loomchat .header-spacer {
   flex: 1;
 }
+/* The bar folded away by the user: a thin strip whose only content is the
+   control that brings the bar back. */
+.loomchat .chat-header.collapsed {
+  justify-content: flex-end;
+  padding: 0 1rem;
+}
+.loomchat .header-fold {
+  display: inline-flex;
+  align-items: center;
+  background: transparent;
+  border: none;
+  color: var(--text-dim);
+  border-radius: 6px;
+  padding: 0.2em;
+  cursor: pointer;
+}
+.loomchat .header-fold:hover {
+  color: var(--text);
+}
 
 /* ---- metrics HUD ---- */
 .loomchat .hud {

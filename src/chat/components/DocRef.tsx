@@ -7,6 +7,7 @@ import type { DocPreviewResult } from "../lib/docPreview";
 import type { DocRef as DocRefTarget } from "../lib/docRefs";
 import { nodeText } from "../lib/nodeText";
 import { useDocLinks } from "../hooks/useDocLinks";
+import { useI18n } from "../i18n";
 
 const SHOW_DELAY_MS = 200;
 // Long enough to cross the gap from the control into the popover.
@@ -40,6 +41,7 @@ function placement(el: HTMLElement): CSSProperties {
  */
 export default function DocRef({ target, children }: { target: DocRefTarget; children: ReactNode }) {
   const links = useDocLinks();
+  const i18n = useI18n();
   const [result, setResult] = useState<DocPreviewResult | undefined>(() => links?.previews.peek(target));
   const [pop, setPop] = useState<{ style: CSSProperties; host: Element } | null>(null);
   const ctl = useRef<HTMLButtonElement>(null);
@@ -60,6 +62,7 @@ export default function DocRef({ target, children }: { target: DocRefTarget; chi
   }, [pop]);
 
   if (!links) return <span className="docref">{children}</span>;
+  const { t } = i18n;
   const { previews, open } = links;
 
   const load = () => previews.load(target).then(setResult);
@@ -105,7 +108,7 @@ export default function DocRef({ target, children }: { target: DocRefTarget; chi
   };
 
   const missing = result && !result.ok;
-  const kindLabel = target.kind === "doc" ? "document" : "section";
+  const kindLabel = target.kind === "doc" ? t.docs.document : t.docs.section;
   return (
     <span className={missing ? "docref missing" : "docref"} onKeyDown={onKey}>
       {children}
@@ -113,7 +116,7 @@ export default function DocRef({ target, children }: { target: DocRefTarget; chi
         ref={ctl}
         type="button"
         className="docref-ctl"
-        aria-label={`Preview ${kindLabel}${title ? ` ${title}` : ""}`}
+        aria-label={t.docs.preview(kindLabel, title)}
         aria-expanded={pop !== null}
         onPointerDown={(e) => (pointer.current = e.pointerType)}
         onPointerEnter={(e) => e.pointerType !== "touch" && showSoon()}
@@ -130,8 +133,8 @@ export default function DocRef({ target, children }: { target: DocRefTarget; chi
         <button
           type="button"
           className="docref-ctl"
-          aria-label={`Open ${kindLabel}${title ? ` ${title}` : ""}`}
-          title={`Open ${kindLabel}`}
+          aria-label={t.docs.open(kindLabel, title)}
+          title={t.docs.open(kindLabel, undefined)}
           onClick={() => void go()}
         >
           <ArrowUpRight size={12} />
@@ -142,7 +145,7 @@ export default function DocRef({ target, children }: { target: DocRefTarget; chi
           <div
             className="docref-pop"
             role="dialog"
-            aria-label={`Preview of ${title ?? kindLabel}`}
+            aria-label={t.docs.previewOf(title ?? kindLabel)}
             style={pop.style}
             onPointerEnter={() => clearTimeout(timer.current)}
             onPointerLeave={hideSoon}
@@ -166,10 +169,11 @@ function PreviewBody({
   result: DocPreviewResult | undefined;
   onOpen?: () => void;
 }) {
+  const { t } = useI18n();
   if (!result) {
     return (
       <span className="docref-pop-status">
-        <Loader2 size={14} className="spin" /> Loading…
+        <Loader2 size={14} className="spin" /> {t.docs.loading}
       </span>
     );
   }
@@ -178,7 +182,7 @@ function PreviewBody({
       <span className="docref-pop-status err">
         <TriangleAlert size={14} />
         <span>
-          {result.notFound ? "Not found — the id may be wrong, or the item was deleted." : "Not available."}
+          {result.notFound ? t.docs.notFound : t.docs.notAvailable}
           <span className="docref-pop-reason">{result.reason}</span>
         </span>
       </span>
@@ -192,10 +196,10 @@ function PreviewBody({
         <Icon size={14} />
         <span className="docref-pop-title">{p.title}</span>
       </span>
-      {p.documentTitle && <span className="docref-pop-meta">in {p.documentTitle}</span>}
+      {p.documentTitle && <span className="docref-pop-meta">{t.docs.inDocument(p.documentTitle)}</span>}
       {(p.type || p.tags.length > 0 || target.scope !== "user") && (
         <span className="docref-pop-meta">
-          {[p.type, ...p.tags.map((t) => `#${t}`), target.scope !== "user" ? `${target.scope} scope` : undefined]
+          {[p.type, ...p.tags.map((tag) => `#${tag}`), target.scope !== "user" ? t.docs.scope(target.scope) : undefined]
             .filter(Boolean)
             .join(" · ")}
         </span>
@@ -217,18 +221,18 @@ function PreviewBody({
           </ReactMarkdown>
         </div>
       ) : (
-        <span className="docref-pop-meta">No text.</span>
+        <span className="docref-pop-meta">{t.docs.noText}</span>
       )}
       {p.documentBrief && (
         <span className="docref-pop-meta docref-pop-docbrief">
-          {p.documentTitle ? `${p.documentTitle}: ` : "Document: "}
+          {`${p.documentTitle ?? t.docs.documentLabel}: `}
           {p.documentBrief}
           {p.documentBriefStale && <StaleMark />}
         </span>
       )}
       {onOpen && (
         <button type="button" className="docref-pop-open" onClick={onOpen}>
-          Open <ArrowUpRight size={13} />
+          {t.docs.openButton} <ArrowUpRight size={13} />
         </button>
       )}
     </>
@@ -238,9 +242,10 @@ function PreviewBody({
 /** A small muted marker: the annotation was written before the text last
  *  changed. Shown, never hidden, so the reader can weigh it. */
 function StaleMark() {
+  const { t } = useI18n();
   return (
-    <span className="docref-pop-stale" title="The text has changed since this summary was written">
-      stale
+    <span className="docref-pop-stale" title={t.docs.staleTitle}>
+      {t.docs.stale}
     </span>
   );
 }

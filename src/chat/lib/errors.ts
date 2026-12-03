@@ -1,3 +1,4 @@
+import { en, type ChatMessages } from "../i18n/en";
 import { LoomcycleError } from "@loomcycle/client";
 
 /** True for an aborted fetch (stream torn down on conversation switch /
@@ -34,9 +35,9 @@ export function friendlyFromBody(bodyText?: string): string | null {
  *  raw network internals. Prefers the server's JSON body message (e.g. the RFC
  *  AW token-budget banner, the RFC AX missing-provider-key guidance) over the
  *  SDK's generic class message. */
-export function describeError(e: unknown): string {
+export function describeError(e: unknown, t: ChatMessages = en): string {
   if (e instanceof LoomcycleError) {
-    const refusal = describeAccessRefusal(e);
+    const refusal = describeAccessRefusal(e, t);
     if (refusal) return refusal;
     // The SDK does not put secrets in these; the body message is the operator's
     // intended text (falls back to the SDK message / class name).
@@ -46,7 +47,7 @@ export function describeError(e: unknown): string {
     // fetch network failures surface as TypeError ("Failed to fetch") — almost
     // always the runtime isn't reachable at that URL, or (production build only)
     // a CORS block.
-    return "Could not reach loomcycle. Check the URL and that the runtime is running and reachable from here.";
+    return t.errors.unreachable;
   }
   if (e instanceof Error) return e.message;
   // Some transports reject with a non-Error: Tauri's plugin-http (native fetch)
@@ -58,7 +59,7 @@ export function describeError(e: unknown): string {
     const msg = (e as { message?: unknown }).message;
     if (typeof msg === "string" && msg.trim()) return msg;
   }
-  return "Unknown error";
+  return t.errors.unknown;
 }
 
 interface DenyReason {
@@ -75,7 +76,7 @@ interface DenyReason {
  *  is in @loomcycle/client 1.122+, and this package's peer range starts at
  *  1.84, where importing it would not link. The fields come from the error
  *  when the client parsed them, else from the body. */
-export function describeAccessRefusal(e: LoomcycleError): string | null {
+export function describeAccessRefusal(e: LoomcycleError, t: ChatMessages = en): string | null {
   const body = parseBody(e.bodyText);
   const code = e.code ?? str(body?.code);
   if (code === "acl_denied") {
@@ -83,19 +84,16 @@ export function describeAccessRefusal(e: LoomcycleError): string | null {
     const action = d.action ?? str(body?.action) ?? "?";
     const resource = d.resource ?? str(body?.resource) ?? "?";
     const denies = reasonsOf(d.reasons ?? body?.reasons).filter((r) => r.effect === "deny");
-    const head = `Access denied: you may not ${action} ${resource}`;
-    if (denies.length === 0) return `${head} — no access rule allows it.`;
-    const rules = denies
-      .map((r) => `list "${r.acl}"${r.version !== undefined ? ` v${r.version}` : ""} rule ${r.rule}`)
-      .join("; ");
-    return `${head} — denied by ${rules}.`;
+    if (denies.length === 0) return t.errors.accessDeniedNoRule(action, resource);
+    const rules = denies.map((r) => t.errors.accessRule(r.acl, r.version, r.rule)).join("; ");
+    return t.errors.accessDeniedBy(action, resource, rules);
   }
   if (code === "acl_unavailable") {
-    return "Access rules could not be read right now — try again in a moment.";
+    return t.errors.accessUnavailable;
   }
   if (code === "acl_self_elevation") {
-    const why = (str(body?.error) ?? "the change would widen your own access").replace(/^refused:\s*/, "");
-    return `Refused — ${why}`;
+    const why = (str(body?.error) ?? t.errors.selfElevation).replace(/^refused:\s*/, "");
+    return t.errors.refused(why);
   }
   return null;
 }

@@ -1,25 +1,28 @@
 import type { SurfaceItem } from "./eventReducer";
+import { en, type ChatMessages } from "../i18n/en";
 
 /** Why a page closed, in words (`surface_closed.reason`, RFC GW D24). */
-export function describeSurfaceClosed(reason: string | undefined): string {
+export function describeSurfaceClosed(reason: string | undefined, t: ChatMessages = en): string {
   switch (reason) {
     case "unexposed":
-      return "The agent closed it.";
+      return t.surface.closedByAgent;
     case "released":
-      return "Its workspace was released, so the page stopped with it.";
+      return t.surface.closedReleased;
     case "idle":
-      return "It closed after a while without use.";
+      return t.surface.closedIdle;
     case "lost":
-      return "The worker running its workspace went away.";
+      return t.surface.closedLost;
     default:
-      return "It closed.";
+      return t.surface.closed;
   }
 }
 
 /** The card's one-line status. Until loomcycle can open a page in a frame
  *  (G35, RFC HI), a live page can only be named, not shown. */
-export function describeSurfaceState(s: Pick<SurfaceItem, "state" | "closedReason" | "kind">): string {
-  if (s.state === "closed") return describeSurfaceClosed(s.closedReason);
-  const where = s.kind === "panel" ? "beside the chat" : "here";
-  return `It is running, but loomboard cannot show it ${where} yet: that needs a newer loomcycle.`;
+export function describeSurfaceState(
+  s: Pick<SurfaceItem, "state" | "closedReason" | "kind">,
+  t: ChatMessages = en,
+): string {
+  if (s.state === "closed") return describeSurfaceClosed(s.closedReason, t);
+  return s.kind === "panel" ? t.surface.cannotShowBeside : t.surface.cannotShowHere;
 }
