@@ -9,7 +9,7 @@ export type { ChatHeaderOptions } from "./lib/header";
 
 // Language: the shipped packs, their shape for a host that brings its own, and
 // the provider for chat components used outside a <Chat>.
-export { en, ChatLocaleProvider } from "./i18n";
+export { en, ru, uk, ChatLocaleProvider } from "./i18n";
 export type { ChatMessages, ChatMessagesOverride } from "./i18n";
 export { plural, type PluralForms } from "./i18n/plural";
 export { setPdfWorkerSrc } from "./lib/extract";
