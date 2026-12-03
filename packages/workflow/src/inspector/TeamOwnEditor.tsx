@@ -5,6 +5,8 @@ import type { DecisionModelInfo } from "../types";
 import type { JsonObject } from "../lib/model";
 import { LOCAL_KINDS, type LocalKind, type TeamOwnEntry } from "../lib/teamLocal";
 import { WEBHOOK_SECRET_FIELD } from "../lib/localEdit";
+import { useWorkflowI18n } from "../i18n";
+import { rich } from "../i18n/rich";
 
 // The team's own definitions (RFC DV), editable: what the team declares for
 // itself under `local`. One section per kind, each with an Add row; each entry
@@ -18,21 +20,7 @@ import { WEBHOOK_SECRET_FIELD } from "../lib/localEdit";
 // A webhook's auth names ENVIRONMENT VARIABLES, never their values: the form
 // asks for a variable's name and nothing else.
 
-const TITLES: Record<LocalKind, string> = {
-  agents: "Agents",
-  skills: "Skills",
-  channels: "Channels",
-  schedules: "Schedules",
-  webhooks: "Webhooks",
-};
-
-const HINTS: Record<LocalKind, string> = {
-  agents: "Run by a state as ./name; runs as <team>/name.",
-  skills: "Granted to the team's own agents by listing ./name in their skills.",
-  channels: "Needs no ACL entry: the team may always publish to and read its own channels.",
-  schedules: "Ticks only while a walk of this team runs.",
-  webhooks: "Answers only while a walk of this team runs, on the instance running it.",
-};
+// Each kind's title, hint and rename note come from the pack (ownEditor).
 
 export interface TeamOwnEditorProps {
   entries: TeamOwnEntry[];
@@ -52,21 +40,19 @@ export interface TeamOwnEditorProps {
 }
 
 export function TeamOwnEditor({ entries, bodies, disabled, onAdd, onSet, onRemove, onRename, focus, decisionModels }: TeamOwnEditorProps) {
+  const { t } = useWorkflowI18n();
   const [open, setOpen] = useState<string | undefined>(focus?.key);
   useEffect(() => {
     if (focus) setOpen(focus.key);
   }, [focus]);
   const ownChannels = Object.keys(bodies.channels).sort().map((n) => `./${n}`);
   return (
-    <section className="lb-wf-team lb-wf-team-own" aria-label="The team's own definitions">
-      <h3 className="lb-wf-team__title">The team's own</h3>
-      <p className="lb-wf-team__hint">
-        Declared in this team and nowhere else. The graph names them as <code>./name</code>; a bare name is always the
-        global entry. Changes are saved with the team.
-      </p>
+    <section className="lb-wf-team lb-wf-team-own" aria-label={t.inspector.ownLabel}>
+      <h3 className="lb-wf-team__title">{t.inspector.own}</h3>
+      <p className="lb-wf-team__hint">{rich(t.ownEditor.hint, { ref: <code>./name</code> })}</p>
       {LOCAL_KINDS.map((kind) => (
         <div key={kind} className="lb-wf-team-own__kind" data-testid={`own-kind-${kind}`}>
-          <h4 title={HINTS[kind]}>{TITLES[kind]}</h4>
+          <h4 title={t.ownEditor.hints[kind]}>{t.inspector.ownKinds[kind]}</h4>
           <ul>
             {entries
               .filter((e) => e.kind === kind)
@@ -81,19 +67,19 @@ export function TeamOwnEditor({ entries, bodies, disabled, onAdd, onSet, onRemov
                         type="button"
                         className="lb-wf-btn"
                         aria-expanded={open === key}
-                        aria-label={`Edit ${e.ref}`}
+                        aria-label={t.ownEditor.editLabel(e.ref)}
                         onClick={() => setOpen(open === key ? undefined : key)}
                       >
-                        {open === key ? "Done" : "Edit"}
+                        {open === key ? t.ownEditor.done : t.ownEditor.edit}
                       </button>
                       <button
                         type="button"
                         className="lb-wf-btn"
-                        aria-label={`Remove ${e.ref}`}
+                        aria-label={t.ownEditor.removeLabel(e.ref)}
                         disabled={disabled}
                         onClick={() => onRemove(kind, e.name)}
                       >
-                        Remove
+                        {t.ownEditor.remove}
                       </button>
                     </div>
                     {e.facts.length > 0 && <div className="lb-wf-team-own__facts">{e.facts.join(" · ")}</div>}
@@ -135,12 +121,6 @@ export function TeamOwnEditor({ entries, bodies, disabled, onAdd, onSet, onRemov
   );
 }
 
-const RENAME_NOTES: Partial<Record<LocalKind, string>> = {
-  agents: "Every state that runs it is updated.",
-  skills: "Every agent of the team granted it is updated.",
-  channels: "Every state, schedule, webhook and agent grant naming it is updated.",
-  webhooks: "Its URL ends in its name: tell whoever sends to it.",
-};
 
 function RenameRow({
   current,
@@ -153,6 +133,7 @@ function RenameRow({
   disabled?: boolean;
   onRename: (to: string) => string | undefined;
 }) {
+  const { t } = useWorkflowI18n();
   const [to, setTo] = useState(current);
   const [error, setError] = useState<string>();
   return (
@@ -163,17 +144,18 @@ function RenameRow({
         setError(onRename(to.trim()));
       }}
     >
-      <input className="lb-wf-input" aria-label="Rename to" value={to} disabled={disabled} onChange={(e) => setTo(e.target.value)} />
+      <input className="lb-wf-input" aria-label={t.ownEditor.renameTo} value={to} disabled={disabled} onChange={(e) => setTo(e.target.value)} />
       <button type="submit" className="lb-wf-btn" disabled={disabled || !to.trim() || to.trim() === current}>
-        Rename
+        {t.ownEditor.rename}
       </button>
-      {RENAME_NOTES[kind] && <div className="lb-wf-team__hint">{RENAME_NOTES[kind]}</div>}
+      {t.ownEditor.renameNotes[kind] && <div className="lb-wf-team__hint">{t.ownEditor.renameNotes[kind]}</div>}
       {error && <div className="lb-wf-finding lb-wf-finding--error">{error}</div>}
     </form>
   );
 }
 
 function AddRow({ kind, disabled, onAdd }: { kind: LocalKind; disabled?: boolean; onAdd: (name: string) => string | undefined }) {
+  const { t } = useWorkflowI18n();
   const [name, setName] = useState("");
   const [error, setError] = useState<string>();
   return (
@@ -188,14 +170,14 @@ function AddRow({ kind, disabled, onAdd }: { kind: LocalKind; disabled?: boolean
     >
       <input
         className="lb-wf-input"
-        aria-label={`New ${TITLES[kind].toLowerCase().replace(/s$/, "")} name`}
-        placeholder="name"
+        aria-label={t.ownEditor.newName[kind]}
+        placeholder={t.ownEditor.name}
         value={name}
         disabled={disabled}
         onChange={(e) => setName(e.target.value)}
       />
       <button type="submit" className="lb-wf-btn" disabled={disabled || !name.trim()}>
-        Add
+        {t.ownEditor.add}
       </button>
       {error && <div className="lb-wf-finding lb-wf-finding--error">{error}</div>}
     </form>
@@ -218,39 +200,39 @@ function AgentDecisionNote({
   disabled?: boolean;
   onChange: (b: JsonObject) => void;
 }) {
+  const { t } = useWorkflowI18n();
   const can = hasDecisionTool(body);
   const faults = decisionBlockFaults(body, models?.map((m) => m.name));
   if (!models?.length && !can && body.decision === undefined) return null;
   const tools = Array.isArray(body.tools) ? body.tools : [];
   return (
     <div className="lb-wf-team-own__decision" data-testid="own-agent-decision">
-      <span className="lb-wf-field__label">Decision models</span>
+      <span className="lb-wf-field__label">{t.ownEditor.decisionModels}</span>
       {models?.length ? (
         <p className="lb-wf-team__hint">
-          On this runtime:{" "}
+          {t.ownEditor.onThisRuntime}{" "}
           {models.map((m, i) => (
             <span key={m.name}>
               {i > 0 && ", "}
               <code>{m.name}</code>
-              {m.default ? " (default)" : ""}
+              {m.default ? ` (${t.ownEditor.default})` : ""}
             </span>
           ))}
-          . {can ? "This agent asks them with its Decision tool." : "This agent cannot ask them: Decision is not among its tools."}
+          . {can ? t.ownEditor.asksThem : t.ownEditor.cannotAskThem}
         </p>
       ) : (
         <p className="lb-wf-team__hint">
-          {can ? "This agent asks decision models with its Decision tool." : "This agent cannot ask a decision model: Decision is not among its tools."}
+          {can ? t.ownEditor.asksModels : t.ownEditor.cannotAskModels}
         </p>
       )}
       {can && (
         <p className="lb-wf-team__hint">
-          To narrow which ones it may ask, set <em>Decision models</em>, among the advanced fields of Tools &amp; access
-          above.
+          {rich(t.ownEditor.narrow, { field: <em>{t.ownEditor.decisionModels}</em> })}
         </p>
       )}
       {!can && (
         <button type="button" className="lb-wf-btn" disabled={disabled} onClick={() => onChange({ ...body, tools: [...tools, DECISION_TOOL] })}>
-          Add Decision to its tools
+          {t.ownEditor.addDecision}
         </button>
       )}
       {faults.map((f) => (
@@ -299,6 +281,7 @@ function BodyEditor({
   onChange: (b: JsonObject) => void;
   decisionModels?: DecisionModelInfo[];
 }) {
+  const { t } = useWorkflowI18n();
   const field = (label: string, control: React.ReactNode) => (
     <label className="lb-wf-field lb-wf-team-own__field">
       <span className="lb-wf-field__label">{label}</span>
@@ -318,14 +301,14 @@ function BodyEditor({
     );
   const channelSelect = () =>
     field(
-      "Publishes to",
+      t.ownEditor.publishesTo,
       <select
-        aria-label="Publishes to"
+        aria-label={t.ownEditor.publishesTo}
         value={str(body.channel)}
         disabled={disabled}
         onChange={(e) => onChange(withField(body, "channel", e.target.value))}
       >
-        <option value="">— one of the team's own channels —</option>
+        <option value="">— {t.ownEditor.oneOfOwnChannels} —</option>
         {channels.map((c) => (
           <option key={c} value={c}>
             {c}
@@ -353,21 +336,21 @@ function BodyEditor({
     const tools = Array.isArray(body.tools) ? body.tools.filter((t): t is string => typeof t === "string") : [];
     return (
       <div className="lb-wf-team-own__editor">
-        {text("description", "Description")}
+        {text("description", t.ownEditor.description)}
         {field(
-          "Tools it needs",
+          t.ownEditor.toolsItNeeds,
           <input
-            aria-label="Tools it needs"
+            aria-label={t.ownEditor.toolsItNeeds}
             value={tools.join(", ")}
-            placeholder="e.g. Document, WebSearch"
+            placeholder={t.ownEditor.toolsPlaceholder}
             disabled={disabled}
             onChange={(e) => onChange(withField(body, "tools", list(e.target.value)))}
           />,
         )}
         {field(
-          "Body",
+          t.ownEditor.body,
           <textarea
-            aria-label="Body"
+            aria-label={t.ownEditor.body}
             rows={6}
             value={str(body.body)}
             disabled={disabled}
@@ -394,27 +377,27 @@ function BodyEditor({
     return (
       <div className="lb-wf-team-own__editor">
         {field(
-          "Scope",
-          <select aria-label="Scope" value={str(body.scope)} disabled={disabled} onChange={(e) => onChange({ ...body, scope: e.target.value })}>
-            <option value="tenant">tenant — shared by the team's walks</option>
-            <option value="user">user — one per user</option>
+          t.ownEditor.scope,
+          <select aria-label={t.ownEditor.scope} value={str(body.scope)} disabled={disabled} onChange={(e) => onChange({ ...body, scope: e.target.value })}>
+            <option value="tenant">tenant — {t.ownEditor.scopeTenant}</option>
+            <option value="user">user — {t.ownEditor.scopeUser}</option>
           </select>,
         )}
         {field(
-          "Semantic",
+          t.ownEditor.semantic,
           <select
-            aria-label="Semantic"
+            aria-label={t.ownEditor.semantic}
             value={str(body.semantic)}
             disabled={disabled}
             onChange={(e) => onChange(withField(body, "semantic", e.target.value))}
           >
-            <option value="">queue (default)</option>
+            <option value="">queue ({t.ownEditor.default})</option>
             <option value="queue">queue</option>
             <option value="topic">topic</option>
           </select>,
         )}
-        {num("default_ttl", "Message TTL (seconds)")}
-        {num("max_messages", "Max messages")}
+        {num("default_ttl", t.ownEditor.ttl)}
+        {num("max_messages", t.ownEditor.maxMessages)}
         <label className="lb-wf-form-editor__check">
           <input
             type="checkbox"
@@ -422,9 +405,9 @@ function BodyEditor({
             disabled={disabled}
             onChange={(e) => onChange(withField(body, "hold", e.target.checked ? true : undefined))}
           />
-          hold — store messages, deliver none until released
+          hold — {t.ownEditor.hold}
         </label>
-        {text("description", "Description")}
+        {text("description", t.ownEditor.description)}
       </div>
     );
   }
@@ -432,7 +415,7 @@ function BodyEditor({
   if (kind === "schedules") {
     return (
       <div className="lb-wf-team-own__editor">
-        {text("schedule", "Cadence", "@hourly, @every 5m, or 0 9 * * *")}
+        {text("schedule", t.ownEditor.cadence, t.ownEditor.cadencePlaceholder)}
         {channelSelect()}
         <PayloadField value={body.payload} disabled={disabled} onChange={(p) => onChange(withField(body, "payload", p))} />
       </div>
@@ -447,9 +430,9 @@ function BodyEditor({
   return (
     <div className="lb-wf-team-own__editor">
       {field(
-        "Auth",
+        t.ownEditor.auth,
         <select
-          aria-label="Auth"
+          aria-label={t.ownEditor.auth}
           value={authKind}
           disabled={disabled}
           onChange={(e) => {
@@ -460,29 +443,29 @@ function BodyEditor({
             setAuth({ ...rest, kind: e.target.value, ...(nextField ? { [nextField]: old } : {}) });
           }}
         >
-          <option value="hmac">hmac — signed requests</option>
-          <option value="bearer">bearer — a token header</option>
-          <option value="none">none — where the operator allows it</option>
+          <option value="hmac">hmac — {t.ownEditor.authHmac}</option>
+          <option value="bearer">bearer — {t.ownEditor.authBearer}</option>
+          <option value="none">none — {t.ownEditor.authNone}</option>
         </select>,
       )}
       {secretField &&
         field(
-          authKind === "hmac" ? "Signing secret env var" : "Token env var",
+          authKind === "hmac" ? t.ownEditor.secretEnv : t.ownEditor.tokenEnv,
           <input
-            aria-label={authKind === "hmac" ? "Signing secret env var" : "Token env var"}
+            aria-label={authKind === "hmac" ? t.ownEditor.secretEnv : t.ownEditor.tokenEnv}
             value={str(auth[secretField])}
-            placeholder="NAME_OF_ENV_VAR — never the secret itself"
+            placeholder={t.ownEditor.envPlaceholder}
             disabled={disabled}
             onChange={(e) => setAuth({ ...auth, [secretField]: e.target.value.trim() })}
           />,
         )}
       {channelSelect()}
       {field(
-        "Attribute to user (JSONPath, optional)",
+        t.ownEditor.attribute,
         <input
-          aria-label="Attribute to user"
+          aria-label={t.ownEditor.attributeLabel}
           value={str(obj(body.payload_mapping).user_id)}
-          placeholder="$.sender.id — needed for a user-scoped channel"
+          placeholder={t.ownEditor.attributePlaceholder}
           disabled={disabled}
           onChange={(e) =>
             onChange(withField(body, "payload_mapping", e.target.value.trim() ? { user_id: e.target.value.trim() } : undefined))
@@ -503,13 +486,14 @@ function PayloadField({
   disabled?: boolean;
   onChange: (v: JsonObject[string] | undefined) => void;
 }) {
+  const { t } = useWorkflowI18n();
   const [draft, setDraft] = useState(value === undefined ? "" : JSON.stringify(value, null, 2));
   const [bad, setBad] = useState(false);
   return (
     <label className="lb-wf-field lb-wf-team-own__field">
-      <span className="lb-wf-field__label">Payload (JSON, optional)</span>
+      <span className="lb-wf-field__label">{t.ownEditor.payload}</span>
       <textarea
-        aria-label="Payload"
+        aria-label={t.ownEditor.payloadLabel}
         rows={4}
         value={draft}
         disabled={disabled}
@@ -528,7 +512,7 @@ function PayloadField({
           }
         }}
       />
-      {bad && <span className="lb-wf-finding lb-wf-finding--error">not valid JSON yet — the last valid payload is kept</span>}
+      {bad && <span className="lb-wf-finding lb-wf-finding--error">{t.ownEditor.payloadInvalid}</span>}
     </label>
   );
 }

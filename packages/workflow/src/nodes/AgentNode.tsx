@@ -1,6 +1,7 @@
 import { Handle, Position, type NodeProps } from "@xyflow/react";
 import { AGENT_HANDLE, type AgentFlowData } from "../lib/flow";
 import { RunLines } from "./RunLines";
+import { useWorkflowI18n } from "../i18n";
 
 // The agent a Starter dispatches, drawn in the data row between the Starter
 // and the channel its results go to (C2 amended). It is the Starter's fan-out,
@@ -10,6 +11,7 @@ import { RunLines } from "./RunLines";
 // runs hold the output (RFC DI / DJ).
 
 export function AgentNode({ data, selected }: NodeProps) {
+  const { t } = useWorkflowI18n();
   const { view, pulse, held, progress, lines } = data as unknown as AgentFlowData;
   const classes = [
     "lb-wf-node",
@@ -32,7 +34,7 @@ export function AgentNode({ data, selected }: NodeProps) {
       />
       <div className="lb-wf-node__head">
         <span className="lb-wf-node__title" title={view.agents.join(", ") || "no agent"}>
-          {view.agents.length ? view.agents.join(", ") : <em>no agent set</em>}
+          {view.agents.length ? view.agents.join(", ") : <em>{t.node.noAgent}</em>}
         </span>
         <span className="lb-wf-node__kind">agent</span>
       </div>

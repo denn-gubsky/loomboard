@@ -1,5 +1,6 @@
 import { useState, type Ref } from "react";
 import { CodeEditor, type CodeEditorHandle } from "@loomcycle/code-editor";
+import { useWorkflowI18n } from "./i18n";
 
 // The JSON view of the team (RFC DX): the definition as editable text.
 //
@@ -54,12 +55,13 @@ function writeWrap(on: boolean) {
 }
 
 export function TeamJsonView({ text, onChange, readOnly, diagnostics, foldAt, onCursor, handle }: TeamJsonViewProps) {
+  const { t } = useWorkflowI18n();
   // Wrapped by default: an own agent's system_prompt is one escaped line.
   const [wrap, setWrap] = useState(readWrap);
   return (
     <div className="lb-wf-json" data-testid="json-view">
       <div className="lb-wf-json__head">
-        <label className="lb-wf-toggle" title="Wrap long lines, such as an agent's system prompt, to the width of the view.">
+        <label className="lb-wf-toggle" title={t.json.wrapTitle}>
           <input
             type="checkbox"
             checked={wrap}
@@ -68,7 +70,7 @@ export function TeamJsonView({ text, onChange, readOnly, diagnostics, foldAt, on
               writeWrap(e.target.checked);
             }}
           />
-          Wrap
+          {t.json.wrap}
         </label>
       </div>
       <div className="lb-wf-json__editor">
@@ -82,7 +84,7 @@ export function TeamJsonView({ text, onChange, readOnly, diagnostics, foldAt, on
           foldAt={foldAt}
           onCursor={onCursor}
           handle={handle}
-          ariaLabel="Team definition (JSON)"
+          ariaLabel={t.json.label}
         />
       </div>
     </div>

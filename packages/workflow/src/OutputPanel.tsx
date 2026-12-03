@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 import type { ChannelNodeView } from "./lib/channelNodes";
 import { latestMessages, messageText, type ChannelMessage } from "./lib/output";
 import { localRef } from "./lib/teamLocal";
+import { useWorkflowI18n } from "./i18n";
+import type { WorkflowMessages } from "./i18n/en";
 
 // The team's OUTPUT (RFC CZ M3b): the latest messages on each channel the team
 // publishes to and does not itself read (lib/output.ts outputChannels).
@@ -33,17 +35,18 @@ export interface OutputPanelProps {
 
 /** Why one of the team's own channels has nothing to show, or undefined when
  *  it can be read. */
-function ownChannelNote(c: ChannelNodeView, canPeek: boolean, listed: boolean): string | undefined {
+function ownChannelNote(c: ChannelNodeView, canPeek: boolean, listed: boolean, t: WorkflowMessages): string | undefined {
   if (localRef(c.channel) === undefined) return undefined;
-  if (!canPeek) return "The team's own channel. Only this team's walks and its own agents can read it, so its messages cannot be shown here.";
+  if (!canPeek) return t.output.ownUnreadable;
   // The runtime lists what the SAVED team declares; a channel only the draft
   // has is not there yet. When the listing itself is missing, nothing is
   // known about that, and the peek's own answer is shown instead.
-  if (listed && !c.info) return "The team's own channel. The saved team does not declare it yet: save the team, and what it publishes here will show.";
+  if (listed && !c.info) return t.output.ownUndeclared;
   return undefined;
 }
 
 export function OutputPanel({ channels, peekChannel, peekTeamChannel, teamChannelsListed, refreshKey, max = 5 }: OutputPanelProps) {
+  const { t } = useWorkflowI18n();
   const [byChannel, setByChannel] = useState<Record<string, ChannelMessage[]>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -58,7 +61,7 @@ export function OutputPanel({ channels, peekChannel, peekTeamChannel, teamChanne
       channels.map(async (c) => {
         const local = localRef(c.channel);
         if (local !== undefined) {
-          if (!peekTeamChannel || ownChannelNote(c, true, !!teamChannelsListed)) return;
+          if (!peekTeamChannel || ownChannelNote(c, true, !!teamChannelsListed, t)) return;
           try {
             nextMsgs[c.channel] = latestMessages(await peekTeamChannel(local, { max: 50 }), max);
           } catch (e) {
@@ -70,7 +73,7 @@ export function OutputPanel({ channels, peekChannel, peekTeamChannel, teamChanne
         // listed cannot be addressed, and saying so beats guessing a scope.
         const scope = c.info?.scope;
         if (!scope) {
-          nextErr[c.channel] = c.declared === false ? "not declared on this runtime" : "scope unknown — channel list not loaded";
+          nextErr[c.channel] = c.declared === false ? t.output.notDeclared : t.output.scopeUnknown;
           return;
         }
         try {
@@ -83,7 +86,7 @@ export function OutputPanel({ channels, peekChannel, peekTeamChannel, teamChanne
     setByChannel(nextMsgs);
     setErrors(nextErr);
     setBusy(false);
-  }, [channels, peekChannel, peekTeamChannel, teamChannelsListed, max]);
+  }, [channels, peekChannel, peekTeamChannel, teamChannelsListed, max, t]);
 
   useEffect(() => {
     void refresh();
@@ -91,15 +94,15 @@ export function OutputPanel({ channels, peekChannel, peekTeamChannel, teamChanne
 
   if (!channels.length) return null;
   return (
-    <section className="lb-wf-output" aria-label="Team output">
+    <section className="lb-wf-output" aria-label={t.output.label}>
       <header className="lb-wf-output__head">
-        <strong>Output</strong>
+        <strong>{t.output.title}</strong>
         <span className="lb-wf-team__hint">
-          {" "}— what the team publishes and does not itself read; peeked, never consumed
+          {" "}— {t.output.hint}
         </span>
         <span className="lb-wf-toolbar__spacer" />
         <button type="button" className="lb-wf-btn" onClick={() => void refresh()} disabled={busy}>
-          {busy ? "Refreshing…" : "Refresh"}
+          {busy ? t.output.refreshing : t.output.refresh}
         </button>
       </header>
       {channels.map((c) => {
@@ -109,14 +112,14 @@ export function OutputPanel({ channels, peekChannel, peekTeamChannel, teamChanne
             <div className="lb-wf-output__name">
               <code>{c.channel}</code>
               {c.info?.scope ? <span className="lb-wf-team__hint"> · {c.info.scope}</span> : null}
-              {localRef(c.channel) !== undefined && peekTeamChannel ? <span className="lb-wf-team__hint"> · the team's own</span> : null}
+              {localRef(c.channel) !== undefined && peekTeamChannel ? <span className="lb-wf-team__hint"> · {t.output.own}</span> : null}
             </div>
-            {ownChannelNote(c, !!peekTeamChannel, !!teamChannelsListed) ? (
-              <p className="lb-wf-team__hint">{ownChannelNote(c, !!peekTeamChannel, !!teamChannelsListed)}</p>
+            {ownChannelNote(c, !!peekTeamChannel, !!teamChannelsListed, t) ? (
+              <p className="lb-wf-team__hint">{ownChannelNote(c, !!peekTeamChannel, !!teamChannelsListed, t)}</p>
             ) : errors[c.channel] ? (
               <div className="lb-wf-finding lb-wf-finding--error">{errors[c.channel]}</div>
             ) : msgs.length === 0 ? (
-              <p className="lb-wf-team__hint">No messages yet.</p>
+              <p className="lb-wf-team__hint">{t.output.noMessages}</p>
             ) : (
               <ol className="lb-wf-output__list">
                 {msgs.map((m) => {

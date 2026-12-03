@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { importDefinition, importNotes, teamNameError } from "./lib/newTeam";
 import type { JsonObject } from "./lib/model";
+import { useWorkflowI18n } from "./i18n";
 
 // The two dialogs of building a team by hand (RFC DX phase 4): naming a new
 // team, and bringing a definition in from text or a file.
@@ -19,32 +20,33 @@ export interface SaveAsDialogProps {
 }
 
 export function SaveAsDialog({ from, busy, error, onSave, onClose }: SaveAsDialogProps) {
+  const { t } = useWorkflowI18n();
   const [name, setName] = useState("");
   // The grammar only: whether the name is taken is the runtime's to say, and
   // is checked when the team is created.
-  const why = name ? teamNameError(name, []) : undefined;
+  const why = name ? teamNameError(name, [], t) : undefined;
   return (
     <form
       className="lb-wf-start"
       role="dialog"
-      aria-label="Save as a new team"
+      aria-label={t.teamFile.saveAsLabel}
       onSubmit={(e) => {
         e.preventDefault();
         if (name && !why && !busy) onSave(name);
       }}
     >
       <header className="lb-wf-start__head">
-        <strong>New team</strong>
+        <strong>{t.teamFile.newTeam}</strong>
         <span className="lb-wf-team__hint">
-          {" "}— {from ? `a copy of ${from} as it is shown, under a new name` : "saved as its first version"}
+          {" "}— {from ? t.teamFile.copyOf(from) : t.teamFile.firstVersion}
         </span>
         <span className="lb-wf-toolbar__spacer" />
         <button type="button" className="lb-wf-btn" onClick={onClose}>
-          Close
+          {t.teamFile.close}
         </button>
       </header>
       <div className="lb-wf-start__field">
-        <label htmlFor="lb-wf-team-name">Team name</label>
+        <label htmlFor="lb-wf-team-name">{t.teamFile.teamName}</label>
         <input
           id="lb-wf-team-name"
           value={name}
@@ -58,7 +60,7 @@ export function SaveAsDialog({ from, busy, error, onSave, onClose }: SaveAsDialo
       {error && <div className="lb-wf-finding lb-wf-finding--error">{error}</div>}
       <div>
         <button type="submit" className="lb-wf-btn lb-wf-btn--primary" disabled={!name || !!why || busy}>
-          {busy ? "Creating…" : "Create team"}
+          {busy ? t.teamFile.creating : t.teamFile.create}
         </button>
       </div>
     </form>
@@ -71,6 +73,7 @@ export interface ImportDialogProps {
 }
 
 export function ImportDialog({ onImport, onClose }: ImportDialogProps) {
+  const { t } = useWorkflowI18n();
   const [text, setText] = useState("");
   const [error, setError] = useState<string>();
   // An import is someone else's text, and a save stores all of it under the
@@ -86,12 +89,12 @@ export function ImportDialog({ onImport, onClose }: ImportDialogProps) {
 
   const submit = () => {
     if (review) return onImport(review.def);
-    const r = importDefinition(text);
+    const r = importDefinition(text, t);
     if (!r.ok) {
-      setError(r.position ? `Line ${r.position.line}, column ${r.position.column}: ${r.message}` : r.message);
+      setError(r.position ? t.teamFile.at(r.position.line, r.position.column, r.message) : r.message);
       return;
     }
-    const notes = importNotes(r.def);
+    const notes = importNotes(r.def, t);
     if (notes.length) setReview({ def: r.def, notes });
     else onImport(r.def);
   };
@@ -105,17 +108,17 @@ export function ImportDialog({ onImport, onClose }: ImportDialogProps) {
   };
 
   return (
-    <section className="lb-wf-start" role="dialog" aria-label="Import a team definition">
+    <section className="lb-wf-start" role="dialog" aria-label={t.teamFile.importLabel}>
       <header className="lb-wf-start__head">
-        <strong>Import</strong>
-        <span className="lb-wf-team__hint"> — replaces what is shown; nothing is saved until you save</span>
+        <strong>{t.teamFile.import}</strong>
+        <span className="lb-wf-team__hint"> — {t.teamFile.importHint}</span>
         <span className="lb-wf-toolbar__spacer" />
         <button type="button" className="lb-wf-btn" onClick={onClose}>
-          Close
+          {t.teamFile.close}
         </button>
       </header>
       <div className="lb-wf-start__field">
-        <label htmlFor="lb-wf-import-file">From a .json file</label>
+        <label htmlFor="lb-wf-import-file">{t.teamFile.fromFile}</label>
         <input
           id="lb-wf-import-file"
           type="file"
@@ -124,7 +127,7 @@ export function ImportDialog({ onImport, onClose }: ImportDialogProps) {
         />
       </div>
       <div className="lb-wf-start__field">
-        <label htmlFor="lb-wf-import-text">Or paste the definition</label>
+        <label htmlFor="lb-wf-import-text">{t.teamFile.paste}</label>
         <textarea
           id="lb-wf-import-text"
           rows={8}
@@ -136,8 +139,7 @@ export function ImportDialog({ onImport, onClose }: ImportDialogProps) {
       {error && <div className="lb-wf-finding lb-wf-finding--error">{error}</div>}
       {review && (
         <div className="lb-wf-finding lb-wf-finding--info" role="alert">
-          This definition carries more than the graph shows. Saving it stores all of this as yours — read it in the
-          JSON view before you save:
+          {t.teamFile.carriesMore}
           <ul>
             {review.notes.map((n) => (
               <li key={n}>{n}</li>
@@ -147,7 +149,7 @@ export function ImportDialog({ onImport, onClose }: ImportDialogProps) {
       )}
       <div>
         <button type="button" className="lb-wf-btn lb-wf-btn--primary" onClick={submit} disabled={!text.trim()}>
-          {review ? "Replace the draft anyway" : "Replace the draft"}
+          {review ? t.teamFile.replaceAnyway : t.teamFile.replace}
         </button>
       </div>
     </section>

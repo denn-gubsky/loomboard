@@ -30,6 +30,7 @@ import { BINDING_HANDLE, HANDLE, VARIABLE_HANDLE } from "./flow";
 import { handlerOf, patchHandler, type CanvasModel, type CanvasNode, type JsonObject } from "./model";
 import type { VariableNodeView } from "./variables";
 import type { WireAttempt } from "./channelWiring";
+import { en, type WorkflowMessages } from "../i18n/en";
 
 /** The field that is a state's user input, or undefined for a kind that
  *  carries no prompt (and for an opaque one, whose fields are not ours). */
@@ -133,12 +134,10 @@ const REF_OK: Record<BindingKind, RegExp> = {
 };
 
 /** Why a ref cannot be placed, or undefined when it can. */
-export function bindingRefError(kind: BindingKind, ref: string): string | undefined {
-  if (!ref.trim()) return "a name is required";
+export function bindingRefError(kind: BindingKind, ref: string, t: WorkflowMessages = en): string | undefined {
+  if (!ref.trim()) return t.palette.nameRequired;
   if (!REF_OK[kind].test(ref.trim())) {
-    return kind === "document"
-      ? "a document is named by its path or id, optionally with #Heading"
-      : "a memory is a section (e.g. core_blocks), key:<key>, or search:<query>";
+    return kind === "document" ? t.palette.documentRef : t.palette.memoryRef;
   }
   return undefined;
 }

@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { rowPhase, visitNumbers, waitingNote, type WalkRunRow } from "../lib/runs";
 import type { RunDetail, RunPrompt } from "../types";
+import { useWorkflowI18n } from "../i18n";
 
 // The runs a selected state started in this walk (RFC CZ M3b, C13).
 //
@@ -25,24 +26,25 @@ export interface RunsPanelProps {
 }
 
 export function RunsPanel({ rows, readRun, readRunPrompt, noRuns, childrenOf }: RunsPanelProps) {
+  const { t } = useWorkflowI18n();
   const [open, setOpen] = useState<string | null>(null);
   const visits = visitNumbers(rows);
   const revisited = new Set(visits.values()).size > 1;
   if (!rows.length) {
     return (
       <section className="lb-wf-runs">
-        <h3 className="lb-wf-team__title">Runs</h3>
-        {noRuns ?? <p className="lb-wf-team__hint">This node has started no run in this walk yet.</p>}
+        <h3 className="lb-wf-team__title">{t.runs.title}</h3>
+        {noRuns ?? <p className="lb-wf-team__hint">{t.runs.none}</p>}
       </section>
     );
   }
   return (
-    <section className="lb-wf-runs" aria-label="Runs">
-      <h3 className="lb-wf-team__title">Runs</h3>
+    <section className="lb-wf-runs" aria-label={t.runs.title}>
+      <h3 className="lb-wf-team__title">{t.runs.title}</h3>
       <ul className="lb-wf-runs__list">
         {rows.map((r) => {
           const where = [
-            revisited && visits.has(r.runId) ? `visit ${visits.get(r.runId)}` : "",
+            revisited && visits.has(r.runId) ? t.runs.visit(visits.get(r.runId)!) : "",
             r.waveIndex !== undefined ? `#${r.waveIndex + 1}` : "",
           ]
             .filter(Boolean)
@@ -80,10 +82,11 @@ function RunRow({
   childrenOf?: (runId: string) => WalkRunRow[];
   depth: number;
 }) {
+  const { t } = useWorkflowI18n();
   const phase = rowPhase(r);
   const children = depth < MAX_DEPTH ? (childrenOf?.(r.runId) ?? []) : [];
   // With its sub-agents listed below, the note need not name them by id.
-  const note = children.length && r.awaited === "children" && phase === "waiting" ? "waiting for its background sub-agents to finish" : waitingNote(r);
+  const note = children.length && r.awaited === "children" && phase === "waiting" ? t.runs.waiting.subAgents : waitingNote(r, t);
   return (
     <li className={`lb-wf-runs__row lb-wf-runs__row--${phase}`} data-testid={`run-${r.runId}`}>
       <button
@@ -92,20 +95,20 @@ function RunRow({
         aria-expanded={open === r.runId}
         onClick={() => setOpen((o) => (o === r.runId ? null : r.runId))}
       >
-        <span className="lb-wf-runs__phase">{phase}</span>
+        <span className="lb-wf-runs__phase">{t.runs.phases[phase] ?? phase}</span>
         <span className="lb-wf-runs__agent">{r.agent}</span>
         {where && <span className="lb-wf-runs__where">{where}</span>}
       </button>
       {phase === "held" && (
         <div className="lb-wf-runs__note">
-          held for review{r.awaitedOn ? ` by ${r.awaitedOn}` : ""}
-          {r.holdExpiresAt ? ` · rejected if unruled by ${r.holdExpiresAt}` : ""}
+          {t.runs.held(r.awaitedOn || undefined)}
+          {r.holdExpiresAt ? ` · ${t.runs.rejectedIfUnruled(r.holdExpiresAt)}` : ""}
         </div>
       )}
       {note && <div className="lb-wf-runs__note">{note}</div>}
       {open === r.runId && <RunDetailView runId={r.runId} readRun={readRun} readRunPrompt={readRunPrompt} />}
       {children.length > 0 && (
-        <ul className="lb-wf-runs__list lb-wf-runs__children" aria-label={`Sub-agents of ${r.agent}`}>
+        <ul className="lb-wf-runs__list lb-wf-runs__children" aria-label={t.runs.subAgentsOf(r.agent)}>
           {children.map((c) => (
             <RunRow key={c.runId} row={c} open={open} setOpen={setOpen} readRun={readRun} readRunPrompt={readRunPrompt} childrenOf={childrenOf} depth={depth + 1} />
           ))}
@@ -124,6 +127,7 @@ function RunDetailView({
   readRun?: (runId: string) => Promise<RunDetail>;
   readRunPrompt?: (runId: string) => Promise<RunPrompt>;
 }) {
+  const { t } = useWorkflowI18n();
   const [tab, setTab] = useState<"result" | "prompt">("result");
   const [detail, setDetail] = useState<RunDetail>();
   const [prompt, setPrompt] = useState<RunPrompt>();
@@ -156,11 +160,11 @@ function RunDetailView({
     <div className="lb-wf-runs__detail">
       <div className="lb-wf-runs__tabs" role="tablist">
         <button type="button" role="tab" aria-selected={tab === "result"} onClick={() => setTab("result")}>
-          Result
+          {t.runs.result}
         </button>
         {readRunPrompt && (
           <button type="button" role="tab" aria-selected={tab === "prompt"} onClick={() => setTab("prompt")}>
-            Prompt
+            {t.runs.prompt}
           </button>
         )}
       </div>
@@ -171,25 +175,25 @@ function RunDetailView({
             <div className="lb-wf-runs__meta">
               {detail.status}
               {detail.model ? ` · ${detail.model}` : ""}
-              {detail.outputTokens !== undefined ? ` · ${detail.inputTokens ?? 0} in / ${detail.outputTokens} out` : ""}
+              {detail.outputTokens !== undefined ? ` · ${t.runs.tokens(detail.inputTokens ?? 0, detail.outputTokens)}` : ""}
             </div>
             {detail.error && <div className="lb-wf-finding lb-wf-finding--error">{detail.error}</div>}
             {detail.structured && <pre className="lb-wf-json">{JSON.stringify(detail.structured, null, 2)}</pre>}
-            <pre className="lb-wf-runs__text">{detail.finalText || (detail.status === "running" ? "(still running)" : "(no answer)")}</pre>
+            <pre className="lb-wf-runs__text">{detail.finalText || (detail.status === "running" ? `(${t.runs.stillRunning})` : `(${t.runs.noAnswer})`)}</pre>
           </>
         ) : (
-          !error && <p className="lb-wf-team__hint">Loading…</p>
+          !error && <p className="lb-wf-team__hint">{t.runs.loading}</p>
         ))}
       {tab === "prompt" &&
         (prompt ? (
           <>
-            <div className="lb-wf-runs__meta">system — exactly as sent, after {"{{…}}"} expansion</div>
-            <pre className="lb-wf-runs__text">{prompt.system || "(none)"}</pre>
-            <div className="lb-wf-runs__meta">input</div>
-            <pre className="lb-wf-runs__text">{prompt.input || "(none)"}</pre>
+            <div className="lb-wf-runs__meta">{t.runs.systemAsSent}</div>
+            <pre className="lb-wf-runs__text">{prompt.system || `(${t.runs.none2})`}</pre>
+            <div className="lb-wf-runs__meta">{t.runs.input}</div>
+            <pre className="lb-wf-runs__text">{prompt.input || `(${t.runs.none2})`}</pre>
           </>
         ) : (
-          !error && <p className="lb-wf-team__hint">Loading…</p>
+          !error && <p className="lb-wf-team__hint">{t.runs.loading}</p>
         ))}
     </div>
   );

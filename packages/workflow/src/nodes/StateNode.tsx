@@ -4,6 +4,7 @@ import { RunLines } from "./RunLines";
 import { promptFields } from "../lib/bindings";
 import { inputFields } from "../lib/inputForm";
 import { isInputStarter } from "../lib/validate";
+import { useWorkflowI18n } from "../i18n";
 
 // One component for every handler kind, rather than one per kind.
 //
@@ -13,22 +14,14 @@ import { isInputStarter } from "../lib/validate";
 // face that degrades to "title + kind + a note" is what makes forward
 // compatibility visible rather than a crash.
 
-const KIND_LABEL: Record<string, string> = {
-  agent: "agent",
-  parallel: "parallel",
-  consolidator: "consolidator",
-  terminal: "end",
-  vars: "vars",
-  input: "start form",
-  starter: "starter",
-  // "publish" rather than "channel": the kind names the THING, the badge should
-  // name the ACTION, and this kind's whole job is that it publishes and cannot
-  // read. Calling it "channel" next to a Starter that also has channels is the
-  // confusion the L4 split exists to remove.
-  channel: "publish",
-};
+// The kind badges come from the pack (node.kinds). "publish" rather than
+// "channel" for the channel kind: the kind names the THING, the badge should
+// name the ACTION, and this kind's whole job is that it publishes and cannot
+// read. Calling it "channel" next to a Starter that also has channels is the
+// confusion the L4 split exists to remove.
 
 export function StateNode({ data, selected }: NodeProps) {
+  const { t } = useWorkflowI18n();
   const d = data as unknown as FlowNodeData;
   const { node, agents, wait, consolidator, channels, fanout, assigns, hooks, isEntry, findings, pulse, held, result, start, progress, current, lines, decided } =
     d;
@@ -130,21 +123,21 @@ export function StateNode({ data, selected }: NodeProps) {
 
       <div className="lb-wf-node__head">
         <span className="lb-wf-node__title" title={node.id}>
-          {node.id || <em>unnamed</em>}
+          {node.id || <em>{t.node.unnamed}</em>}
         </span>
         {isEntry && (
-          <span className="lb-wf-node__entry" title="The walk starts here">
-            entry
+          <span className="lb-wf-node__entry" title={t.node.entryTitle}>
+            {t.node.entry}
           </span>
         )}
         <span className="lb-wf-node__kind">
-          {node.opaque ? node.kind || "?" : (KIND_LABEL[node.kind] ?? node.kind)}
+          {node.opaque ? node.kind || "?" : ((t.node.kinds as Record<string, string | undefined>)[node.kind] ?? node.kind)}
         </span>
       </div>
 
       {node.opaque ? (
         <div className="lb-wf-node__opaque">
-          Not known to this canvas version — preserved unchanged and validated by the runtime.
+          {t.node.opaque}
         </div>
       ) : (
         <div className="lb-wf-node__body">
@@ -160,12 +153,12 @@ export function StateNode({ data, selected }: NodeProps) {
           )}
           {node.kind === "parallel" && (
             <div className="lb-wf-node__meta">
-              wait {wait || "all"}
+              {t.node.wait(wait || "all")}
               {consolidator ? ` · → ${consolidator}` : ""}
             </div>
           )}
           {node.kind === "agent" && consolidator && (
-            <div className="lb-wf-node__meta">judged by {consolidator}</div>
+            <div className="lb-wf-node__meta">{t.node.judgedBy(consolidator)}</div>
           )}
           {/* The Starter's face is its dispatch RULE (C2, C3): how wide the
               wave is. What it reads and where results go are the channel nodes
@@ -173,7 +166,7 @@ export function StateNode({ data, selected }: NodeProps) {
               the wave is a runtime fact, so it states the rule rather than a
               run count it cannot know. */}
           {!inRow && channels.source && (
-            <div className="lb-wf-node__channel lb-wf-node__channel--in" title={`reads ${channels.source}`}>
+            <div className="lb-wf-node__channel lb-wf-node__channel--in" title={t.node.reads(channels.source)}>
               ← {channels.source}
             </div>
           )}
@@ -193,7 +186,7 @@ export function StateNode({ data, selected }: NodeProps) {
             </div>
           )}
           {!inRow && channels.sink && (
-            <div className="lb-wf-node__channel lb-wf-node__channel--out" title={`publishes to ${channels.sink}`}>
+            <div className="lb-wf-node__channel lb-wf-node__channel--out" title={t.node.publishesTo(channels.sink)}>
               → {channels.sink}
             </div>
           )}
@@ -213,7 +206,7 @@ export function StateNode({ data, selected }: NodeProps) {
               them should not look like one that does not. Names only. */}
           {hooks.length > 0 && (
             <div className="lb-wf-node__meta lb-wf-node__hooks" title={hooks.join("\n")}>
-              {hooks.length} hook{hooks.length === 1 ? "" : "s"}
+              {t.node.hooks(hooks.length)}
             </div>
           )}
           {/* An End node shows what the walk that finished here produced —
@@ -221,13 +214,13 @@ export function StateNode({ data, selected }: NodeProps) {
               Model output: plain text, never markup. */}
           {node.kind === "terminal" && result && result.length > 0 && (
             <div className="lb-wf-node__result" data-testid={`result-${node.id}`}>
-              <div className="lb-wf-node__meta">result</div>
+              <div className="lb-wf-node__meta">{t.node.result}</div>
               {result.map((r, i) => (
                 <div key={r.runId ?? i} className="lb-wf-node__result-item">
                   {(r.agent || r.ok !== undefined) && (
                     <div className="lb-wf-node__meta">
                       {r.agent ?? ""}
-                      {r.ok === false ? " · failed" : ""}
+                      {r.ok === false ? ` · ${t.node.failed}` : ""}
                     </div>
                   )}
                   <pre className="lb-wf-node__result-text" title={r.text}>
@@ -239,14 +232,14 @@ export function StateNode({ data, selected }: NodeProps) {
           )}
           {/* The Input node: the team's form, each field with the variable it
               becomes, and Start — the team's front door (RFC CZ). */}
-          {readsInput && <div className="lb-wf-node__meta">← the walk's input</div>}
+          {readsInput && <div className="lb-wf-node__meta">← {t.node.walkInput}</div>}
           {hasForm && (
             <>
               {fieldsOf.length ? (
                 <ul className="lb-wf-node__form">
                   {fieldsOf.map((f) => (
                     <li key={f.name}>
-                      <span title={f.picker ? `picked: a ${f.picker.kind}` : f.type}>
+                      <span title={f.picker ? t.node.picked(f.picker.kind) : f.type}>
                         {f.picker ? "▾ " : ""}
                         {f.title ?? f.name}
                         {f.required ? " *" : ""}
@@ -256,7 +249,7 @@ export function StateNode({ data, selected }: NodeProps) {
                   ))}
                 </ul>
               ) : (
-                <div className="lb-wf-node__meta">plain text input</div>
+                <div className="lb-wf-node__meta">{t.node.plainInput}</div>
               )}
               {start && (
                 <button
@@ -267,7 +260,7 @@ export function StateNode({ data, selected }: NodeProps) {
                     start();
                   }}
                 >
-                  Start…
+                  {t.node.start}
                 </button>
               )}
             </>

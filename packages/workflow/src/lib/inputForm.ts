@@ -27,6 +27,7 @@
 
 import { handlerChannels, handlerOf, type CanvasModel, type CanvasNode, type Json, type JsonObject, type XY } from "./model";
 import { isInputStarter, type Finding } from "./validate";
+import { en, type WorkflowMessages } from "../i18n/en";
 
 export const PICKER_KEY = "x-loomcycle-picker";
 
@@ -191,6 +192,7 @@ export function formInput(
   fields: readonly InputField[],
   values: Readonly<Record<string, string | boolean | undefined>>,
   plainText = "",
+  t: WorkflowMessages = en,
 ): FormResult {
   if (!fields.length) return { input: plainText, value: { text: plainText }, errors: {} };
   const out: JsonObject = {};
@@ -203,13 +205,13 @@ export function formInput(
     }
     const text = typeof v === "string" ? v.trim() : "";
     if (!text) {
-      if (f.required) errors[f.name] = "required";
+      if (f.required) errors[f.name] = t.start.required;
       continue;
     }
     if (f.type === "number" || f.type === "integer") {
       const num = Number(text);
       if (!Number.isFinite(num) || (f.type === "integer" && !Number.isInteger(num))) {
-        errors[f.name] = f.type === "integer" ? "a whole number" : "a number";
+        errors[f.name] = f.type === "integer" ? t.start.wholeNumber : t.start.number;
         continue;
       }
       out[f.name] = num;

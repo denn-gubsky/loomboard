@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   TEAM_TEMPLATES,
+  resolveWorkflowMessages,
   WorkflowCanvas,
   type DocumentTarget,
   type RunChatTarget,
@@ -31,7 +32,9 @@ import { rich } from "../../i18n/rich";
 
 export default function CanvasArea({ onOpenDocument }: { onOpenDocument?: (target: DocumentTarget) => void }) {
   const client = useLoomcycle();
-  const { t } = useAppI18n();
+  const { t, locale } = useAppI18n();
+  // The canvas's own pack, for the team templates this header lists.
+  const wf = useMemo(() => resolveWorkflowMessages(locale), [locale]);
   const dataLayer = useMemo(() => workflowDataLayer(client, t), [client, t]);
   // Run mode's chat for a member run: the app's own <Chat>, which the package
   // does not carry (it renders whatever the host gives it).
@@ -113,7 +116,7 @@ export default function CanvasArea({ onOpenDocument }: { onOpenDocument?: (targe
           <option value="">{t.canvas.newTeamOption}</option>
           {TEAM_TEMPLATES.map((t) => (
             <option key={t.id} value={t.id}>
-              {t.label} — {t.hint}
+              {wf.templates[t.id]?.label ?? t.label} — {wf.templates[t.id]?.hint ?? t.hint}
             </option>
           ))}
         </select>
@@ -125,6 +128,7 @@ export default function CanvasArea({ onOpenDocument }: { onOpenDocument?: (targe
           key={`new:${draft.template.id}:${draft.n}`}
           dataLayer={dataLayer}
           template={draft.template.definition}
+          locale={locale}
           onSaved={onSaved}
           renderRunChat={connection ? renderRunChat : undefined}
           onOpenDocument={onOpenDocument}
@@ -137,6 +141,7 @@ export default function CanvasArea({ onOpenDocument }: { onOpenDocument?: (targe
           key={selected}
           dataLayer={dataLayer}
           teamName={selected}
+          locale={locale}
           onSaved={onSaved}
           renderRunChat={connection ? renderRunChat : undefined}
           onOpenDocument={onOpenDocument}

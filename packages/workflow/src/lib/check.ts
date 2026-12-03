@@ -13,6 +13,7 @@
 import type { JsonPath } from "./teamJson";
 import type { TeamCheck, TeamCheckIssue } from "../types";
 import type { Finding } from "./validate";
+import { en, type WorkflowMessages } from "../i18n/en";
 
 /** The name an unnamed draft is checked under. Its own name is not checked
  *  until it has one (lib/newTeam.ts teamNameError does that at create). */
@@ -127,22 +128,21 @@ export interface CheckSummary {
   text: string;
 }
 
-const count = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
-
 /** The check in one line: would the save be accepted, and could it run. */
-export function checkSummary(check: TeamCheck): CheckSummary {
+export function checkSummary(check: TeamCheck, t: WorkflowMessages = en): CheckSummary {
+  const m = t.canvas.check;
   const issues = check.issues ?? [];
   const refused = issues.filter((i) => i.severity === "refused").length;
   const unrunnable = issues.filter((i) => i.severity === "unrunnable").length;
   const advisory = issues.length - refused - unrunnable;
   if (!check.valid) {
-    return { tone: "error", text: `The runtime would refuse this save: ${count(refused || issues.length, "problem")}.` };
+    return { tone: "error", text: m.refused(refused || issues.length) };
   }
   if (check.runnable === false) {
-    return { tone: "warn", text: `The runtime would save this, but a walk could not run it: ${count(unrunnable, "problem")}.` };
+    return { tone: "warn", text: m.unrunnable(unrunnable) };
   }
   return {
     tone: "ok",
-    text: "The runtime accepts this team, and a walk could run it." + (advisory ? ` ${count(advisory, "note")}.` : ""),
+    text: m.ok(advisory),
   };
 }

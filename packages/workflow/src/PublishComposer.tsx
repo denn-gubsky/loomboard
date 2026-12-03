@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { publishOutcomeMessage, publishPreflight } from "./lib/publish";
 import type { ChannelInfo, PublishOutcome } from "./types";
+import { useWorkflowI18n } from "./i18n";
 
 // The publish composer — RFC CZ decision C7.
 //
@@ -37,6 +38,7 @@ export function PublishComposer({
   onPublish,
   onClose,
 }: PublishComposerProps) {
+  const { t } = useWorkflowI18n();
   const [payloadText, setPayloadText] = useState('{\n  "path": ""\n}');
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState<string>();
@@ -44,8 +46,8 @@ export function PublishComposer({
 
   const pre = useMemo(
     () =>
-      publishPreflight({ channel, info, channelsLoaded, loadedDefId, activeDefId, payloadText }),
-    [channel, info, channelsLoaded, loadedDefId, activeDefId, payloadText],
+      publishPreflight({ channel, info, channelsLoaded, loadedDefId, activeDefId, payloadText }, t),
+    [channel, info, channelsLoaded, loadedDefId, activeDefId, payloadText, t],
   );
 
   // No `canPublish` re-check here: the button below is the single gate, and a
@@ -60,7 +62,7 @@ export function PublishComposer({
       // `scope` comes from the channel's own declaration via the pre-flight.
       // Defaulting it here would be the bug the pre-flight exists to catch.
       const outcome = await onPublish(pre.payload, pre.scope ?? "");
-      setSent(publishOutcomeMessage(outcome));
+      setSent(publishOutcomeMessage(outcome, t));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -69,20 +71,20 @@ export function PublishComposer({
   };
 
   return (
-    <section className="lb-wf-publish" aria-label="Publish to channel">
+    <section className="lb-wf-publish" aria-label={t.publish.label}>
       <header className="lb-wf-publish__head">
         <strong>
-          Publish to <code>{channel || "—"}</code>
+          {t.publish.to} <code>{channel || "—"}</code>
         </strong>
-        {info?.scope && <span className="lb-wf-publish__scope">scope: {info.scope}</span>}
+        {info?.scope && <span className="lb-wf-publish__scope">{t.publish.scope(info.scope)}</span>}
         <span className="lb-wf-toolbar__spacer" />
         <button className="lb-wf-btn" onClick={onClose}>
-          Close
+          {t.teamFile.close}
         </button>
       </header>
 
       <label className="lb-wf-field">
-        <span className="lb-wf-field__label">Message (JSON)</span>
+        <span className="lb-wf-field__label">{t.publish.message}</span>
         <textarea
           className="lb-wf-input lb-wf-publish__payload"
           rows={5}
@@ -111,7 +113,7 @@ export function PublishComposer({
         onClick={publish}
         disabled={disabled || busy || !pre.canPublish}
       >
-        {busy ? "Publishing…" : "Publish"}
+        {busy ? t.publish.publishing : t.publish.publish}
       </button>
     </section>
   );

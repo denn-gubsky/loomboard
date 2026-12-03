@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { isTerminal, rowPhase, visitNumbers, type WalkRunRow } from "./lib/runs";
 import type { RunChatTarget } from "./types";
+import { useWorkflowI18n } from "./i18n";
 
 // Run mode's right column for a state that ran: the conversation of one of
 // its runs, in the HOST's chat (the package has none). A state that ran more
@@ -18,6 +19,7 @@ export interface RunChatColumnProps {
 }
 
 export function RunChatColumn({ state, rows, renderRunChat, onDetails }: RunChatColumnProps) {
+  const { t } = useWorkflowI18n();
   const [picked, setPicked] = useState<string>();
   // A sub-agent is in the picker, and is never what the column opens on:
   // the default is one of the state's own runs.
@@ -29,27 +31,27 @@ export function RunChatColumn({ state, rows, renderRunChat, onDetails }: RunChat
   const visits = visitNumbers(own);
 
   return (
-    <aside className="lb-wf-runchat" aria-label={`Conversation of ${state}`}>
+    <aside className="lb-wf-runchat" aria-label={t.runs.conversationOf(state)}>
       <header className="lb-wf-runchat__head">
         <strong title={run.agent}>{run.agent}</strong>
         {rows.length > 1 && (
           <select
-            aria-label="Run"
+            aria-label={t.runs.run}
             value={run.runId}
             onChange={(e) => setPicked(e.target.value)}
           >
             {rows.map((r) => (
               <option key={r.runId} value={r.runId}>
                 {isSub(r)
-                  ? `↳ ${r.agent} · ${rowPhase(r)}`
-                  : `#${own.indexOf(r) + 1}${visits.get(r.runId) ? ` · visit ${visits.get(r.runId)}` : ""} · ${rowPhase(r)}`}
+                  ? `↳ ${r.agent} · ${t.runs.phases[rowPhase(r)] ?? rowPhase(r)}`
+                  : `#${own.indexOf(r) + 1}${visits.get(r.runId) ? ` · ${t.runs.visit(visits.get(r.runId)!)}` : ""} · ${t.runs.phases[rowPhase(r)] ?? rowPhase(r)}`}
               </option>
             ))}
           </select>
         )}
         <span className="lb-wf-toolbar__spacer" />
         <button type="button" className="lb-wf-btn" onClick={onDetails}>
-          Details
+          {t.runs.details}
         </button>
       </header>
       <div className="lb-wf-runchat__body">

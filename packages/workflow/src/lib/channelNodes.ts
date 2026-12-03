@@ -21,6 +21,7 @@ import type { ChannelInfo } from "../types";
 import { localNames, localRef } from "./teamLocal";
 import { channelAllowed, channelRefs, grantList, type ChannelSide } from "./channels";
 import { CHANNEL_LAYOUT_PREFIX, storedDerivedPosition, type CanvasModel, type XY } from "./model";
+import { en, type WorkflowMessages } from "../i18n/en";
 
 /** Layout key and node id prefix. teamgraph's Layout.Nodes is a free
  *  map[string]NodePos, so this is a legal key that no validator reads. */
@@ -190,25 +191,26 @@ export interface ReleaseChoice {
 /** What a held channel offers: one message, and everything held — or the
  *  first RELEASE_MAX of it, said as such, when more is held than one call
  *  takes. Nothing when nothing is held. */
-export function releaseChoices(info?: ChannelInfo): ReleaseChoice[] {
+export function releaseChoices(info?: ChannelInfo, t: WorkflowMessages = en): ReleaseChoice[] {
   const held = info?.held_count ?? 0;
   if (held <= 0) return [];
-  const one: ReleaseChoice = { count: 1, label: "Release 1" };
+  const r = t.node.release;
+  const one: ReleaseChoice = { count: 1, label: r.one };
   if (held === 1) return [one];
-  return [one, held > RELEASE_MAX ? { count: RELEASE_MAX, label: `Release ${RELEASE_MAX} of ${held}` } : { count: held, label: `Release all ${held}` }];
+  return [one, held > RELEASE_MAX ? { count: RELEASE_MAX, label: r.someOf(RELEASE_MAX, held) } : { count: held, label: r.all(held) }];
 }
 
 /** One line for the channel's face: what is stored and what a reader can
  *  actually see. `message_count` includes held messages and those awaiting
  *  the channel's hooks, which no reader sees yet. */
-export function channelBacklog(info?: ChannelInfo): string | undefined {
+export function channelBacklog(info?: ChannelInfo, t: WorkflowMessages = en): string | undefined {
   if (!info) return undefined;
   const total = info.message_count ?? 0;
   const held = info.held_count ?? 0;
   const hooked = info.awaiting_hooks_count ?? 0;
   const visible = Math.max(0, total - held - hooked);
-  const parts = [`${visible} readable`];
-  if (held) parts.push(`${held} held`);
-  if (hooked) parts.push(`${hooked} awaiting hooks`);
+  const parts = [t.node.readable(visible)];
+  if (held) parts.push(t.node.pulse.held(held));
+  if (hooked) parts.push(t.node.awaitingHooks(hooked));
   return parts.join(" · ");
 }

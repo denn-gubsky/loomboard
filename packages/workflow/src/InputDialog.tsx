@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { chunkOptions, formInput, type ChunkOption, type FormResult, type InputField } from "./lib/inputForm";
 import type { DocumentOption, WorkflowDataLayer } from "./types";
 import { varValueError } from "./lib/teamLocal";
+import { useWorkflowI18n } from "./i18n";
 
 // The Start dialog of the Input node (RFC CZ "The Input node"): the team's
 // form, filled in by the person starting it, then sent.
@@ -30,6 +31,7 @@ export interface InputDialogProps {
 type Values = Record<string, string | boolean | undefined>;
 
 export function InputDialog({ fields, vars, listDocuments, listChunks, busy, blocked, error, onStart, onClose }: InputDialogProps) {
+  const { t } = useWorkflowI18n();
   const [values, setValues] = useState<Values>({});
   const [varValues, setVarValues] = useState<Record<string, string>>(() => ({ ...(vars ?? {}) }));
   const varNames = Object.keys(vars ?? {}).sort();
@@ -49,7 +51,7 @@ export function InputDialog({ fields, vars, listDocuments, listChunks, busy, blo
     });
 
   const submit = () => {
-    const form = formInput(fields, values, plain);
+    const form = formInput(fields, values, plain, t);
     setShown(form.errors);
     if (Object.keys(form.errors).length || Object.keys(varErrors).length) return;
     // Only what differs from the default: the walk records exactly what the
@@ -60,21 +62,21 @@ export function InputDialog({ fields, vars, listDocuments, listChunks, busy, blo
   };
 
   return (
-    <section className="lb-wf-start" role="dialog" aria-label="Start the team">
+    <section className="lb-wf-start" role="dialog" aria-label={t.start.label}>
       <header className="lb-wf-start__head">
-        <strong>Start</strong>
+        <strong>{t.start.title}</strong>
         <span className="lb-wf-team__hint">
-          {" "}— runs the saved version with this input
+          {" "}— {t.start.hint}
         </span>
         <span className="lb-wf-toolbar__spacer" />
         <button type="button" className="lb-wf-btn" onClick={onClose}>
-          Close
+          {t.teamFile.close}
         </button>
       </header>
 
       {fields.length === 0 ? (
         <label className="lb-wf-start__field">
-          Input
+          {t.start.input}
           <textarea value={plain} rows={3} onChange={(e) => setPlain(e.target.value)} />
         </label>
       ) : (
@@ -101,17 +103,17 @@ export function InputDialog({ fields, vars, listDocuments, listChunks, busy, blo
 
       {varNames.length > 0 && (
         <fieldset className="lb-wf-start__vars">
-          <legend>Variables</legend>
+          <legend>{t.start.variables}</legend>
           {varNames.map((n) => (
             <div key={n} className="lb-wf-start__field">
               <label htmlFor={`lb-wf-var-${n}`}>
                 <code>{`\${var.${n}}`}</code>
-                {varValues[n] !== vars![n] && <span className="lb-wf-team__hint"> · changed</span>}
+                {varValues[n] !== vars![n] && <span className="lb-wf-team__hint"> · {t.start.changed}</span>}
               </label>
               <input
                 id={`lb-wf-var-${n}`}
                 value={varValues[n] ?? ""}
-                placeholder="(empty)"
+                placeholder={`(${t.start.empty})`}
                 onChange={(e) => setVarValues((cur) => ({ ...cur, [n]: e.target.value }))}
               />
               {varErrors[n] && <div className="lb-wf-finding lb-wf-finding--error">{varErrors[n]}</div>}
@@ -123,7 +125,7 @@ export function InputDialog({ fields, vars, listDocuments, listChunks, busy, blo
       {error && <div className="lb-wf-finding lb-wf-finding--error">{error}</div>}
       {blocked && <div className="lb-wf-finding lb-wf-finding--info">{blocked}</div>}
       <button type="button" className="lb-wf-btn lb-wf-btn--primary" onClick={submit} disabled={busy || !!blocked}>
-        {busy ? "Starting…" : "Start"}
+        {busy ? t.start.starting : t.start.title}
       </button>
     </section>
   );
@@ -183,6 +185,7 @@ function DocumentPicker({
   onChange: (v: string) => void;
   fallback: ReactNode;
 }) {
+  const { t } = useWorkflowI18n();
   const [docs, setDocs] = useState<DocumentOption[]>();
   const [failed, setFailed] = useState(false);
   const scope = field.picker?.scope ?? "user";
@@ -199,7 +202,7 @@ function DocumentPicker({
   if (failed) return <>{fallback}</>;
   return (
     <select id={id} value={value ?? ""} onChange={(e) => onChange(e.target.value)} disabled={!docs}>
-      <option value="">{docs ? "— choose a document —" : "Loading…"}</option>
+      <option value="">{docs ? `— ${t.start.chooseDocument} —` : t.runs.loading}</option>
       {docs?.map((d) => (
         <option key={d.id} value={d.id}>
           {d.title}
@@ -226,6 +229,7 @@ function ChunkPicker({
   onChange: (v: string) => void;
   fallback: ReactNode;
 }) {
+  const { t } = useWorkflowI18n();
   const [chunks, setChunks] = useState<ChunkOption[]>();
   const [failed, setFailed] = useState(false);
   const scope = field.picker?.scope ?? "user";
@@ -246,7 +250,7 @@ function ChunkPicker({
   if (failed || !follows) return <>{fallback}</>;
   return (
     <select id={id} value={value ?? ""} onChange={(e) => onChange(e.target.value)} disabled={!chunks}>
-      <option value="">{!documentId ? "— choose the document first —" : chunks ? "— choose a chunk —" : "Loading…"}</option>
+      <option value="">{!documentId ? `— ${t.start.chooseDocumentFirst} —` : chunks ? `— ${t.start.chooseChunk} —` : t.runs.loading}</option>
       {chunks?.map((c) => (
         <option key={c.id} value={c.id}>
           {"  ".repeat(c.depth - 1)}

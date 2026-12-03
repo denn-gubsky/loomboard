@@ -5,6 +5,7 @@
 
 import type { JsonObject } from "./model";
 import { parseDefinition, type TextPosition } from "./teamJson";
+import { en, type WorkflowMessages } from "../i18n/en";
 
 export interface TeamTemplate {
   id: string;
@@ -40,10 +41,10 @@ const NAME_RE = /^[A-Za-z0-9_-]{1,64}$/;
 /** Why a NEW team cannot be called `name`, or undefined. `taken` is the names
  *  the runtime already has: a create under one of them would not be refused —
  *  it would become that team's next active version. */
-export function teamNameError(name: string, taken: readonly string[]): string | undefined {
-  if (!name) return "a team needs a name";
-  if (!NAME_RE.test(name)) return "a name is one segment of A-Z a-z 0-9 _ -, at most 64 characters";
-  if (taken.includes(name)) return `a team named ${JSON.stringify(name)} already exists`;
+export function teamNameError(name: string, taken: readonly string[], t: WorkflowMessages = en): string | undefined {
+  if (!name) return t.teamFile.nameNeeded;
+  if (!NAME_RE.test(name)) return t.teamFile.nameShape;
+  if (taken.includes(name)) return t.teamFile.nameTaken(JSON.stringify(name));
   return undefined;
 }
 
@@ -58,13 +59,13 @@ function isObj(v: unknown): v is JsonObject {
 /** The definition in `text`. A stored version as the runtime returns it
  *  (`{def_id, name, definition: {…}}`) is unwrapped, since that is what a
  *  person copies out of the TeamDef tool. The text is parsed, never run. */
-export function importDefinition(text: string): ImportResult {
-  if (!text.trim()) return { ok: false, message: "nothing to import" };
-  const parsed = parseDefinition(text);
+export function importDefinition(text: string, t: WorkflowMessages = en): ImportResult {
+  if (!text.trim()) return { ok: false, message: t.teamFile.nothingToImport };
+  const parsed = parseDefinition(text, t);
   if (!parsed.ok) return { ok: false, message: parsed.message, position: parsed.position };
   const def = !("states" in parsed.def) && isObj(parsed.def.definition) ? parsed.def.definition : parsed.def;
   if (!Array.isArray(def.states)) {
-    return { ok: false, message: "this is not a team definition: it has no `states` list" };
+    return { ok: false, message: t.teamFile.notADefinition };
   }
   return { ok: true, def };
 }
@@ -101,20 +102,17 @@ function hasContent(v: unknown): boolean {
 
 /** Objects holding two keys the runtime may read as ONE — `agent` beside
  *  `Agent`. The canvas draws one of them; the runtime may run the other. */
-function sameKeyTwice(x: unknown, path: string, out: string[]) {
-  if (Array.isArray(x)) x.forEach((e, i) => sameKeyTwice(e, `${path}[${i}]`, out));
+function sameKeyTwice(x: unknown, path: string, out: string[], t: WorkflowMessages) {
+  if (Array.isArray(x)) x.forEach((e, i) => sameKeyTwice(e, `${path}[${i}]`, out, t));
   else if (isObj(x)) {
     const seen = new Map<string, string>();
     for (const k of Object.keys(x)) {
       const f = fold(k);
       const first = seen.get(f);
       if (first !== undefined) {
-        out.push(
-          `${JSON.stringify(show(first))} and ${JSON.stringify(show(k))} ${path ? `in ${show(path)} ` : ""}` +
-            "are one key to loomcycle if they name a field: 1.107 refuses that on save, and an older runtime runs the last one",
-        );
+        out.push(t.importNotes.sameKey(JSON.stringify(show(first)), JSON.stringify(show(k)), path ? show(path) : undefined));
       } else seen.set(f, k);
-      sameKeyTwice(x[k], path ? `${path}.${k}` : k, out);
+      sameKeyTwice(x[k], path ? `${path}.${k}` : k, out, t);
     }
   }
 }
@@ -157,19 +155,11 @@ function tallyHooksWithin(x: unknown, into: HookTally) {
   }
 }
 
-function hookText(t: HookTally): string {
+function hookText(h: HookTally, t: WorkflowMessages): string {
   // Counts only: an inline webhook's URL and headers can carry a token.
-  if (!t.total) return "present, in a form this summary cannot count";
-  return `${t.total} ${t.total === 1 ? "hook" : "hooks"}` + (t.inline ? `, ${t.inline} calling a URL written in the definition` : "");
+  if (!h.total) return t.importNotes.uncounted;
+  return t.importNotes.hooks(h.total, h.inline);
 }
-
-const LOCAL_LABELS: Record<string, string> = {
-  agents: "own agents",
-  skills: "own skills",
-  channels: "own channels",
-  schedules: "own schedules",
-  webhooks: "own webhooks",
-};
 
 /** What the graph draws or the canvas shows as it is: nothing to list. */
 const DRAWN = new Set(["entry", "states", "transitions", "vars", "layout", "colors", "max_iterations"]);
@@ -184,55 +174,54 @@ const LISTED = new Set(["hooks", "local", "channels"]);
  *  It errs towards listing: keys are read as the runtime reads them (`fold`),
  *  and a top-level key the canvas does not know is listed rather than assumed
  *  to mean nothing. */
-export function importNotes(def: JsonObject): string[] {
+export function importNotes(def: JsonObject, t: WorkflowMessages = en): string[] {
+  const m = t.importNotes;
   const spelling: string[] = [];
   const unknown: string[] = [];
   for (const k of Object.keys(def)) {
     const f = fold(k);
-    if (!DRAWN.has(f) && !LISTED.has(f)) unknown.push(`A key the canvas does not know: ${show(k)} (loomcycle 1.107 refuses an unknown key on save; an older runtime drops it)`);
-    else if (k !== f) spelling.push(
-        `${JSON.stringify(show(k))} is another spelling of ${f}: loomcycle 1.107 refuses it on save, and an older runtime reads it as ${f}`,
-      );
+    if (!DRAWN.has(f) && !LISTED.has(f)) unknown.push(m.unknownKey(show(k)));
+    else if (k !== f) spelling.push(m.spelling(JSON.stringify(show(k)), f));
   }
 
   const twice: string[] = [];
-  sameKeyTwice(def, "", twice);
+  sameKeyTwice(def, "", twice, t);
   // A few say it; a definition built to flood the list should not.
   const out: string[] = [...spelling, ...twice.slice(0, 5)];
 
   const walk: HookTally = { present: false, total: 0, inline: 0 };
   for (const v of valuesOf(def, "hooks")) tallyHooks(v, walk);
-  if (walk.present) out.push(`Walk hooks: ${hookText(walk)}`);
+  if (walk.present) out.push(m.walkHooks(hookText(walk, t)));
 
   const hooked: string[] = [];
   const inStates: HookTally = { present: false, total: 0, inline: 0 };
   for (const states of valuesOf(def, "states")) {
     if (!Array.isArray(states)) continue;
     states.forEach((st, i) => {
-      const t: HookTally = { present: false, total: 0, inline: 0 };
-      tallyHooksWithin(st, t);
-      if (!t.present) return;
+      const tally: HookTally = { present: false, total: 0, inline: 0 };
+      tallyHooksWithin(st, tally);
+      if (!tally.present) return;
       const name = isObj(st) ? valuesOf(st, "state").find((n) => typeof n === "string" && n) : undefined;
       hooked.push(name !== undefined ? show(name) : `#${i + 1}`);
       inStates.present = true;
-      inStates.total += t.total;
-      inStates.inline += t.inline;
+      inStates.total += tally.total;
+      inStates.inline += tally.inline;
     });
   }
-  if (inStates.present) out.push(`Hooks on ${hooked.length === 1 ? "state" : "states"} ${hooked.join(", ")}: ${hookText(inStates)}`);
+  if (inStates.present) out.push(m.stateHooks(hooked.length, hooked.join(", "), hookText(inStates, t)));
 
   for (const local of valuesOf(def, "local")) {
     if (!isObj(local)) {
-      if (hasContent(local)) out.push("The team's own definitions: present, in a form this summary cannot read");
+      if (hasContent(local)) out.push(m.ownUnreadable);
       continue;
     }
     for (const k of Object.keys(local)) {
       const entries = local[k];
       if (!hasContent(entries)) continue;
       const kind = fold(k);
-      const label = LOCAL_LABELS[kind] ?? `own ${show(k)}`;
+      const label = Object.hasOwn(m.ownKinds, kind) ? m.ownKinds[kind as keyof typeof m.ownKinds] : m.ownOther(show(k));
       if (!isObj(entries)) {
-        out.push(`The team's ${label}: present, in a form this summary cannot read`);
+        out.push(m.ownKindUnreadable(label));
         continue;
       }
       const names = Object.keys(entries);
@@ -244,21 +233,21 @@ export function importNotes(def: JsonObject): string[] {
               return valuesOf(e, "auth").some((a) => isObj(a) && valuesOf(a, "kind").some((x) => String(x).toLowerCase() === "none"));
             })
           : [];
-      out.push(`The team's ${label}: ${names.map(show).join(", ")}` + (open.length ? ` (no authentication: ${open.map(show).join(", ")})` : ""));
+      out.push(m.own(label, names.map(show).join(", "), open.length ? open.map(show).join(", ") : undefined));
     }
   }
 
   for (const acl of valuesOf(def, "channels")) {
     if (!isObj(acl)) {
-      if (hasContent(acl)) out.push("Channel grants: present, in a form this summary cannot read");
+      if (hasContent(acl)) out.push(m.grantsUnreadable);
       continue;
     }
     for (const k of Object.keys(acl)) {
       const list = acl[k];
       if (!hasContent(list)) continue;
       const side = fold(k);
-      const what = side === "publish" ? "Channels it may publish to" : side === "subscribe" ? "Channels it may read" : `Channel grants (${show(k)})`;
-      out.push(`${what}: ${Array.isArray(list) ? list.map(show).join(", ") : "present, in a form this summary cannot read"}`);
+      const what = side === "publish" ? m.mayPublish : side === "subscribe" ? m.mayRead : m.grantsOf(show(k));
+      out.push(`${what}: ${Array.isArray(list) ? list.map(show).join(", ") : m.unreadable}`);
     }
   }
 

@@ -1,5 +1,6 @@
 import { Handle, Position, type NodeProps } from "@xyflow/react";
 import { BINDING_HANDLE, type BindingFlowData } from "../lib/flow";
+import { useWorkflowI18n } from "../i18n";
 
 // A Document or Memory a team's prompts pull in (RFC CZ P3), drawn below the
 // states it feeds.
@@ -11,6 +12,7 @@ import { BINDING_HANDLE, type BindingFlowData } from "../lib/flow";
 // truncated or failed expansion. An unknown memory section renders empty.
 
 export function BindingNode({ data, selected }: NodeProps) {
+  const { t } = useWorkflowI18n();
   const { view } = data as unknown as BindingFlowData;
   const readers = [...new Set(view.readers.map((r) => r.state))];
 
@@ -27,13 +29,13 @@ export function BindingNode({ data, selected }: NodeProps) {
   const delivered =
     view.kind === "document"
       ? view.delivery === "directive"
-        ? "the agent is told to read it (whole document)"
-        : "inlined into the prompt"
+        ? t.node.binding.directive
+        : t.node.binding.inlined
       : view.ref.startsWith("key:")
-        ? "a memory entry, inlined"
+        ? t.node.binding.memoryEntry
         : view.ref.startsWith("search:")
-          ? "a memory search, inlined"
-          : "a memory section, inlined";
+          ? t.node.binding.memorySearch
+          : t.node.binding.memorySection;
 
   return (
     <div className={classes} data-testid={`binding-${view.kind}-${view.ref}`}>
@@ -46,18 +48,16 @@ export function BindingNode({ data, selected }: NodeProps) {
       <div className="lb-wf-node__body">
         <div className="lb-wf-node__meta">{delivered}</div>
         <div className="lb-wf-node__meta">
-          {readers.length
-            ? `read by ${readers.length} node${readers.length === 1 ? "" : "s"}`
-            : "not wired yet — drag the top handle onto a node"}
+          {readers.length ? t.node.readBy(readers.length) : t.node.binding.notWired}
         </div>
         {view.templated && (
-          <div className="lb-wf-node__meta" title="The ref contains ${…}: what it names is decided per run">
-            resolved per run
+          <div className="lb-wf-node__meta" title={t.node.binding.perRunTitle}>
+            {t.node.binding.perRun}
           </div>
         )}
         {view.unknownVariant && (
           <div className="lb-wf-finding lb-wf-finding--error">
-            unknown memory section — renders empty
+            {t.node.binding.unknownMemory}
           </div>
         )}
       </div>

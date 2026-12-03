@@ -1,6 +1,7 @@
 import { Handle, Position, type NodeProps } from "@xyflow/react";
 import { CHANNEL_HANDLE, type ChannelFlowData } from "../lib/flow";
 import { channelBacklog } from "../lib/channelNodes";
+import { useWorkflowI18n } from "../i18n";
 
 // A channel the team names, drawn as the junction its data edges run through.
 //
@@ -12,12 +13,13 @@ import { channelBacklog } from "../lib/channelNodes";
 // TeamDef (decision C11) and is edited where it lives.
 
 export function ChannelNode({ data, selected }: NodeProps) {
+  const { t } = useWorkflowI18n();
   const { view } = data as unknown as ChannelFlowData;
   const { info, grants, declared } = view;
 
   const missing = (["publish", "subscribe"] as const).filter((s) => grants[s] === false);
   const problems = missing.length > 0 || declared === false;
-  const backlog = channelBacklog(info);
+  const backlog = channelBacklog(info, t);
   const hooks = info?.hooks ?? [];
 
   const classes = [
@@ -41,33 +43,33 @@ export function ChannelNode({ data, selected }: NodeProps) {
         <span className="lb-wf-node__title" title={view.channel}>
           {view.channel}
         </span>
-        <span className="lb-wf-node__kind">channel</span>
+        <span className="lb-wf-node__kind">{t.node.channel.kind}</span>
       </div>
       <div className="lb-wf-node__body">
         {!view.wired && (
-          <div className="lb-wf-node__meta" title="Drag from an agent's right handle or a publish node's top handle into this channel, or from this channel to a Starter's left handle">
-            not wired yet
+          <div className="lb-wf-node__meta" title={t.node.channel.notWiredTitle}>
+            {t.node.channel.notWired}
           </div>
         )}
         <div className="lb-wf-node__meta">
           {view.publishers.length} → {view.readers.length}
-          {view.publishers.length > 1 ? " · fan-in" : ""}
+          {view.publishers.length > 1 ? ` · ${t.node.channel.fanIn}` : ""}
           {info?.scope ? ` · ${info.scope}` : ""}
         </div>
         {backlog && <div className="lb-wf-node__meta">{backlog}</div>}
         {info?.hold && (
-          <div className="lb-wf-node__meta lb-wf-node__warn" title="Stored, delivered to nobody until released">
-            HELD
+          <div className="lb-wf-node__meta lb-wf-node__warn" title={t.node.channel.heldTitle}>
+            {t.node.channel.held}
           </div>
         )}
         {hooks.length > 0 && (
           <div className="lb-wf-node__meta lb-wf-node__hooks" title={hooks.join("\n")}>
-            {hooks.length} hook{hooks.length === 1 ? "" : "s"} gate every message
+            {t.node.channel.hooksGate(hooks.length)}
           </div>
         )}
         {declared === false && (
           <div className="lb-wf-finding lb-wf-finding--error">
-            not declared — the runtime refuses an undeclared channel
+            {t.node.channel.undeclared}
           </div>
         )}
         {missing.length > 0 && (

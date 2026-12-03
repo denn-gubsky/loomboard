@@ -17,6 +17,7 @@
 import type { ReactNode } from "react";
 import type { WalkRunRow } from "./lib/runs";
 import type { ChannelMessage } from "./lib/output";
+import type { WorkflowMessagesOverride } from "./i18n";
 
 /** One team's roll-up — GET /v1/_teamdef/names. */
 export interface TeamSummary {
@@ -427,6 +428,14 @@ export interface WorkflowCanvasProps {
   /** Show a document in the host's Documents view — offered on a result that
    *  is a chunk. Without it the chunk is shown with no link. */
   onOpenDocument?: (target: DocumentTarget) => void;
+  /** The canvas's language, as a BCP 47 tag ("ru", "uk-UA"). The package
+   *  ships English, Russian and Ukrainian; another language shows English
+   *  unless `messages` supplies it. Validation findings stay in English: they
+   *  mirror the runtime's own messages. Default English. */
+  locale?: string;
+  /** Strings over the language's own, section by section. Pass a stable
+   *  object: a new one rebuilds the canvas's text. */
+  messages?: WorkflowMessagesOverride;
 }
 
 /** A Document chunk, as the result panel shows it. `scope` is the host's own

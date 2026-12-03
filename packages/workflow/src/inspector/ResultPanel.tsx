@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { chunkIdOf, type ResultItem } from "../lib/output";
 import type { ChunkContent, DocumentTarget, WorkflowDataLayer } from "../types";
+import { useWorkflowI18n } from "../i18n";
 
 // What a finished walk produced, in full, for the End node it reached.
 //
@@ -19,9 +20,10 @@ export interface ResultPanelProps {
 }
 
 export function ResultPanel({ items, readChunk, onOpenDocument }: ResultPanelProps) {
+  const { t } = useWorkflowI18n();
   return (
-    <section className="lb-wf-result" aria-label="Result">
-      <h3 className="lb-wf-team__title">Result</h3>
+    <section className="lb-wf-result" aria-label={t.runs.result}>
+      <h3 className="lb-wf-team__title">{t.runs.result}</h3>
       {items.map((r, i) => (
         <ResultEntry key={r.runId ?? i} item={r} readChunk={readChunk} onOpenDocument={onOpenDocument} />
       ))}
@@ -30,6 +32,7 @@ export function ResultPanel({ items, readChunk, onOpenDocument }: ResultPanelPro
 }
 
 function ResultEntry({ item, readChunk, onOpenDocument }: { item: ResultItem } & Omit<ResultPanelProps, "items">) {
+  const { t } = useWorkflowI18n();
   const chunkId = chunkIdOf(item.text);
   const [chunk, setChunk] = useState<ChunkContent>();
   const [failed, setFailed] = useState(false);
@@ -56,14 +59,14 @@ function ResultEntry({ item, readChunk, onOpenDocument }: { item: ResultItem } &
       {chunk ? (
         <>
           <div className="lb-wf-result__head">
-            <strong title={chunk.id}>{chunk.title || "untitled chunk"}</strong>
+            <strong title={chunk.id}>{chunk.title || t.runs.untitledChunk}</strong>
             {onOpenDocument && (
               <button
                 type="button"
                 className="lb-wf-btn"
                 onClick={() => onOpenDocument({ documentId: chunk.documentId, chunkId: chunk.id, scope: chunk.scope, title: chunk.title })}
               >
-                Open in Documents
+                {t.runs.openInDocuments}
               </button>
             )}
           </div>
@@ -71,7 +74,7 @@ function ResultEntry({ item, readChunk, onOpenDocument }: { item: ResultItem } &
           <code className="lb-wf-result__id">chunk {chunk.id}</code>
         </>
       ) : (
-        <pre className="lb-wf-result__body">{loading ? "Reading the chunk…" : item.text}</pre>
+        <pre className="lb-wf-result__body">{loading ? t.runs.readingChunk : item.text}</pre>
       )}
     </article>
   );

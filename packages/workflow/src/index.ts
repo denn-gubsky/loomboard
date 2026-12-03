@@ -13,6 +13,11 @@
 
 export { WorkflowCanvas } from "./WorkflowCanvas";
 
+// Language: the shipped packs, their shape for a host that brings its own,
+// and the resolver a host uses for text it shows itself (team templates).
+export { en, ru, uk, resolveWorkflowMessages, WorkflowLocaleProvider } from "./i18n";
+export type { WorkflowMessages, WorkflowMessagesOverride } from "./i18n";
+
 export { Inspector } from "./inspector/Inspector";
 export type { InspectorProps } from "./inspector/Inspector";
 
