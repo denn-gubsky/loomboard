@@ -24,6 +24,8 @@ import Composer, { type ComposerHandle } from "./components/Composer";
 import MetricsHud from "./components/MetricsHud";
 import CompactButton from "./components/CompactButton";
 import InterruptCard from "./components/InterruptCard";
+import ChatHeader from "./components/ChatHeader";
+import { resolveHeader, type ChatHeaderOptions } from "./lib/header";
 
 export interface ChatProps {
   /** How to reach loomcycle. The component builds (and memoizes) its client. */
@@ -93,6 +95,11 @@ export interface ChatProps {
   pinnedSurfaces?: readonly string[];
   /** Pin (`pin` true) or unpin a page, for a host that keeps an app panel. */
   onPinSurface?: (surface: SurfaceItem, pin: boolean) => void;
+  /** The top bar. `false` renders none — for a host that has chosen the
+   *  agent itself. An object turns single controls off (each defaults to
+   *  shown) and can let the user collapse the bar to a strip. A control the
+   *  host turns off cannot be turned back on by the user. */
+  header?: ChatHeaderOptions | false;
 }
 
 // The embeddable chat surface for a single conversation: agent picker, model /
@@ -117,6 +124,7 @@ export default function Chat({
   onSurface,
   pinnedSurfaces,
   onPinSurface,
+  header,
 }: ChatProps) {
   const client = useMemo(
     () => createLoomcycleClient(connection),
@@ -129,6 +137,8 @@ export default function Chat({
   const previews = useMemo(() => createDocPreviewCache((input) => client.document(input)), [client]);
   const docLinks = useMemo<DocLinks>(() => ({ previews, open: onOpenDocument }), [previews, onOpenDocument]);
   const [showConfig, setShowConfig] = useState(false);
+  const bar = resolveHeader(header);
+  const [barCollapsed, setBarCollapsed] = useState(() => bar?.defaultCollapsed ?? false);
   const speechCaps = useSpeechCaps(client, {
     output: voice !== false && voice?.output !== false,
     input: voice !== false && voice?.input !== false,
@@ -253,45 +263,61 @@ export default function Chat({
 
   return (
     <section className="loomchat" data-theme={theme} style={style}>
-      <header className="chat-header">
-        <AgentPicker
-          value={conversation.baseAgent}
-          onChange={(name) => onConversationChange({ baseAgent: name })}
-          agents={agents}
-          loading={loading}
-          error={error}
-          knownAgents={knownAgents}
-          agentFilter={agentFilter}
+      {bar && (
+        <ChatHeader
+          options={bar}
+          collapsed={barCollapsed}
+          onCollapsedChange={setBarCollapsed}
+          start={
+            <>
+              {bar.agent && (
+                <AgentPicker
+                  value={conversation.baseAgent}
+                  onChange={(name) => onConversationChange({ baseAgent: name })}
+                  agents={agents}
+                  loading={loading}
+                  error={error}
+                  knownAgents={knownAgents}
+                  agentFilter={agentFilter}
+                />
+              )}
+              {bar.config && (
+                <button
+                  className={custom ? "config-toggle active" : "config-toggle"}
+                  onClick={() => setShowConfig((s) => !s)}
+                  title="Model & thinking configuration"
+                >
+                  <Settings2 size={16} /> {custom ? "Custom" : "Config"}
+                </button>
+              )}
+            </>
+          }
+          end={
+            <>
+              {(bar.model || bar.metrics) && (hasUsage || chat.running) && (
+                <MetricsHud
+                  metrics={chat.state.metrics}
+                  conversationTokens={conversationTokens}
+                  tokensPerSec={chat.tokensPerSec}
+                  running={chat.running}
+                  servingModel={chat.state.servingModel}
+                  servingProvider={chat.state.servingProvider}
+                  showModel={bar.model}
+                  showMetrics={bar.metrics}
+                />
+              )}
+              {bar.compact && chat.state.runId && (
+                <CompactButton
+                  enabled={chat.state.awaitingInput && !chat.running}
+                  onCompact={chat.compact}
+                />
+              )}
+            </>
+          }
         />
-        <button
-          className={custom ? "config-toggle active" : "config-toggle"}
-          onClick={() => setShowConfig((s) => !s)}
-          title="Model & thinking configuration"
-        >
-          <Settings2 size={16} /> {custom ? "Custom" : "Config"}
-        </button>
+      )}
 
-        <div className="header-spacer" />
-
-        {(hasUsage || chat.running) && (
-          <MetricsHud
-            metrics={chat.state.metrics}
-            conversationTokens={conversationTokens}
-            tokensPerSec={chat.tokensPerSec}
-            running={chat.running}
-            servingModel={chat.state.servingModel}
-            servingProvider={chat.state.servingProvider}
-          />
-        )}
-        {chat.state.runId && (
-          <CompactButton
-            enabled={chat.state.awaitingInput && !chat.running}
-            onCompact={chat.compact}
-          />
-        )}
-      </header>
-
-      {showConfig && (
+      {showConfig && bar?.config && !barCollapsed && (
         <OverridesPanel
           config={conversation.config}
           baseDef={baseDef}

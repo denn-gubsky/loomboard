@@ -5,6 +5,7 @@
 
 export { default as Chat } from "./Chat";
 export type { ChatProps } from "./Chat";
+export type { ChatHeaderOptions } from "./lib/header";
 export { setPdfWorkerSrc } from "./lib/extract";
 
 export type {

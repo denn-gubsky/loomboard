@@ -17,6 +17,10 @@ interface Props {
   running: boolean;
   servingModel: string | null;
   servingProvider: string | null;
+  /** Show the serving provider/model. Default true. */
+  showModel?: boolean;
+  /** Show the token counts, tokens per second and context gauge. Default true. */
+  showMetrics?: boolean;
 }
 
 // Live token HUD: the provider/model actually serving the run (reflects any
@@ -29,6 +33,8 @@ export default function MetricsHud({
   running,
   servingModel,
   servingProvider,
+  showModel = true,
+  showMetrics = true,
 }: Props) {
   const pct = contextPercent(metrics);
   // The transcript is worth showing only once it has clearly outgrown the
@@ -44,57 +50,61 @@ export default function MetricsHud({
   const serving = [servingProvider, servingModel].filter(Boolean).join("/");
   return (
     <div className="hud">
-      {serving && (
+      {showModel && serving && (
         <span className="hud-item model" title="Provider/model actually serving this run">
           <Cpu size={13} />
           {serving}
         </span>
       )}
-      <span className="hud-item" title="Input tokens (cumulative)">
-        <ArrowUp size={13} />
-        {formatCount(metrics.inputTokens)}
-      </span>
-      <span className="hud-item" title="Output tokens (cumulative)">
-        <ArrowDown size={13} />
-        {formatCount(metrics.outputTokens)}
-      </span>
-      {tokensPerSec > 0 && (
-        <span
-          className={running ? "hud-item live" : "hud-item"}
-          title="Tokens per second"
-        >
-          <Zap size={13} />
-          {tokensPerSec.toFixed(1)}/s
-        </span>
-      )}
-      {pct !== null && (
-        <span className="hud-gauge">
-          <Gauge size={13} />
-          <span className="gauge-track">
-            <span
-              className="gauge-fill"
-              data-warn={pct > 80 ? "" : undefined}
-              style={{ width: `${pct}%` }}
-            />
+      {showMetrics && (
+        <>
+          <span className="hud-item" title="Input tokens (cumulative)">
+            <ArrowUp size={13} />
+            {formatCount(metrics.inputTokens)}
           </span>
-          <span className="gauge-pct">{Math.round(pct)}%</span>
-          {outgrown && (
-            // NOT "of {transcript}". Sat next to the percentage, the word "of"
-            // reads as its denominator — so a gauge showing 30k of a 33k window
-            // rendered as "90% of 36k", inviting the reader to check 30/36 and
-            // conclude the number was wrong. The denominator is the WINDOW; the
-            // transcript is a second, larger quantity and has to be labelled.
-            <span className="gauge-convo" title="the transcript behind the prompt">
-              · transcript {formatCount(conversationTokens!)}
+          <span className="hud-item" title="Output tokens (cumulative)">
+            <ArrowDown size={13} />
+            {formatCount(metrics.outputTokens)}
+          </span>
+          {tokensPerSec > 0 && (
+            <span
+              className={running ? "hud-item live" : "hud-item"}
+              title="Tokens per second"
+            >
+              <Zap size={13} />
+              {tokensPerSec.toFixed(1)}/s
             </span>
           )}
-          <span className="gauge-popup" role="tooltip">
-            {`the model read ${formatCount(metrics.contextTokens)} of ${formatCount(
-              metrics.maxContextTokens,
-            )} tokens`}
-            {outgrown ? ` · transcript ${formatCount(conversationTokens!)}` : ""}
-          </span>
-        </span>
+          {pct !== null && (
+            <span className="hud-gauge">
+              <Gauge size={13} />
+              <span className="gauge-track">
+                <span
+                  className="gauge-fill"
+                  data-warn={pct > 80 ? "" : undefined}
+                  style={{ width: `${pct}%` }}
+                />
+              </span>
+              <span className="gauge-pct">{Math.round(pct)}%</span>
+              {outgrown && (
+                // NOT "of {transcript}". Sat next to the percentage, the word "of"
+                // reads as its denominator — so a gauge showing 30k of a 33k window
+                // rendered as "90% of 36k", inviting the reader to check 30/36 and
+                // conclude the number was wrong. The denominator is the WINDOW; the
+                // transcript is a second, larger quantity and has to be labelled.
+                <span className="gauge-convo" title="the transcript behind the prompt">
+                  · transcript {formatCount(conversationTokens!)}
+                </span>
+              )}
+              <span className="gauge-popup" role="tooltip">
+                {`the model read ${formatCount(metrics.contextTokens)} of ${formatCount(
+                  metrics.maxContextTokens,
+                )} tokens`}
+                {outgrown ? ` · transcript ${formatCount(conversationTokens!)}` : ""}
+              </span>
+            </span>
+          )}
+        </>
       )}
     </div>
   );
