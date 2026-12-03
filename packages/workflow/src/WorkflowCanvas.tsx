@@ -575,7 +575,10 @@ function WorkflowCanvasInner({
 
   // ---- graph edits ----
   const onNodesChange = useCallback(
-    (changes: NodeChange[]) => {
+    (changeset: Iterable<NodeChange>) => {
+      // xyflow 13 hands over a NodeChangeset (iterable), not an array. Copied
+      // once: the setModel updater below reads it after this returns.
+      const changes = Array.from(changeset);
       // Dimensions first, and OUTSIDE the editable gate: a read-only canvas
       // still needs a minimap, and measuring is not an edit.
       const sized: Record<string, { width: number; height: number }> = {};
