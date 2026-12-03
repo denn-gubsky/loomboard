@@ -22,6 +22,8 @@ import {
   type HandlerPatch,
   type QuestionType,
 } from "../lib/decision";
+import { useWorkflowI18n } from "../i18n";
+import { rich } from "../i18n/rich";
 
 // A decision state's questions, one by one (loomcycle 1.109, RFC ED): what a
 // decision model is asked, and which question's answer routes the walk.
@@ -31,11 +33,7 @@ import {
 // field this editor does not own survives an edit. The same component serves
 // the Decision lab, which has questions and no state.
 
-const TYPE_LABELS: Record<QuestionType, string> = {
-  choice: "choice — pick one option",
-  noul: "yes / no",
-  score: "score — a place on a scale",
-};
+// The type names come from the pack (questions.types).
 
 export interface DecisionQuestionsEditorProps {
   /** The decision handler (or any object with `questions`, `route`, `threshold`). */
@@ -89,6 +87,7 @@ function CommitInput({
 }
 
 export function DecisionQuestionsEditor({ handler, edges, routing = true, limits, disabled, onPatch, onRenameAnswer }: DecisionQuestionsEditorProps) {
+  const tq = useWorkflowI18n().t.questions;
   const questions = questionsOf(handler);
   const names = questions.map(([n]) => n);
   const route = typeof handler.route === "string" ? handler.route : "";
@@ -99,11 +98,9 @@ export function DecisionQuestionsEditor({ handler, edges, routing = true, limits
   const fallback = targets.get("success");
 
   return (
-    <section className="lb-wf-form-editor" aria-label="Decision questions">
-      <h3 className="lb-wf-team__title">Questions</h3>
-      <p className="lb-wf-team__hint">
-        What the decision model is asked about <code>about</code>. It answers each with probabilities and no text.
-      </p>
+    <section className="lb-wf-form-editor" aria-label={tq.label}>
+      <h3 className="lb-wf-team__title">{tq.title}</h3>
+      <p className="lb-wf-team__hint">{rich(tq.hint, { about: <code>about</code> })}</p>
       {faults.has("") && <div className="lb-wf-finding lb-wf-finding--error">{faults.get("")}</div>}
 
       {questions.map(([name, q], i) => {
@@ -116,31 +113,31 @@ export function DecisionQuestionsEditor({ handler, edges, routing = true, limits
               <code>{name}</code>
             </legend>
             <label>
-              Name
-              <CommitInput value={name} label={`Name of question ${name}`} onCommit={(to) => onPatch(renameQuestion(handler, name, to.trim()))} />
+              {tq.name}
+              <CommitInput value={name} label={tq.nameOf(name)} onCommit={(to) => onPatch(renameQuestion(handler, name, to.trim()))} />
             </label>
             <label>
-              Type
+              {tq.typeLabel}
               <select
-                aria-label={`Type of question ${name}`}
+                aria-label={tq.typeOf(name)}
                 value={type ?? ""}
                 onChange={(e) => onPatch(retypeQuestion(handler, name, e.target.value as QuestionType))}
               >
                 {!type && <option value="">{String(q.type ?? "") || "—"}</option>}
-                {QUESTION_TYPES.map((t) => (
-                  <option key={t} value={t}>
-                    {TYPE_LABELS[t]}
+                {QUESTION_TYPES.map((qt) => (
+                  <option key={qt} value={qt}>
+                    {tq.types[qt]}
                   </option>
                 ))}
               </select>
             </label>
             <label>
-              Instructions
+              {tq.instructions}
               <textarea
-                aria-label={`Instructions for question ${name}`}
+                aria-label={tq.instructionsOf(name)}
                 rows={2}
                 value={typeof q.instructions === "string" ? q.instructions : ""}
-                placeholder="What should the model decide?"
+                placeholder={tq.instructionsPlaceholder}
                 onChange={(e) => set({ ...q, instructions: e.target.value })}
               />
             </label>
@@ -152,7 +149,7 @@ export function DecisionQuestionsEditor({ handler, edges, routing = true, limits
                   <div key={j} className="lb-wf-decision__row">
                     <CommitInput
                       value={opt}
-                      label={`Option ${j + 1} of question ${name}`}
+                      label={tq.optionOf(j + 1, name)}
                       onCommit={(to) => {
                         const next = to.trim();
                         if (!next || all.some(([o]) => o === next)) return;
@@ -161,15 +158,15 @@ export function DecisionQuestionsEditor({ handler, edges, routing = true, limits
                       }}
                     />
                     <input
-                      aria-label={`Description of option ${opt}`}
+                      aria-label={tq.optionDescription(opt)}
                       value={desc}
-                      placeholder="explains itself"
+                      placeholder={tq.explainsItself}
                       onChange={(e) => set(withOptions(q, all.map(([o, d], k) => [o, k === j ? e.target.value : d] as const)))}
                     />
                     <button
                       type="button"
                       className="lb-wf-btn"
-                      aria-label={`Remove option ${opt}`}
+                      aria-label={tq.removeOption(opt)}
                       onClick={() => set(withOptions(q, all.filter((_, k) => k !== j)))}
                     >
                       ×
@@ -184,7 +181,7 @@ export function DecisionQuestionsEditor({ handler, edges, routing = true, limits
                     set(withOptions(q, [...all, [freeName("option", all.map(([o]) => o)), ""]]));
                   }}
                 >
-                  Add option
+                  {tq.addOption}
                 </button>
               </div>
             )}
@@ -192,20 +189,20 @@ export function DecisionQuestionsEditor({ handler, edges, routing = true, limits
             {type === "noul" && (
               <div className="lb-wf-decision__list">
                 <label>
-                  Yes means
+                  {tq.yesMeans}
                   <input
-                    aria-label={`What yes means for question ${name}`}
+                    aria-label={tq.yesMeansOf(name)}
                     value={optionsOf(q).find(([k]) => k === "true")?.[1] ?? ""}
-                    placeholder="optional"
+                    placeholder={tq.optional}
                     onChange={(e) => set(withSide(q, "true", e.target.value))}
                   />
                 </label>
                 <label>
-                  No means
+                  {tq.noMeans}
                   <input
-                    aria-label={`What no means for question ${name}`}
+                    aria-label={tq.noMeansOf(name)}
                     value={optionsOf(q).find(([k]) => k === "false")?.[1] ?? ""}
-                    placeholder="optional"
+                    placeholder={tq.optional}
                     onChange={(e) => set(withSide(q, "false", e.target.value))}
                   />
                 </label>
@@ -219,14 +216,14 @@ export function DecisionQuestionsEditor({ handler, edges, routing = true, limits
                   <div key={j} className="lb-wf-decision__row">
                     <span className="lb-wf-team__hint">{j}</span>
                     <input
-                      aria-label={`Level ${j} of question ${name}`}
+                      aria-label={tq.levelOf(j, name)}
                       value={level}
                       onChange={(e) => set({ ...q, criteria: all.map((l, k) => (k === j ? e.target.value : l)) })}
                     />
                     <button
                       type="button"
                       className="lb-wf-btn"
-                      aria-label={`Remove level ${j} of question ${name}`}
+                      aria-label={tq.removeLevel(j, name)}
                       onClick={() => set({ ...q, criteria: all.filter((_, k) => k !== j) })}
                     >
                       ×
@@ -234,7 +231,7 @@ export function DecisionQuestionsEditor({ handler, edges, routing = true, limits
                   </div>
                 ))}
                 <button type="button" className="lb-wf-btn" onClick={() => set({ ...q, criteria: [...levelsOf(q), ""] })}>
-                  Add level
+                  {tq.addLevel}
                 </button>
               </div>
             )}
@@ -242,14 +239,14 @@ export function DecisionQuestionsEditor({ handler, edges, routing = true, limits
             {routing && canRoute(q) && (
               <label className="lb-wf-form-editor__check">
                 <input type="radio" name="lb-wf-decision-route" checked={routed} onChange={() => onPatch(setRoute(handler, name))} />
-                its answer routes the walk
+                {tq.routes}
               </label>
             )}
             {routing && routed && type === "noul" && (
               <label>
-                Yes at or above
+                {tq.yesAtOrAbove}
                 <input
-                  aria-label="Yes threshold"
+                  aria-label={tq.yesThreshold}
                   type="number"
                   min={0}
                   max={1}
@@ -261,13 +258,13 @@ export function DecisionQuestionsEditor({ handler, edges, routing = true, limits
               </label>
             )}
             {routing && routed && answers && edges && (
-              <ul className="lb-wf-decision__answers" aria-label={`Where each answer of ${name} goes`}>
+              <ul className="lb-wf-decision__answers" aria-label={tq.whereAnswersGo(name)}>
                 {answers.map((a) => {
                   const to = targets.get(routeEdge(a)) ?? fallback;
                   return (
                     <li key={a} className={to ? undefined : "lb-wf-finding--error"}>
-                      <code>{a}</code> → {to ? <code>{to}</code> : "no transition yet — draw one from this node"}
-                      {to && !targets.has(routeEdge(a)) ? " (by its success transition)" : ""}
+                      <code>{a}</code> → {to ? <code>{to}</code> : tq.noTransition}
+                      {to && !targets.has(routeEdge(a)) ? ` (${tq.bySuccess})` : ""}
                     </li>
                   );
                 })}
@@ -276,7 +273,7 @@ export function DecisionQuestionsEditor({ handler, edges, routing = true, limits
 
             {faults.has(name) && <div className="lb-wf-finding lb-wf-finding--error">{faults.get(name)}</div>}
             <button type="button" className="lb-wf-btn" onClick={() => onPatch(removeQuestion(handler, name))}>
-              Remove question
+              {tq.removeQuestion}
             </button>
           </fieldset>
         );
@@ -286,21 +283,21 @@ export function DecisionQuestionsEditor({ handler, edges, routing = true, limits
         <label className="lb-wf-form-editor__check">
           <input type="radio" name="lb-wf-decision-route" checked={!route} disabled={disabled} onChange={() => onPatch(setRoute(handler, undefined))} />
           <span>
-            no answer routes — the node advances on <code>success</code> and only binds variables
+            {rich(tq.noRoute, { success: <code>success</code> })}
           </span>
         </label>
       )}
 
       <div className="lb-wf-form-editor__add">
-        <select aria-label="Type of the new question" value={newType} disabled={disabled} onChange={(e) => setNewType(e.target.value as QuestionType)}>
-          {QUESTION_TYPES.map((t) => (
-            <option key={t} value={t}>
-              {TYPE_LABELS[t]}
+        <select aria-label={tq.newType} value={newType} disabled={disabled} onChange={(e) => setNewType(e.target.value as QuestionType)}>
+          {QUESTION_TYPES.map((qt) => (
+            <option key={qt} value={qt}>
+              {tq.types[qt]}
             </option>
           ))}
         </select>
         <button type="button" className="lb-wf-btn" disabled={disabled} onClick={() => onPatch(addQuestion(handler, freeName("question", names), newType))}>
-          Add question
+          {tq.addQuestion}
         </button>
       </div>
     </section>

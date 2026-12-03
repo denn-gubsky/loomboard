@@ -4,6 +4,7 @@ import type { CanvasModel } from "./lib/model";
 import { formatDefinition, locateIn, parseDefinition, stateIndexAt, type ParseResult } from "./lib/teamJson";
 import { findingPath, type Finding } from "./lib/validate";
 import type { JsonDiagnostic } from "./TeamJsonView";
+import { useWorkflowI18n } from "./i18n";
 
 // Keeping the JSON view's text and the canvas's model one team (RFC DX).
 //
@@ -46,6 +47,7 @@ export function useJsonDraft(
   findings: readonly Finding[],
   active: boolean,
 ): JsonDraft {
+  const { t: wt } = useWorkflowI18n();
   const [text, setText] = useState("");
   const [parsed, setParsed] = useState<ParseResult>();
   const [pending, setPending] = useState(false);
@@ -59,7 +61,7 @@ export function useJsonDraft(
     if (!active || !model || model === fromText.current) return;
     const t = formatDefinition(viewDefinition(model));
     setText(t);
-    setParsed(parseDefinition(t));
+    setParsed(parseDefinition(t, wt));
     fromText.current = model;
   }, [model, active]);
 
@@ -68,7 +70,7 @@ export function useJsonDraft(
   const onTextChange = useCallback(
     (t: string) => {
       setText(t);
-      const r = parseDefinition(t);
+      const r = parseDefinition(t, wt);
       setParsed(r);
       clearTimeout(timer.current);
       if (!r.ok) {

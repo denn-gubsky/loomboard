@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { PALETTE_GROUPS, entriesInGroup, type PaletteEntry } from "./lib/palette";
+import { useWorkflowI18n } from "./i18n";
+import type { WorkflowMessages } from "./i18n/en";
 
 // The node palette — RFC CZ C12.
 //
@@ -36,6 +38,7 @@ function BindingPick({
   disabled?: boolean;
   onPlaceBinding?: PaletteProps["onPlaceBinding"];
 }) {
+  const { t } = useWorkflowI18n();
   const [open, setOpen] = useState(false);
   const [ref, setRef] = useState("");
   const [error, setError] = useState<string>();
@@ -45,12 +48,12 @@ function BindingPick({
       <button
         type="button"
         className="lb-wf-palette__item"
-        title={entry.hint}
+        title={entryHint(entry, t)}
         disabled={disabled || !onPlaceBinding}
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
       >
-        {entry.label}
+        {entryLabel(entry, t)}
       </button>
       {open && onPlaceBinding && (
         <form
@@ -67,15 +70,15 @@ function BindingPick({
         >
           <input
             className="lb-wf-input"
-            aria-label={`${entry.label} name`}
-            placeholder={kind === "document" ? "/path or id, #Heading" : "core_blocks, key:…, search:…"}
+            aria-label={t.palette.nameOf(entryLabel(entry, t))}
+            placeholder={kind === "document" ? t.palette.documentPlaceholder : t.palette.memoryPlaceholder}
             value={ref}
             onChange={(e) => setRef(e.target.value)}
             spellCheck={false}
             autoFocus
           />
           <button type="submit" className="lb-wf-btn" disabled={!ref.trim()}>
-            Place
+            {t.palette.place}
           </button>
           {error && <div className="lb-wf-finding lb-wf-finding--error">{error}</div>}
         </form>
@@ -85,6 +88,7 @@ function BindingPick({
 }
 
 export function Palette({ onPlace, disabled, onPlaceChannel, channelNames, onPlaceBinding }: PaletteProps) {
+  const { t } = useWorkflowI18n();
   const [picking, setPicking] = useState(false);
   const [name, setName] = useState("");
   const place = () => {
@@ -94,10 +98,10 @@ export function Palette({ onPlace, disabled, onPlaceChannel, channelNames, onPla
     setPicking(false);
   };
   return (
-    <aside className="lb-wf-palette" aria-label="Node palette">
+    <aside className="lb-wf-palette" aria-label={t.palette.label}>
       {PALETTE_GROUPS.map((group) => (
         <section key={group} className="lb-wf-palette__group">
-          <h3 className="lb-wf-palette__title">{group}</h3>
+          <h3 className="lb-wf-palette__title">{t.palette.groups[group]}</h3>
           {entriesInGroup(group).map((entry) =>
             entry.binding ? (
               <BindingPick key={entry.id} entry={entry} disabled={disabled} onPlaceBinding={onPlaceBinding} />
@@ -106,13 +110,13 @@ export function Palette({ onPlace, disabled, onPlaceChannel, channelNames, onPla
                 <button
                   type="button"
                   className="lb-wf-palette__item"
-                  title={entry.hint}
+                  title={entryHint(entry, t)}
                   disabled={disabled || !onPlaceChannel}
                   onClick={() => setPicking((p) => !p)}
                   aria-expanded={picking}
                 >
-                  {entry.label}
-                  <span className="lb-wf-palette__tag">referenced</span>
+                  {entryLabel(entry, t)}
+                  <span className="lb-wf-palette__tag">{t.palette.referenced}</span>
                 </button>
                 {picking && onPlaceChannel && (
                   <form
@@ -124,9 +128,9 @@ export function Palette({ onPlace, disabled, onPlaceChannel, channelNames, onPla
                   >
                     <input
                       className="lb-wf-input"
-                      aria-label="Channel name"
+                      aria-label={t.palette.channelName}
                       list="lb-wf-channel-names"
-                      placeholder="existing channel"
+                      placeholder={t.palette.existingChannel}
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       spellCheck={false}
@@ -138,7 +142,7 @@ export function Palette({ onPlace, disabled, onPlaceChannel, channelNames, onPla
                       ))}
                     </datalist>
                     <button type="submit" className="lb-wf-btn" disabled={!name.trim()}>
-                      Place
+                      {t.palette.place}
                     </button>
                   </form>
                 )}
@@ -147,21 +151,21 @@ export function Palette({ onPlace, disabled, onPlaceChannel, channelNames, onPla
               <div
                 key={entry.id}
                 className="lb-wf-palette__item lb-wf-palette__item--external"
-                title={entry.hint}
+                title={entryHint(entry, t)}
               >
-                {entry.label}
-                <span className="lb-wf-palette__tag">referenced</span>
+                {entryLabel(entry, t)}
+                <span className="lb-wf-palette__tag">{t.palette.referenced}</span>
               </div>
             ) : (
               <button
                 key={entry.id}
                 type="button"
                 className="lb-wf-palette__item"
-                title={entry.hint}
+                title={entryHint(entry, t)}
                 disabled={disabled}
                 onClick={() => onPlace(entry)}
               >
-                {entry.label}
+                {entryLabel(entry, t)}
               </button>
             ),
           )}
@@ -169,4 +173,14 @@ export function Palette({ onPlace, disabled, onPlaceChannel, channelNames, onPla
       ))}
     </aside>
   );
+}
+
+/** An entry's name and hint in the canvas's language; the palette's own
+ *  English where the pack gives none. */
+function entryLabel(entry: PaletteEntry, t: WorkflowMessages): string {
+  return t.palette.entries[entry.id]?.label ?? entry.label;
+}
+
+function entryHint(entry: PaletteEntry, t: WorkflowMessages): string {
+  return t.palette.entries[entry.id]?.hint ?? entry.hint;
 }

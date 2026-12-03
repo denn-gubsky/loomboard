@@ -15,6 +15,7 @@
 // Pure: no React, no network.
 
 import type { Json, JsonObject } from "./model";
+import { en, type WorkflowMessages } from "../i18n/en";
 
 /** A place in a definition: object keys and array indexes, outermost first. */
 export type JsonPath = readonly (string | number)[];
@@ -75,7 +76,8 @@ const NUMBER = /-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/y;
 
 /** Parse a definition's text. The root must be an object; a key repeated in
  *  one object is an error at its second occurrence. */
-export function parseDefinition(text: string): ParseResult {
+export function parseDefinition(text: string, t: WorkflowMessages = en): ParseResult {
+  const pm = t.json.parse;
   const offsets = new Map<string, number>();
   let i = 0;
 
@@ -89,7 +91,7 @@ export function parseDefinition(text: string): ParseResult {
   const fail = (message: string, at = i): never => {
     throw new ParseError(message, at);
   };
-  const describe = (at: number) => (at >= text.length ? "the end of the text" : `${JSON.stringify(text[at])}`);
+  const describe = (at: number) => (at >= text.length ? pm.end : `${JSON.stringify(text[at])}`);
 
   const str = (): string => {
     const start = i;
@@ -101,14 +103,14 @@ export function parseDefinition(text: string): ParseResult {
         try {
           return JSON.parse(text.slice(start, i)) as string;
         } catch {
-          return fail("invalid escape in a string", start);
+          return fail(pm.badEscape, start);
         }
       }
       if (c === 92) i += 2;
-      else if (c < 32) fail("a control character (such as a line break) inside a string must be escaped");
+      else if (c < 32) fail(pm.controlChar);
       else i++;
     }
-    return fail("a string is not closed", start);
+    return fail(pm.unclosed, start);
   };
 
   const value = (path: (string | number)[]): Json => {
@@ -127,7 +129,7 @@ export function parseDefinition(text: string): ParseResult {
       i += m[0].length;
       return Number(m[0]);
     }
-    return fail(`expected a value, found ${describe(i)}`);
+    return fail(pm.expectedValue(describe(i)));
   };
 
   const object = (path: (string | number)[]): JsonObject => {
@@ -138,13 +140,13 @@ export function parseDefinition(text: string): ParseResult {
     if (text[i] === "}") return i++, out;
     for (;;) {
       ws();
-      if (text[i] !== '"') fail(`expected a key in double quotes, found ${describe(i)}`);
+      if (text[i] !== '"') fail(pm.expectedKey(describe(i)));
       const keyAt = i;
       const key = str();
-      if (seen.has(key)) fail(`the key ${JSON.stringify(key)} appears twice in this object`, keyAt);
+      if (seen.has(key)) fail(pm.duplicateKey(JSON.stringify(key)), keyAt);
       seen.add(key);
       ws();
-      if (text[i] !== ":") fail(`expected ":" after the key ${JSON.stringify(key)}, found ${describe(i)}`);
+      if (text[i] !== ":") fail(pm.expectedColon(JSON.stringify(key), describe(i)));
       i++;
       const p = [...path, key];
       out[key] = value(p);
@@ -159,7 +161,7 @@ export function parseDefinition(text: string): ParseResult {
         continue;
       }
       if (text[i] === "}") return i++, out;
-      fail(`expected "," or "}" after a value, found ${describe(i)}`);
+      fail(pm.expectedObjectEnd(describe(i)));
     }
   };
 
@@ -178,17 +180,17 @@ export function parseDefinition(text: string): ParseResult {
         continue;
       }
       if (text[i] === "]") return i++, out;
-      fail(`expected "," or "]" after a value, found ${describe(i)}`);
+      fail(pm.expectedArrayEnd(describe(i)));
     }
   };
 
   try {
     ws();
-    if (text[i] !== "{") fail(i >= text.length ? "the text is empty — a team definition is a JSON object" : "a team definition must be a JSON object, starting with {");
+    if (text[i] !== "{") fail(i >= text.length ? pm.empty : pm.notObject);
     offsets.set("", i);
     const def = object([]);
     ws();
-    if (i < text.length) fail(`unexpected ${describe(i)} after the end of the definition`);
+    if (i < text.length) fail(pm.trailing(describe(i)));
     const positions = new Map<string, TextPosition>();
     for (const [p, off] of offsets) positions.set(p, positionAt(text, off));
     return { ok: true, def, positions };

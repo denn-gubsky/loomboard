@@ -1,19 +1,23 @@
 import { Handle, Position, type NodeProps } from "@xyflow/react";
 import { VARIABLE_HANDLE, type VariableFlowData } from "../lib/flow";
 import type { VariableSource } from "../lib/variables";
+import { useWorkflowI18n } from "../i18n";
+import { en, type WorkflowMessages } from "../i18n/en";
 
 // A team variable (RFC CZ "Data nodes"): a named value with a source, drawn
 // below the states. The face says where the value comes from — which is what
 // decides whether Start asks for it — and how many nodes read it.
 
-export function sourceLabel(s: VariableSource): string {
-  if (s.kind === "declared") return s.value ? `default: ${s.value}` : "default: (empty)";
-  if (s.kind === "start") return "from the start form";
-  if (s.kind === "set") return `set by ${s.state}`;
-  return `from ${s.state}${s.path ? ` · ${s.path}` : ""}`;
+export function sourceLabel(s: VariableSource, t: WorkflowMessages = en): string {
+  const v = t.node.variable;
+  if (s.kind === "declared") return s.value ? v.default(s.value) : v.defaultEmpty;
+  if (s.kind === "start") return v.fromStartForm;
+  if (s.kind === "set") return v.setBy(s.state);
+  return v.from(s.state, s.path || undefined);
 }
 
 export function VariableNode({ data, selected }: NodeProps) {
+  const { t } = useWorkflowI18n();
   const { view } = data as unknown as VariableFlowData;
   const readers = new Set(view.readers.map((r) => r.state)).size;
   const unset = view.sources.length === 0;
@@ -34,17 +38,17 @@ export function VariableNode({ data, selected }: NodeProps) {
         <span className="lb-wf-node__title" title={`\${var.${view.name}}`}>
           {`\${var.${view.name}}`}
         </span>
-        <span className="lb-wf-node__kind">variable</span>
+        <span className="lb-wf-node__kind">{t.node.variable.kind}</span>
       </div>
       <div className="lb-wf-node__body">
         {view.sources.map((s, i) => (
           <div key={i} className="lb-wf-node__meta">
-            {sourceLabel(s)}
+            {sourceLabel(s, t)}
           </div>
         ))}
-        {unset && <div className="lb-wf-finding lb-wf-finding--info">not set — expands to empty</div>}
+        {unset && <div className="lb-wf-finding lb-wf-finding--info">{t.node.variable.unset}</div>}
         <div className="lb-wf-node__meta">
-          read by {readers} node{readers === 1 ? "" : "s"}
+          {t.node.readBy(readers)}
         </div>
       </div>
       <Handle

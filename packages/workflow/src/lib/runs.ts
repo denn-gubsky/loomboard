@@ -1,3 +1,4 @@
+import { en, type WorkflowMessages } from "../i18n/en";
 // The Run as the canvas's data source (RFC CZ C13, M3).
 //
 // A walk is a run, and every run it starts carries `parent_context.walk_id`
@@ -172,23 +173,22 @@ export function rowPhase(r: WalkRunRow): RowPhase {
  *  for it: a channel name, an interruption kind, or the child run ids,
  *  comma-separated (loomcycle 1.105, a run that ended its turn with
  *  background sub-agents still running). */
-export function waitingNote(r: WalkRunRow): string | undefined {
+export function waitingNote(r: WalkRunRow, t: WorkflowMessages = en): string | undefined {
+  const w = t.runs.waiting;
   if (rowPhase(r) !== "waiting") return undefined;
   const on = (r.awaitedOn ?? "").trim();
   switch (r.awaited) {
     case "children": {
       const ids = on.split(",").map((id) => id.trim()).filter(Boolean);
-      if (!ids.length) return "waiting for its background sub-agents to finish";
-      const shown = ids.slice(0, 3).join(", ");
-      const more = ids.length > 3 ? `, and ${ids.length - 3} more` : "";
-      return `waiting for ${ids.length} background ${ids.length === 1 ? "sub-agent" : "sub-agents"} to finish: ${shown}${more}`;
+      if (!ids.length) return w.subAgents;
+      return w.someSubAgents(ids.length, ids.slice(0, 3).join(", "), Math.max(0, ids.length - 3));
     }
     case "channel":
-      return on ? `waiting for a message on channel ${on}` : "waiting for a channel message";
+      return on ? w.channelOf(on) : w.channel;
     case "interrupted":
-      return on ? `waiting for an answer to its question (${on})` : "waiting for an answer to its question";
+      return on ? w.answerTo(on) : w.answer;
     case "input":
-      return "waiting for the operator's next message";
+      return w.operator;
     default:
       return undefined;
   }
@@ -231,15 +231,16 @@ export function statePulses(view: WalkView): Map<string, StatePulse> {
 
 /** The one-line face for a state, e.g. "3/8 done · 1 held · 4 running".
  *  Empty when the state has started nothing yet. */
-export function pulseLabel(p?: StatePulse): string {
+export function pulseLabel(p?: StatePulse, t: WorkflowMessages = en): string {
   if (!p || !p.total) return "";
-  const parts = [`${p.completed}/${p.total} done`];
-  if (p.held) parts.push(`${p.held} held`);
-  if (p.waiting) parts.push(`${p.waiting} waiting`);
-  if (p.running) parts.push(`${p.running} running`);
-  if (p.failed) parts.push(`${p.failed} failed`);
-  if (p.rejected) parts.push(`${p.rejected} rejected`);
-  if (p.cancelled) parts.push(`${p.cancelled} cancelled`);
+  const n = t.node.pulse;
+  const parts = [n.done(p.completed, p.total)];
+  if (p.held) parts.push(n.held(p.held));
+  if (p.waiting) parts.push(n.waiting(p.waiting));
+  if (p.running) parts.push(n.running(p.running));
+  if (p.failed) parts.push(n.failed(p.failed));
+  if (p.rejected) parts.push(n.rejected(p.rejected));
+  if (p.cancelled) parts.push(n.cancelled(p.cancelled));
   return parts.join(" · ");
 }
 

@@ -102,6 +102,8 @@ import { AnswerView, DecisionLab, type DecisionLabSeed } from "./DecisionLab";
 import { newStartKey, startAttempt, startPrint, type StartAttempt } from "./lib/startKey";
 import { checkSummary, unlistedIssues } from "./lib/check";
 import type { ChannelInfo, DecisionModelInfo, ReleaseOutcome, TeamCheck, WalkDecision, WorkflowCanvasProps } from "./types";
+import { WorkflowLocaleProvider, useWorkflowI18n } from "./i18n";
+import { rich } from "./i18n/rich";
 
 /** No decisions, as one stable value: a fresh [] would rebuild every node. */
 const NO_DECISIONS: readonly WalkDecision[] = [];
@@ -121,6 +123,7 @@ function WorkflowCanvasInner({
   renderRunChat,
   onOpenDocument,
 }: WorkflowCanvasProps) {
+  const { t } = useWorkflowI18n();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   // The team being edited: loaded, checked and saved by useTeamDocument. The
   // canvas is a view over it (RFC DX).
@@ -355,11 +358,11 @@ function WorkflowCanvasInner({
       const own = localRef(view.channel);
       let call: Promise<ReleaseOutcome>;
       if (own !== undefined) {
-        if (!dataLayer.releaseTeamChannel || !teamNameNow) throw new Error("this team's own channels cannot be released from here");
+        if (!dataLayer.releaseTeamChannel || !teamNameNow) throw new Error(t.canvas.cannotReleaseOwn);
         call = dataLayer.releaseTeamChannel(teamNameNow, own, { count });
       } else {
         const scope = view.info?.scope;
-        if (!dataLayer.releaseChannel || !scope) throw new Error("this channel's scope is not known, so it cannot be released from here");
+        if (!dataLayer.releaseChannel || !scope) throw new Error(t.canvas.cannotReleaseScope);
         call = dataLayer.releaseChannel(view.channel, { scope, count });
       }
       // Read the counts again whatever happened: a refusal may mean they moved.
@@ -434,14 +437,14 @@ function WorkflowCanvasInner({
         Record<string, JsonObject>
       >,
       onAdd: (kind: LocalKind, name: string) => {
-        const why = model ? localNameError(model, kind, name) : "no team loaded";
+        const why = model ? localNameError(model, kind, name) : t.canvas.noTeamLoaded;
         if (!why) setModel((m) => (m ? addLocal(m, kind, name) : m));
         return why;
       },
       onSet: (kind: LocalKind, name: string, body: JsonObject) => setModel((m) => (m ? setLocal(m, kind, name, body) : m)),
       onRemove: (kind: LocalKind, name: string) => setModel((m) => (m ? removeLocal(m, kind, name) : m)),
       onRename: (kind: LocalKind, from: string, to: string) => {
-        const why = model ? localNameError(model, kind, to) : "no team loaded";
+        const why = model ? localNameError(model, kind, to) : t.canvas.noTeamLoaded;
         if (!why) setModel((m) => (m ? renameLocal(m, kind, from, to) : m));
         return why;
       },
@@ -494,9 +497,9 @@ function WorkflowCanvasInner({
       model
         ? [
             // A Starter's runs are its agent's: counted on the agent node.
-            ...toFlowNodes(model, findings, selectedId, measured).map((n) =>
+            ...toFlowNodes(model, findings, selectedId, measured, t).map((n) =>
               pulses?.has(n.id) && !dispatchesAgent(n.data.node)
-                ? { ...n, data: { ...n.data, pulse: pulseLabel(pulses.get(n.id)), held: pulses.get(n.id)!.held } }
+                ? { ...n, data: { ...n.data, pulse: pulseLabel(pulses.get(n.id), t), held: pulses.get(n.id)!.held } }
                 : n.id === endedAt && result
                   ? { ...n, data: { ...n.data, result: result.items } }
                   : plan && n.id === plan.input
@@ -517,7 +520,7 @@ function WorkflowCanvasInner({
                       ...n.data,
                       ...(p ? { progress: p, current: p === "active" } : {}),
                       ...(lines ? { lines } : {}),
-                      ...(last ? { decided: decisionFace(last, route) } : {}),
+                      ...(last ? { decided: decisionFace(last, route, t) } : {}),
                     },
                   }
                 : n;
@@ -531,7 +534,7 @@ function WorkflowCanvasInner({
                     ...n,
                     data: {
                       ...n.data,
-                      ...(pulses?.has(state) ? { pulse: pulseLabel(pulses.get(state)), held: pulses.get(state)!.held } : {}),
+                      ...(pulses?.has(state) ? { pulse: pulseLabel(pulses.get(state), t), held: pulses.get(state)!.held } : {}),
                       ...(p ? { progress: p } : {}),
                       ...(lines ? { lines } : {}),
                     },
@@ -756,7 +759,7 @@ function WorkflowCanvasInner({
   // it cannot be placed, for the palette to show.
   const onPlaceBinding = useCallback(
     (kind: "document" | "memory", ref: string) => {
-      const why = bindingRefError(kind, ref);
+      const why = bindingRefError(kind, ref, t);
       if (why || !editable) return why;
       setModel((m) => (m ? placeBinding(m, bindingNodes(m), kind, ref).model : m));
       setSelectedId(bindingNodeId({ kind, ref: ref.trim() }));
@@ -809,7 +812,7 @@ function WorkflowCanvasInner({
   const applyLabQuestions = useCallback(
     (nodeId: string, questions: JsonObject) => {
       setModel((m) => (m ? { ...m, nodes: m.nodes.map((n) => (n.id === nodeId && n.kind === "decision" ? patchHandler(n, { questions }) : n)) } : m));
-      setStatus(`The lab's questions were written to ${nodeId}. Nothing is saved yet.`);
+      setStatus(t.canvas.labWritten(nodeId));
     },
     [setModel],
   );
@@ -894,7 +897,7 @@ function WorkflowCanvasInner({
         // The Input node is the walk's ENTRY, wired into the old one — placed
         // loose it was unreachable and a dead end (RFC CZ "The Input node").
         const placed = placeInput(model, raw, [...channelViews, ...agentViews].map((v) => v.position));
-        if (placed.existing) setStatus("This team already starts with its Input node.");
+        if (placed.existing) setStatus(t.canvas.inputExists);
         else setModel(placed.model);
         setSelectedId(placed.id);
         return;
@@ -950,11 +953,10 @@ function WorkflowCanvasInner({
       }
       // Saving puts the version in force. When it could not, say that the
       // version exists and the team still runs the one before it.
-      setStatus(r.active ? `Saved version ${r.saved.version}. It is now the team's active version.` : `Saved version ${r.saved.version}.`);
+      setStatus(r.active ? t.canvas.savedActive(r.saved.version) : t.canvas.saved(r.saved.version));
       if (r.active === false) {
         setError(
-          `Version ${r.saved.version} is saved, but it could not be made the team's active version: ${r.activeError ?? "unknown error"}. ` +
-            "The team still runs the version before it.",
+          t.canvas.notActivated(r.saved.version, r.activeError ?? t.canvas.unknownError),
         );
       }
       onSaved?.(r.saved);
@@ -1009,7 +1011,7 @@ function WorkflowCanvasInner({
         }
         setDialog(null);
         setError(undefined);
-        setStatus(`Created team ${r.saved.name}.`);
+        setStatus(t.canvas.created(r.saved.name));
         onSaved?.(r.saved);
       } finally {
         setBusy(false);
@@ -1028,7 +1030,7 @@ function WorkflowCanvasInner({
       setSelectedId(null);
       setDialog(null);
       setError(undefined);
-      setStatus("Imported. Nothing is saved yet.");
+      setStatus(t.canvas.imported);
     },
     [setModel],
   );
@@ -1042,9 +1044,9 @@ function WorkflowCanvasInner({
     if (fileMenu.current) fileMenu.current.open = false;
     try {
       await navigator.clipboard.writeText(exportText());
-      setStatus("Copied the definition.");
+      setStatus(t.canvas.copied);
     } catch (e) {
-      setError(`Could not copy: ${msg(e)}`);
+      setError(t.canvas.copyFailed(msg(e)));
     }
   };
 
@@ -1067,7 +1069,7 @@ function WorkflowCanvasInner({
     if (!model || !dataLayer.runTeamDetached || !canStart(session)) return;
     const name = doc.name;
     if (!name) {
-      setError("No team loaded.");
+      setError(t.canvas.noTeamLoadedTitle);
       return;
     }
     setBusy(true);
@@ -1089,8 +1091,7 @@ function WorkflowCanvasInner({
         // no handle. Refusing is the honest outcome: every live surface in Run
         // mode addresses that run id, so without one there is nothing to show.
         setError(
-          "This runtime started the walk without returning a run id, so it cannot be " +
-            "monitored or stopped. It needs loomcycle #1206 or newer.",
+          t.canvas.noRunId,
         );
         return;
       }
@@ -1099,11 +1100,11 @@ function WorkflowCanvasInner({
       dispatchSession({ t: "start", runId: started.run_id, debug: false });
       setStartOpen(false);
       if (started.deduplicated) {
-        setStatus("This walk had already been started by the earlier attempt; it was not started again.");
+        setStatus(t.canvas.alreadyStarted);
       }
     } catch (e) {
-      if (form) setStartError(`Could not start: ${msg(e)}`);
-      else setError(`Could not start the run: ${msg(e)}`);
+      if (form) setStartError(t.canvas.startFailed(msg(e)));
+      else setError(t.canvas.runStartFailed(msg(e)));
     } finally {
       setBusy(false);
     }
@@ -1116,7 +1117,7 @@ function WorkflowCanvasInner({
     setStatus(undefined);
   }, []);
 
-  const abort = abortAvailability(session, !!dataLayer.cancelWalk);
+  const abort = abortAvailability(session, !!dataLayer.cancelWalk, t);
 
   // The session ends only on the runtime's answer. Ending it locally first
   // would show "aborted" over a walk that is still spending tokens whenever
@@ -1130,7 +1131,7 @@ function WorkflowCanvasInner({
       const { stopped } = await dataLayer.cancelWalk(runId, "aborted from the team canvas");
       if (stopped) {
         dispatchSession({ t: "ended", status: "aborted" });
-        setStatus(`Aborted ${runId}.`);
+        setStatus(t.canvas.aborted(runId));
       } else {
         // Nothing in flight: it ended on its own before the cancel arrived,
         // and this surface did not see how.
@@ -1138,7 +1139,7 @@ function WorkflowCanvasInner({
         setStatus(`${runId} had already ended; nothing was stopped.`);
       }
     } catch (e) {
-      setError(`Could not stop the walk — it is still running: ${msg(e)}`);
+      setError(t.canvas.stopFailed(msg(e)));
     } finally {
       setBusy(false);
     }
@@ -1161,27 +1162,27 @@ function WorkflowCanvasInner({
       data-theme={theme}
     >
       <div className="lb-wf-toolbar">
-        <strong className="lb-wf-toolbar__name">{doc.name ?? (template !== undefined && model ? "New team" : "—")}</strong>
+        <strong className="lb-wf-toolbar__name">{doc.name ?? (template !== undefined && model ? t.teamFile.newTeam : "—")}</strong>
         {/* Shown while the JSON has an error too, disabled: "Save is off" is
             information the operator needs (decision 4). */}
         {!readonly && teamEditable && (
           <>
             <button className="lb-wf-btn" onClick={relayout} disabled={!model || !editable}>
-              Auto-layout
+              {t.canvas.autoLayout}
             </button>
             {doc.name ? (
               <button
                 className="lb-wf-btn lb-wf-btn--primary"
                 onClick={save}
                 disabled={!saveable}
-                title="Saves a new version and makes it the team's active one: what a run, a schedule or a publish will use from now on."
+                title={t.canvas.saveTitle}
               >
-                {busy ? "Saving…" : "Save new version"}
+                {busy ? t.canvas.saving : t.canvas.saveNew}
               </button>
             ) : (
               // A team that is not stored yet has no version to add to.
               <button className="lb-wf-btn lb-wf-btn--primary" onClick={() => openDialog("saveAs")} disabled={!saveable}>
-                Create team…
+                {t.canvas.createTeam}
               </button>
             )}
           </>
@@ -1194,9 +1195,9 @@ function WorkflowCanvasInner({
             // Not while the JSON has an error or an unapplied edit: the check
             // would be about something other than what is on screen.
             disabled={!model || busy || !!jsonDraft.error || jsonDraft.pending}
-            title="Ask the runtime what a save of this team would meet. Nothing is saved."
+            title={t.canvas.checkTitle}
           >
-            Check
+            {t.canvas.check.button}
           </button>
         )}
 
@@ -1205,31 +1206,31 @@ function WorkflowCanvasInner({
             className="lb-wf-btn"
             aria-pressed={labOpen}
             onClick={() => (labOpen ? setLabOpen(false) : openLab())}
-            title="Try a decision's questions against a decision model. Each Ask is a real, metered call."
+            title={t.canvas.labTitle}
           >
-            Decision lab
+            {t.canvas.lab}
           </button>
         )}
 
         {model && (
           <details className="lb-wf-menu" ref={fileMenu}>
-            <summary className="lb-wf-btn">Team file</summary>
+            <summary className="lb-wf-btn">{t.canvas.teamFile}</summary>
             <div className="lb-wf-menu__items">
               {!readonly && doc.name && (
                 <button type="button" className="lb-wf-btn" onClick={() => openDialog("saveAs")} disabled={!saveable}>
-                  Save as new team…
+                  {t.canvas.saveAs}
                 </button>
               )}
               {!readonly && (
                 <button type="button" className="lb-wf-btn" onClick={() => openDialog("import")} disabled={!editable}>
-                  Import…
+                  {t.canvas.import}
                 </button>
               )}
               <button type="button" className="lb-wf-btn" onClick={() => void copyJson()} disabled={!!jsonDraft.error}>
-                Copy JSON
+                {t.canvas.copyJson}
               </button>
               <button type="button" className="lb-wf-btn" onClick={downloadJson} disabled={!!jsonDraft.error}>
-                Download .json
+                {t.canvas.downloadJson}
               </button>
             </div>
           </details>
@@ -1243,27 +1244,27 @@ function WorkflowCanvasInner({
             disabled={!model || busy || errorCount > 0 || !doc.name}
             title={
               !doc.name
-                ? "Create the team first — a walk runs a saved version."
+                ? t.canvas.runNeedsTeam
                 : errorCount > 0
-                  ? "Fix the validation problems first — the runtime would refuse this definition."
-                  : "Start this version, detached"
+                  ? t.canvas.runNeedsValid
+                  : t.canvas.runTitle
             }
           >
-            Run
+            {t.canvas.run}
           </button>
         )}
 
         {isLive(session) &&
           (abort.available ? (
             <button className="lb-wf-btn" onClick={abortWalk} disabled={busy}>
-              Abort
+              {t.canvas.abort}
             </button>
           ) : (
             // Shown-and-disabled rather than hidden: "why can I not stop this"
             // is the question an operator will actually have, and the tooltip
             // is the answer.
             <button className="lb-wf-btn" disabled title={abort.reason}>
-              Abort
+              {t.canvas.abort}
             </button>
           ))}
 
@@ -1271,9 +1272,9 @@ function WorkflowCanvasInner({
           <button
             className="lb-wf-btn"
             onClick={() => setComposing((c) => !c)}
-            title={`Publish a message to ${entryChannel} — the entry Starter reads it`}
+            title={t.canvas.publishTitle(entryChannel)}
           >
-            {composing ? "Hide publish" : "Publish\u2026"}
+            {composing ? t.canvas.hidePublish : t.canvas.publish}
           </button>
         )}
 
@@ -1281,9 +1282,9 @@ function WorkflowCanvasInner({
           <button
             className="lb-wf-btn"
             onClick={backToEdit}
-            title="Discards the run trace and reloads the active version."
+            title={t.canvas.backTitle}
           >
-            Back to Edit
+            {t.canvas.back}
           </button>
         )}
 
@@ -1293,19 +1294,19 @@ function WorkflowCanvasInner({
             checked={showTransitions}
             onChange={(e) => setShowTransitions(e.target.checked)}
           />
-          Transitions
+          {t.canvas.transitions}
         </label>
 
-        <div className="lb-wf-views" role="group" aria-label="View">
+        <div className="lb-wf-views" role="group" aria-label={t.canvas.view}>
           {(["canvas", "json", "split"] as const).map((v) => (
             <button key={v} type="button" className="lb-wf-btn" aria-pressed={view === v} onClick={() => setView(v)}>
-              {v === "canvas" ? "Canvas" : v === "json" ? "JSON" : "Split"}
+              {v === "canvas" ? t.canvas.views.canvas : v === "json" ? t.canvas.views.json : t.canvas.views.split}
             </button>
           ))}
         </div>
 
         <span className="lb-wf-toolbar__spacer" />
-        <span className={`lb-wf-phase lb-wf-phase--${session.phase}`}>{statusLabel(session)}</span>
+        <span className={`lb-wf-phase lb-wf-phase--${session.phase}`}>{statusLabel(session, t)}</span>
         {/* The walk's id follows the session, not a one-shot notice: a notice
             set at start said "Running" long after the walk had failed. */}
         {session.runId && (
@@ -1315,7 +1316,7 @@ function WorkflowCanvasInner({
         )}
         {errorCount > 0 && (
           <span className="lb-wf-badge lb-wf-badge--error">
-            {errorCount} {errorCount === 1 ? "problem" : "problems"}
+            {t.canvas.problems(errorCount)}
           </span>
         )}
         {status && <span className="lb-wf-badge lb-wf-badge--ok">{status}</span>}
@@ -1343,9 +1344,9 @@ function WorkflowCanvasInner({
           busy={busy}
           blocked={
             unsaved
-              ? "Save a new version first — Start runs the saved version, which is not what is on screen."
+              ? t.canvas.startNeedsSave
               : !canRun
-                ? "A walk is already on screen. Go back to Edit to start another."
+                ? t.canvas.startNeedsEdit
                 : undefined
           }
           error={startError}
@@ -1412,7 +1413,7 @@ function WorkflowCanvasInner({
             <MiniMap
               pannable
               zoomable
-              ariaLabel="Workflow overview"
+              ariaLabel={t.canvas.overview}
               // nodeClassName rather than nodeColor: the minimap's node fills
               // then live in styles.css alongside every other colour, so they
               // follow the theme instead of needing a palette hardcoded here
@@ -1491,7 +1492,7 @@ function WorkflowCanvasInner({
                 <>
                   {renderRunChat && rowsForState(walk, selected.id).length > 0 && (
                     <button type="button" className="lb-wf-btn" onClick={() => setSideTab("chat")}>
-                      Conversation
+                      {t.canvas.conversation}
                     </button>
                   )}
                   <RunsPanel
@@ -1545,20 +1546,19 @@ function WorkflowCanvasInner({
         )}
 
         {check && (
-          <div className={`lb-wf-check lb-wf-check--${checkSummary(check).tone}`} role="status" data-testid="runtime-check">
-            <strong>Runtime check.</strong> {checkSummary(check).text}
+          <div className={`lb-wf-check lb-wf-check--${checkSummary(check, t).tone}`} role="status" data-testid="runtime-check">
+            <strong>{t.canvas.check.title}</strong> {checkSummary(check, t).text}
             {runtime.alsoListed > 0 && (
               <span className="lb-wf-team__hint">
                 {" "}
-                {runtime.alsoListed === (check.issues ?? []).length ? "All" : runtime.alsoListed} of them{" "}
-                {runtime.alsoListed === 1 ? "is" : "are"} in the canvas's own list below.
+                {t.canvas.check.alsoListed(runtime.alsoListed, runtime.alsoListed === (check.issues ?? []).length)}
               </span>
             )}
             {runtimeFindings.length > 0 && (
               <ul className="lb-wf-findings">
                 {runtimeFindings.map((f, i) => (
                   <li key={i} className={`lb-wf-finding lb-wf-finding--${f.level}`}>
-                    <button type="button" className="lb-wf-finding__go" title="Show where this is" onClick={() => showFinding(f)}>
+                    <button type="button" className="lb-wf-finding__go" title={t.canvas.showWhere} onClick={() => showFinding(f)}>
                       {f.message}
                     </button>
                   </li>
@@ -1572,7 +1572,7 @@ function WorkflowCanvasInner({
           <ul className="lb-wf-findings">
             {findings.map((f, i) => (
               <li key={i} className={`lb-wf-finding lb-wf-finding--${f.level}`}>
-                <button type="button" className="lb-wf-finding__go" title="Show where this is" onClick={() => showFinding(f)}>
+                <button type="button" className="lb-wf-finding__go" title={t.canvas.showWhere} onClick={() => showFinding(f)}>
                   {f.message}
                 </button>
               </li>
@@ -1589,18 +1589,22 @@ function WorkflowCanvasInner({
  *  loomcycle 1.110, or a host that does not read them) it says which way the
  *  walk went, as far as the states it reached tell. */
 function DecisionWalkNote({ visits, taken }: { visits: readonly WalkDecision[]; taken?: { on: string; to: string; answer?: string } }) {
+  const { t } = useWorkflowI18n();
   return (
     <div className="lb-wf-team__hint" data-testid="decision-walk-note">
-      <p>A decision node starts no run: the walk asks a decision model itself.</p>
+      <p>{t.canvas.decision.startsNoRun}</p>
       {visits.map((d) => (
-        <section key={d.visit} className="lb-wf-lab__answer" aria-label={`Visit ${d.visit}`} data-testid={`decision-visit-${d.visit}`}>
+        <section key={d.visit} className="lb-wf-lab__answer" aria-label={t.canvas.decision.visit(d.visit)} data-testid={`decision-visit-${d.visit}`}>
           <p>
-            {visits.length > 1 ? `Visit ${d.visit}: the` : "The"} walk took <code>{d.edge}</code> to <code>{d.next}</code>.
+            {rich(visits.length > 1 ? t.canvas.decision.tookVisit(d.visit) : t.canvas.decision.took, {
+              edge: <code>{d.edge}</code>,
+              next: <code>{d.next}</code>,
+            })}
           </p>
           <p>
-            {d.answer.model ?? "the default model"}
+            {d.answer.model ?? t.canvas.decision.defaultModel}
             {d.answer.served_model ? ` (${d.answer.served_model})` : ""}
-            {d.answer.usage ? ` · ${d.answer.usage.input_tokens ?? 0} tokens in, ${d.answer.usage.output_tokens ?? 0} out` : ""}
+            {d.answer.usage ? ` · ${t.canvas.decision.usage(d.answer.usage.input_tokens ?? 0, d.answer.usage.output_tokens ?? 0)}` : ""}
           </p>
           {answerRows(d.answer).map((r) => (
             <AnswerView key={r.question} row={r} />
@@ -1608,22 +1612,22 @@ function DecisionWalkNote({ visits, taken }: { visits: readonly WalkDecision[]; 
         </section>
       ))}
       {visits.length > 0 && (
-        <p>The probabilities are the model's judgement and are not calibrated: compare the options within one answer.</p>
+        <p>{t.canvas.decision.notCalibrated}</p>
       )}
       {!visits.length && taken && (
         <p>
           {taken.answer !== undefined ? (
             <>
-              It answered <code>{taken.answer}</code>: the walk went on to <code>{taken.to}</code>.
+              {rich(t.canvas.decision.answered, { answer: <code>{taken.answer}</code>, to: <code>{taken.to}</code> })}
             </>
           ) : (
             <>
-              The walk went on to <code>{taken.to}</code> by its <code>{taken.on}</code> transition.
+              {rich(t.canvas.decision.wentOn, { to: <code>{taken.to}</code>, on: <code>{taken.on}</code> })}
             </>
           )}
         </p>
       )}
-      {!visits.length && <p>This walk has recorded no answer for this node.</p>}
+      {!visits.length && <p>{t.canvas.decision.noAnswer}</p>}
     </div>
   );
 }
@@ -1637,8 +1641,10 @@ function progressOf(p: WalkProgress | undefined, id: string): "active" | "passed
 
 export function WorkflowCanvas(props: WorkflowCanvasProps) {
   return (
-    <ReactFlowProvider>
-      <WorkflowCanvasInner {...props} />
-    </ReactFlowProvider>
+    <WorkflowLocaleProvider locale={props.locale} messages={props.messages}>
+      <ReactFlowProvider>
+        <WorkflowCanvasInner {...props} />
+      </ReactFlowProvider>
+    </WorkflowLocaleProvider>
   );
 }

@@ -5,6 +5,7 @@ import { answerRows, percent, scoreText, type AnswerRow } from "./lib/decisionAn
 import type { JsonObject } from "./lib/model";
 import { parseDefinition } from "./lib/teamJson";
 import type { DecisionCallAnswer, DecisionModelInfo, WorkflowDataLayer } from "./types";
+import { useWorkflowI18n } from "./i18n";
 
 // The Decision lab (RFC EE item 1): try a decision's questions against a
 // decision model before they go into a team.
@@ -43,6 +44,7 @@ const START_STATE = '{\n  "ticket": "My invoice for March was charged twice and 
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export function DecisionLab({ decide, listDecisionModels, seed, onApply, onClose }: DecisionLabProps) {
+  const { t } = useWorkflowI18n();
   const [questions, setQuestions] = useState<JsonObject>(() => (seed?.questions && Object.keys(seed.questions).length ? seed.questions : START_QUESTIONS));
   // A node's `about` holds placeholders the walk fills ({{thread.output}},
   // ${var.*}); here they are literal text, for the operator to replace with a
@@ -70,8 +72,8 @@ export function DecisionLab({ decide, listDecisionModels, seed, onApply, onClose
   }, [listDecisionModels]);
 
   const chosen = models?.find((m) => m.name === model) ?? models?.find((m) => m.default);
-  const parsed = useMemo(() => parseDefinition(stateText), [stateText]);
-  const stateError = parsed.ok ? undefined : `Line ${parsed.position.line}, column ${parsed.position.column}: ${parsed.message}`;
+  const parsed = useMemo(() => parseDefinition(stateText, t), [stateText, t]);
+  const stateError = parsed.ok ? undefined : t.teamFile.at(parsed.position.line, parsed.position.column, parsed.message);
   // Held to the chosen model's own limits, which a team's save is not: here
   // the call is about to be made.
   const faults = questionFaults(questions, chosen?.limits ?? ANY_MODEL);
@@ -105,28 +107,27 @@ export function DecisionLab({ decide, listDecisionModels, seed, onApply, onClose
       await navigator.clipboard.writeText(JSON.stringify(questions, null, 2));
       setCopied(true);
     } catch (e) {
-      setError(`Could not copy: ${msg(e)}`);
+      setError(t.canvas.copyFailed(msg(e)));
     }
   };
 
   return (
-    <aside className="lb-wf-inspector lb-wf-lab" aria-label="Decision lab">
+    <aside className="lb-wf-inspector lb-wf-lab" aria-label={t.canvas.lab}>
       <header className="lb-wf-lab__head">
-        <strong>Decision lab</strong>
+        <strong>{t.canvas.lab}</strong>
         <span className="lb-wf-toolbar__spacer" />
         <button type="button" className="lb-wf-btn" onClick={onClose}>
-          Close
+          {t.teamFile.close}
         </button>
       </header>
       <p className="lb-wf-team__hint">
-        Try questions against a decision model. Each Ask is a real call, charged to you and counted against your token
-        budget. Nothing here is saved.
+        {t.lab.hint}
       </p>
 
       <label className="lb-wf-field">
-        <span className="lb-wf-field__label">Model</span>
-        <select className="lb-wf-input" aria-label="Decision model" value={model} onChange={(e) => setModel(e.target.value)}>
-          <option value="">{models?.find((m) => m.default) ? `default (${models.find((m) => m.default)!.name})` : "default"}</option>
+        <span className="lb-wf-field__label">{t.lab.model}</span>
+        <select className="lb-wf-input" aria-label={t.lab.decisionModel} value={model} onChange={(e) => setModel(e.target.value)}>
+          <option value="">{models?.find((m) => m.default) ? `${t.ownEditor.default} (${models.find((m) => m.default)!.name})` : t.ownEditor.default}</option>
           {(models ?? []).map((m) => (
             <option key={m.name} value={m.name}>
               {m.name}
@@ -137,10 +138,10 @@ export function DecisionLab({ decide, listDecisionModels, seed, onApply, onClose
       </label>
 
       <label className="lb-wf-field">
-        <span className="lb-wf-field__label">About — the JSON object the questions are asked about</span>
+        <span className="lb-wf-field__label">{t.lab.about}</span>
         <textarea
           className="lb-wf-input lb-wf-lab__state"
-          aria-label="What the questions are about (JSON)"
+          aria-label={t.lab.aboutLabel}
           rows={6}
           spellCheck={false}
           value={stateText}
@@ -153,10 +154,10 @@ export function DecisionLab({ decide, listDecisionModels, seed, onApply, onClose
 
       <div className="lb-wf-lab__actions">
         <button type="button" className="lb-wf-btn lb-wf-btn--primary" onClick={() => void ask()} disabled={busy || !parsed.ok || faults.length > 0}>
-          {busy ? "Asking…" : "Ask"}
+          {busy ? t.lab.asking : t.lab.ask}
         </button>
         <button type="button" className="lb-wf-btn" onClick={() => void copy()}>
-          {copied ? "Copied" : "Copy questions"}
+          {copied ? t.lab.copied : t.lab.copy}
         </button>
         {onApply && seed?.nodeId && (
           <button
@@ -164,9 +165,9 @@ export function DecisionLab({ decide, listDecisionModels, seed, onApply, onClose
             className="lb-wf-btn"
             onClick={() => onApply(questions)}
             disabled={faults.length > 0}
-            title="Replaces that node's questions with these. The node's route, about and captures are left as they are."
+            title={t.lab.useOnTitle}
           >
-            Use on {seed.nodeId}
+            {t.lab.useOn(seed.nodeId)}
           </button>
         )}
       </div>
@@ -178,20 +179,19 @@ export function DecisionLab({ decide, listDecisionModels, seed, onApply, onClose
       )}
 
       {answer && (
-        <section className="lb-wf-lab__answer" aria-label="Answer" data-stale={stale || undefined}>
-          <h3 className="lb-wf-team__title">Answer</h3>
-          {stale && <p className="lb-wf-finding lb-wf-finding--info">Asked before the last edit. Ask again to see what these questions get.</p>}
+        <section className="lb-wf-lab__answer" aria-label={t.lab.answer} data-stale={stale || undefined}>
+          <h3 className="lb-wf-team__title">{t.lab.answer}</h3>
+          {stale && <p className="lb-wf-finding lb-wf-finding--info">{t.lab.stale}</p>}
           <p className="lb-wf-team__hint">
-            {answer.model ?? "the default model"}
+            {answer.model ?? t.canvas.decision.defaultModel}
             {answer.served_model ? ` (${answer.served_model})` : ""}
-            {answer.usage ? ` · ${answer.usage.input_tokens ?? 0} tokens in, ${answer.usage.output_tokens ?? 0} out` : ""}
+            {answer.usage ? ` · ${t.canvas.decision.usage(answer.usage.input_tokens ?? 0, answer.usage.output_tokens ?? 0)}` : ""}
           </p>
           {answerRows(answer).map((r) => (
             <AnswerView key={r.question} row={r} />
           ))}
           <p className="lb-wf-team__hint">
-            The probabilities are the model's judgement and are not calibrated: compare the options within one answer, and
-            do not treat a fixed threshold as a guarantee.
+            {t.lab.notCalibrated}
           </p>
         </section>
       )}
@@ -209,6 +209,7 @@ function Bar({ p }: { p: number }) {
 
 /** One question's answer: what was picked, and every probability behind it. */
 export function AnswerView({ row }: { row: AnswerRow }) {
+  const { t } = useWorkflowI18n();
   return (
     <div className="lb-wf-lab__row" data-testid={`answer-${row.question}`}>
       <code>{row.question}</code>
@@ -232,12 +233,12 @@ export function AnswerView({ row }: { row: AnswerRow }) {
         <>
           <span>
             {" "}
-            → yes {percent(row.yes)}
+            → {t.node.yes} {percent(row.yes)}
           </span>
           <ul>
             <li>
               <Bar p={row.yes} />
-              yes {percent(row.yes)} · no {percent(1 - row.yes)}
+              {t.node.yes} {percent(row.yes)} · {t.node.no} {percent(1 - row.yes)}
             </li>
           </ul>
         </>

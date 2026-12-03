@@ -1,3 +1,4 @@
+import { en, type WorkflowMessages } from "../i18n/en";
 // The canvas session machine: which mode the surface is in, and what that
 // makes possible. RFC CZ decision C5.
 //
@@ -128,27 +129,28 @@ export type Availability = { available: true } | { available: false; reason: str
  *  `hostCanCancel` is whether the host wired the cancel at all. Without it the
  *  button is still shown, disabled with this reason, because "why can I not
  *  stop this" is the question an operator will actually have. */
-export function abortAvailability(s: SessionState, hostCanCancel: boolean): Availability {
-  if (!isLive(s)) return { available: false, reason: "No walk is running." };
+export function abortAvailability(s: SessionState, hostCanCancel: boolean, t: WorkflowMessages = en): Availability {
+  if (!isLive(s)) return { available: false, reason: t.canvas.noWalk };
   if (!hostCanCancel) {
     return {
       available: false,
-      reason: "This host provides no way to stop a walk. Let it finish, or stop it from the runtime.",
+      reason: t.canvas.cannotStop,
     };
   }
   return { available: true };
 }
 
 /** A one-line description of where the session is, for the toolbar. */
-export function statusLabel(s: SessionState): string {
-  if (s.phase === "running") return s.mode === "debug" ? "Debugging" : "Running";
-  if (s.phase === "parked") return "Paused at a breakpoint";
+export function statusLabel(s: SessionState, t: WorkflowMessages = en): string {
+  const m = t.canvas.status;
+  if (s.phase === "running") return s.mode === "debug" ? m.debugging : m.running;
+  if (s.phase === "parked") return m.paused;
   if (s.phase === "ended") {
     const st = s.ended?.status ?? "completed";
-    if (st === "completed") return "Finished";
-    if (st === "capped") return "Hit the iteration cap";
-    if (st === "unknown") return "Ended (outcome not reported)";
-    return `Run ${st}`;
+    if (st === "completed") return m.finished;
+    if (st === "capped") return m.capped;
+    if (st === "unknown") return m.unknown;
+    return m.other(st);
   }
-  return "Editing";
+  return m.editing;
 }

@@ -13,6 +13,7 @@
 
 import type { WalkDecision } from "../types";
 import { answerRows, percent } from "./decisionAnswer";
+import { en, type WorkflowMessages } from "../i18n/en";
 
 function isObj(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
@@ -61,7 +62,7 @@ function routedAnswer(edge: string): string | undefined {
 /** A visit in a few words, for the node's face: "billing 91% → billing-desk".
  *  `route` is the question whose answer routes the walk, when the state has
  *  one; its probability is shown as the model gave it, never graded. */
-export function decisionFace(d: WalkDecision, route?: string): string {
+export function decisionFace(d: WalkDecision, route?: string, t: WorkflowMessages = en): string {
   const row = route ? answerRows(d.answer).find((r) => r.question === route) : undefined;
   let said = routedAnswer(d.edge);
   if (row?.type === "choice") {
@@ -70,7 +71,7 @@ export function decisionFace(d: WalkDecision, route?: string): string {
   } else if (row?.type === "noul") {
     // The walk compares yes with the state's threshold, so which way it went
     // comes from the transition, not from 50%.
-    said = (said === "true" ? "yes" : said === "false" ? "no" : (said ?? "answered")) + ` (yes ${percent(row.yes)})`;
+    said = (said === "true" ? t.node.yes : said === "false" ? t.node.no : (said ?? t.node.answered)) + ` (${t.node.yes} ${percent(row.yes)})`;
   }
-  return `${said ?? "answered"} → ${d.next}`;
+  return `${said ?? t.node.answered} → ${d.next}`;
 }

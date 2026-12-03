@@ -12,6 +12,7 @@ import { teamNameError } from "./lib/newTeam";
 import { validateModel, type Finding } from "./lib/validate";
 import { variableFindings, variableNodes } from "./lib/variables";
 import type { SavedTeam, TeamCheck, WorkflowDataLayer } from "./types";
+import { useWorkflowI18n } from "./i18n";
 
 // The team being edited, as one document (RFC DX): what was loaded, what the
 // operator has changed, what is wrong with it, and saving it.
@@ -81,6 +82,10 @@ export function useTeamDocument(
   /** Called after each load, e.g. to clear a selection that no longer applies. */
   onLoaded?: () => void,
 ): TeamDocument {
+  // Read where a message is written, so the callbacks need not change with the language.
+  const i18n = useWorkflowI18n();
+  const tRef = useRef(i18n.t);
+  tRef.current = i18n.t;
   const [model, setModel] = useState<CanvasModel | null>(null);
   const [activeDefId, setActiveDefId] = useState<string>();
   const [loadError, setLoadError] = useState<string>();
@@ -149,7 +154,7 @@ export function useTeamDocument(
         setModel(next);
         onLoadedRef.current?.();
       } catch (e) {
-        if (!cancelled) setLoadError(`Failed to load: ${msg(e)}`);
+        if (!cancelled) setLoadError(tRef.current.doc.loadFailed(msg(e)));
       }
     })();
     return () => {
@@ -189,9 +194,7 @@ export function useTeamDocument(
       // document's own last save (a host may promote what it saves).
       if (activeSeen.current && current.def_id !== activeSeen.current && current.def_id !== parentDefId.current) {
         return {
-          error:
-            `This team moved on while you were editing (active version is now ${current.def_id}). ` +
-            `Reload to pick up the change — saving would discard it.`,
+          error: tRef.current.doc.movedOn(current.def_id),
         };
       }
       // The fork merges over the ACTIVE version, so that is what a dropped
@@ -206,9 +209,9 @@ export function useTeamDocument(
   );
 
   const save = useCallback(async (): Promise<SaveResult> => {
-    if (!model) return { ok: false, error: "No team loaded." };
+    if (!model) return { ok: false, error: tRef.current.canvas.noTeamLoadedTitle };
     const team = name.current;
-    if (!team) return { ok: false, error: "No team loaded." };
+    if (!team) return { ok: false, error: tRef.current.canvas.noTeamLoadedTitle };
     try {
       const plan = await forkPlan(team, model);
       if ("error" in plan) return { ok: false, error: plan.error };
@@ -230,20 +233,20 @@ export function useTeamDocument(
       setActiveDefId(saved.def_id);
       return { ok: true, saved, active: true };
     } catch (e) {
-      return { ok: false, error: `Save failed: ${msg(e)}` };
+      return { ok: false, error: tRef.current.doc.saveFailed(msg(e)) };
     }
   }, [dataLayer, model, forkPlan]);
 
   const saveAs = useCallback(
     async (newName: string): Promise<SaveResult> => {
-      if (!model) return { ok: false, error: "No team loaded." };
+      if (!model) return { ok: false, error: tRef.current.canvas.noTeamLoadedTitle };
       try {
         // The runtime does not refuse a create under a name it has: it mints
         // that team's next version and promotes it. So the name is checked
         // here, against the teams as they are now.
         const taken = (await dataLayer.listTeams()).map((t) => t.name);
-        const why = teamNameError(newName, taken);
-        if (why) return { ok: false, error: `Cannot save as ${JSON.stringify(newName)}: ${why}.` };
+        const why = teamNameError(newName, taken, tRef.current);
+        if (why) return { ok: false, error: tRef.current.doc.cannotSaveAs(JSON.stringify(newName), why) };
         // The layout always goes with a new team: there is no parent to keep
         // one from.
         const saved = await dataLayer.createTeam(newName, viewDefinition(model));
@@ -257,15 +260,15 @@ export function useTeamDocument(
         setModel((m) => (m ? { ...m, layoutDirty: false } : m));
         return { ok: true, saved };
       } catch (e) {
-        return { ok: false, error: `Save failed: ${msg(e)}` };
+        return { ok: false, error: tRef.current.doc.saveFailed(msg(e)) };
       }
     },
     [dataLayer, model],
   );
 
   const check = useCallback(async (): Promise<CheckResult> => {
-    if (!model) return { ok: false, error: "No team loaded." };
-    if (!dataLayer.verifyTeam) return { ok: false, error: "This host cannot check a team with the runtime." };
+    if (!model) return { ok: false, error: tRef.current.canvas.noTeamLoadedTitle };
+    if (!dataLayer.verifyTeam) return { ok: false, error: tRef.current.doc.cannotCheck };
     try {
       const team = name.current;
       if (!team) {
@@ -279,7 +282,7 @@ export function useTeamDocument(
         check: await dataLayer.verifyTeam(team, { overlay: plan.overlay, as: "fork", parentDefId: plan.parentDefId }),
       };
     } catch (e) {
-      return { ok: false, error: `Check failed: ${msg(e)}` };
+      return { ok: false, error: tRef.current.doc.checkFailed(msg(e)) };
     }
   }, [dataLayer, model, forkPlan]);
 

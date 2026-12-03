@@ -26,6 +26,7 @@ import { agentNodeId, dispatchesAgent, type AgentNodeView } from "./agentNodes";
 import type { ResultItem } from "./output";
 import type { RunLine } from "../types";
 import { fromState, type VariableNodeView } from "./variables";
+import { en, type WorkflowMessages } from "../i18n/en";
 
 /** Which relation an edge represents. `control` is a transition the operator
  *  drew; `data` is derived from channel wiring and is never draggable. */
@@ -195,14 +196,14 @@ export function edgeId(e: CanvasEdge): string {
  *  runs as there are messages", which nothing on the canvas can know. So the
  *  face states the RULE and its ceiling rather than a number that would be a
  *  guess. */
-export function fanoutSummary(n: CanvasNode): string | undefined {
+export function fanoutSummary(n: CanvasNode, t: WorkflowMessages = en): string | undefined {
   if (n.kind !== "starter") return undefined;
   const raw = handlerOf(n).fanout;
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return undefined;
   const per = str(raw.per) || "message";
-  if (per === "once") return "one run · whole batch";
+  if (per === "once") return t.node.fanoutOnce;
   const max = typeof raw.max === "number" ? raw.max : undefined;
-  return max ? `one run per message · max ${max}` : "one run per message";
+  return max ? t.node.fanoutPerMessageMax(max) : t.node.fanoutPerMessage;
 }
 
 /** The variable names a `vars` state assigns. Sorted, because object key order
@@ -269,6 +270,7 @@ export function toFlowNodes(
   /** Dimensions xyflow reported, by node id. Presentation-only — it never
    *  reaches the definition, the way `layout` does. */
   measured?: Record<string, { width: number; height: number }>,
+  t: WorkflowMessages = en,
 ): FlowNode[] {
   return model.nodes.map((n) => {
     const h = handlerOf(n);
@@ -284,7 +286,7 @@ export function toFlowNodes(
         wait: str(h.wait) || undefined,
         consolidator: str(h.consolidator) || undefined,
         channels: handlerChannels(n),
-        fanout: fanoutSummary(n),
+        fanout: fanoutSummary(n, t),
         assigns: assignedVars(n),
         formFields: formFields(n),
         hooks: hookLabels(n),

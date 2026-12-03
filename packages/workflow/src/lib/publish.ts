@@ -34,6 +34,7 @@
 
 import type { ChannelInfo, PublishOutcome } from "../types";
 import { localRef } from "./teamLocal";
+import { en, type WorkflowMessages } from "../i18n/en";
 
 export type IssueLevel = "block" | "warn";
 
@@ -68,22 +69,19 @@ export interface Preflight {
 /** Scopes a team workflow can actually read. Mirrors teamChannelIO.resolve. */
 const WALK_READABLE = ["global", "tenant", "user"];
 
-export function publishPreflight(input: PreflightInput): Preflight {
+export function publishPreflight(input: PreflightInput, t: WorkflowMessages = en): Preflight {
+  const m = t.publish;
   const issues: PublishIssue[] = [];
   const block = (message: string) => issues.push({ level: "block", message });
   const warn = (message: string) => issues.push({ level: "warn", message });
 
   if (!input.channel.trim()) {
-    block("This workflow's entry state reads no channel, so there is nothing to publish to.");
+    block(m.noChannel);
     return { issues, canPublish: false };
   }
 
   if (localRef(input.channel) !== undefined) {
-    block(
-      `"${input.channel}" is one of the team's own channels. Only the team can write to it — a walk, its own ` +
-        "agents, schedules and webhooks — so a publish from here would be refused. To start the team from " +
-        "outside, have its entry read a channel declared on the runtime, or give it an Input form.",
-    );
+    block(m.ownChannel(input.channel));
     return { issues, canPublish: false };
   }
 
@@ -91,50 +89,36 @@ export function publishPreflight(input: PreflightInput): Preflight {
   let payload: unknown;
   const text = input.payloadText.trim();
   if (!text) {
-    block("Enter a JSON payload.");
+    block(m.enterPayload);
   } else {
     try {
       payload = JSON.parse(text);
     } catch (e) {
-      block(`Payload is not valid JSON: ${e instanceof Error ? e.message : String(e)}`);
+      block(m.invalidJson(e instanceof Error ? e.message : String(e)));
     }
   }
 
   // ---- the channel itself ----
   const info = input.info;
   if (input.channelsLoaded && !info) {
-    block(
-      `Channel "${input.channel}" is not declared. The runtime refuses an undeclared channel, ` +
-        "so this publish would fail — declare it in operator yaml or with ChannelDef first.",
-    );
+    block(m.undeclared(input.channel));
   }
 
   const scope = info?.scope;
   if (info) {
     if (scope && !WALK_READABLE.includes(scope)) {
-      block(
-        `Channel "${input.channel}" is scope=${scope}, which a team workflow cannot read — ` +
-          "a starter reads on the walk's behalf, not as one agent. The publish would succeed " +
-          "and the Starter would never see it.",
-      );
+      block(m.unreadableScope(input.channel, scope));
     } else if (!scope) {
-      warn("This channel declares no scope, so where the message lands cannot be checked here.");
+      warn(m.noScope);
     }
 
     if (info.hold) {
-      warn(
-        "This channel is HELD: the message will be stored and delivered to nobody until the " +
-          "hold is released. Nothing will run yet.",
-      );
+      warn(m.held);
     }
 
     const hooks = info.hooks ?? [];
     if (hooks.length) {
-      warn(
-        `This channel carries hook${hooks.length === 1 ? "" : "s"} (${hooks.join(", ")}). Your ` +
-          "message is stored and delivered only if they release it — they may rewrite it, drop " +
-          "it, or hold it for a person — so the Starter may not see it, or may not see it yet.",
-      );
+      warn(m.hooked(hooks.length, hooks.join(", ")));
     }
 
     // message_count counts EVERYTHING stored, including messages a reader
@@ -143,21 +127,13 @@ export function publishPreflight(input: PreflightInput): Preflight {
     const hidden = (info.held_count ?? 0) + (info.awaiting_hooks_count ?? 0);
     const backlog = Math.max(0, (info.message_count ?? 0) - hidden);
     if (backlog > 0) {
-      warn(
-        `${backlog} message${backlog === 1 ? "" : "s"} already queued here. A Starter with ` +
-          "per=message fans out over the backlog too, so the wave will be wider than the one " +
-          "message you are sending (up to its max).",
-      );
+      warn(m.backlog(backlog));
     }
   }
 
   // ---- which version will actually run ----
   if (input.loadedDefId && input.activeDefId && input.loadedDefId !== input.activeDefId) {
-    warn(
-      "A publish reaches the PROMOTED version through its armed subscription, and the graph on " +
-        `screen (${input.loadedDefId}) is not it (${input.activeDefId}). Promote this version ` +
-        "first if you meant to run what you are looking at.",
-    );
+    warn(m.notPromoted(input.loadedDefId, input.activeDefId));
   }
 
   return {
@@ -172,20 +148,18 @@ export function publishPreflight(input: PreflightInput): Preflight {
  *  when the message is visible to readers now; a hold or a hooked channel
  *  STORES it without delivering it, and saying "published" there is the
  *  silent-failure shape this module exists to prevent. */
-export function publishOutcomeMessage(outcome: PublishOutcome | void): string {
+export function publishOutcomeMessage(outcome: PublishOutcome | void, t: WorkflowMessages = en): string {
+  const m = t.publish;
   const r = outcome ?? {};
   const parts: string[] = [];
   if (r.awaiting_hooks) {
-    parts.push("Stored, waiting for the channel's hooks — delivered only if they release it.");
+    parts.push(m.awaitingHooks);
   }
-  if (r.held) parts.push("Stored, held — delivered to nobody until the hold is released.");
-  if (!parts.length) parts.push("Published.");
+  if (r.held) parts.push(m.storedHeld);
+  if (!parts.length) parts.push(m.published);
   const dropped = r.dropped_oldest ?? 0;
   if (dropped > 0) {
-    parts.push(
-      `The channel was full: ${dropped} older message${dropped === 1 ? " was" : "s were"} ` +
-        "trimmed to make room.",
-    );
+    parts.push(m.trimmed(dropped));
   }
   return parts.join(" ");
 }

@@ -21,6 +21,7 @@
 // alongside `system_prompt`.
 
 import { AGENT_HOOK_EVENTS, type DefRegistry, type FieldSpec } from "@loomcycle/def-fields";
+import type { WorkflowMessages } from "../i18n/en";
 
 /** Handler kinds this build renders. Mirrors model.KNOWN_KINDS; kept as a
  *  literal here because def-fields wants a readonly string[] for an enum's
@@ -502,6 +503,38 @@ export const teamHandlerRegistry: DefRegistry = {
 /** Handler keys the canvas renders OUTSIDE the folded list, so the inspector
  *  can omit them without dropping them from the registry — the registry stays
  *  the complete description of the primitive (def-fields' `omitKeys` contract). */
+/** The registry in a language: each field's text and each group's name and
+ *  hint from the pack, by the field's path ("source.channel") and the group's
+ *  English name; what the pack leaves out stays English. A group's name is also
+ *  its id in the registry, so a field's `group` is mapped the same way. Keys,
+ *  types and options are untouched — they are the TeamDef's own words. */
+export function localizeRegistry(reg: DefRegistry, t: WorkflowMessages): DefRegistry {
+  const groupName = (name: string | undefined) => (name !== undefined ? (t.groups[name]?.name ?? name) : name);
+  const field = (f: FieldSpec, prefix: string): FieldSpec => {
+    const path = prefix + f.key;
+    const text = t.fields[path];
+    const nested = f as FieldSpec & { fields?: FieldSpec[] };
+    return {
+      ...f,
+      ...(text?.label !== undefined && { label: text.label }),
+      ...(text?.hint !== undefined && { hint: text.hint }),
+      ...(text?.placeholder !== undefined && { placeholder: text.placeholder }),
+      ...(text?.unsetMeans !== undefined && { unsetMeans: text.unsetMeans }),
+      ...(f.group !== undefined && { group: groupName(f.group) }),
+      ...(nested.fields && { fields: nested.fields.map((c) => field(c, path + ".")) }),
+    } as FieldSpec;
+  };
+  return {
+    ...reg,
+    groups: reg.groups.map((g) => ({
+      ...g,
+      name: groupName(g.name) ?? g.name,
+      ...(t.groups[g.name]?.hint !== undefined && { hint: t.groups[g.name]!.hint }),
+    })),
+    fields: reg.fields.map((f) => field(f, "")),
+  };
+}
+
 export const HANDLER_OMIT_IN_LIST: readonly string[] = ["kind"];
 
 /** Which registry fields are meaningful for a given kind. def-fields has no
