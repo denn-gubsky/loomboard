@@ -1,3 +1,6 @@
+import WorkspaceStatusStrip from "./components/WorkspaceStatusStrip";
+import { useWorkspaceStatus } from "./hooks/useWorkspaceStatus";
+import { usesWorkspace } from "./lib/workspaceStatus";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Settings2 } from "lucide-react";
 import { createLoomcycleClient, type Connection } from "./lib/createClient";
@@ -119,6 +122,11 @@ export interface ChatProps {
    *  to supply a language the chat does not ship. Pass a stable object (a
    *  module constant or a memo): a new one rebuilds the chat's text. */
   messages?: ChatMessagesOverride;
+  /** Show the latest status a long job in the agent's workspace reported on a
+   *  status channel (RFC HL), above the composer. Read by polling while the
+   *  chat is on screen, only once the conversation has used a workspace.
+   *  Default true. */
+  workspaceStatus?: boolean;
 }
 
 // The embeddable chat surface for a single conversation: agent picker, model /
@@ -147,6 +155,7 @@ export default function Chat({
   agent,
   overrides,
   locale,
+  workspaceStatus = true,
   messages,
 }: ChatProps) {
   const i18n = useMemo<ChatI18n>(
@@ -201,6 +210,8 @@ export default function Chat({
   )?.static_definition;
   const chat = useChat(client, pinned, onConversationChange, t);
   const surfaces = useMemo(() => surfacesOf(chat.state.messages), [chat.state.messages]);
+  const hasWorkspace = useMemo(() => usesWorkspace(chat.state.messages), [chat.state.messages]);
+  const jobStatuses = useWorkspaceStatus(client, chat.state.runId, workspaceStatus && hasWorkspace);
   const reportedSurfaces = useRef<SurfaceItem[]>([]);
   useEffect(() => {
     const changed = changedSurfaces(reportedSurfaces.current, surfaces);
@@ -387,6 +398,8 @@ export default function Chat({
           onCancel={stop}
         />
       )}
+
+      <WorkspaceStatusStrip statuses={jobStatuses} />
 
       <Composer
         ref={composerRef}

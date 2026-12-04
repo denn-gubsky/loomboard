@@ -174,6 +174,11 @@ export const uk: ChatMessages = {
     throttled: (channel: string | undefined, dropped: number | undefined) =>
       `Застосунок надіслав забагато повідомлень${channel ? ` у ${channel}` : ""}${dropped ? `: відхилено ${dropped}` : ""}.`,
   },
+  workspaceStatus: {
+    label: "Стан завдань",
+    name: (workspace: string, channel: string) => `${workspace} · ${channel}`,
+    untrusted: "Повідомлено програмою в робочому просторі агента.",
+  },
   surface: {
     untitled: "Сторінка без назви",
     interactivePage: "Інтерактивна сторінка",

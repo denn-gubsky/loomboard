@@ -1679,3 +1679,35 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+/* A long job's latest status, above the composer (RFC HL status channels). */
+.ws-status {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 12px 4px;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-elevated);
+  color: var(--text-dim);
+  font-size: 0.8em;
+}
+.ws-status-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.ws-status-glyph { flex-shrink: 0; opacity: 0.8; }
+.ws-status-name { flex-shrink: 0; font-weight: 500; }
+.ws-status-bar {
+  flex: 0 0 80px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--overlay);
+  overflow: hidden;
+}
+.ws-status-fill { display: block; height: 100%; background: var(--accent); transition: width 0.3s; }
+.ws-status-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+}

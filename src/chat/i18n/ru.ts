@@ -174,6 +174,11 @@ export const ru: ChatMessages = {
     throttled: (channel: string | undefined, dropped: number | undefined) =>
       `Приложение отправило слишком много сообщений${channel ? ` в ${channel}` : ""}${dropped ? `: отклонено ${dropped}` : ""}.`,
   },
+  workspaceStatus: {
+    label: "Состояние задач",
+    name: (workspace: string, channel: string) => `${workspace} · ${channel}`,
+    untrusted: "Сообщено программой в рабочей области агента.",
+  },
   surface: {
     untitled: "Страница без названия",
     interactivePage: "Интерактивная страница",

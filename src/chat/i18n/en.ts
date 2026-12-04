@@ -172,6 +172,11 @@ export const en = {
     throttled: (channel: string | undefined, dropped: number | undefined) =>
       `The app sent too many messages${channel ? ` on ${channel}` : ""}${dropped ? `: ${dropped} refused` : ""}.`,
   },
+  workspaceStatus: {
+    label: "Job status",
+    name: (workspace: string, channel: string) => `${workspace} · ${channel}`,
+    untrusted: "Reported by a program in the agent's workspace.",
+  },
   surface: {
     untitled: "Untitled page",
     interactivePage: "Interactive page",
