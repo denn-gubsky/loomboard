@@ -160,6 +160,11 @@ export const uk: ChatMessages = {
     untitledSection: "Розділ без назви",
     chunkHasNoDocument: "Фрагмент не належить жодному документу.",
   },
+  workspaceStatus: {
+    label: "Стан завдань",
+    name: (workspace: string, channel: string) => `${workspace} · ${channel}`,
+    untrusted: "Повідомлено програмою в робочому просторі агента.",
+  },
   surface: {
     untitled: "Сторінка без назви",
     interactivePage: "Інтерактивна сторінка",

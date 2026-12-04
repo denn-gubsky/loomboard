@@ -160,6 +160,11 @@ export const ru: ChatMessages = {
     untitledSection: "Раздел без названия",
     chunkHasNoDocument: "У фрагмента нет документа.",
   },
+  workspaceStatus: {
+    label: "Состояние задач",
+    name: (workspace: string, channel: string) => `${workspace} · ${channel}`,
+    untrusted: "Сообщено программой в рабочей области агента.",
+  },
   surface: {
     untitled: "Страница без названия",
     interactivePage: "Интерактивная страница",
