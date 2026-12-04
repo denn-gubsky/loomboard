@@ -284,11 +284,24 @@ function closeOpen(messages: ChatMessage[]): ChatMessage[] {
 /** Add a delivery as a channel row: onto the last row when the previous
  *  delivery made it (one batch is one row), else as a new row after a
  *  closed reply. A turn the delivery joins mid-way continues below it, so the
- *  reply before it is closed here. A message already shown is skipped:
- *  delivery is at least once, and a reload may replay one the stream showed. */
+ *  reply before it is closed here. A message already shown is not shown
+ *  again (delivery is at least once, and a transcript holds each message
+ *  twice: its channel_input row first, then its channel_delivery event), but
+ *  what the later copy adds (who published it, the whole payload) is kept:
+ *  without it a reload would show a person's event as the app's. */
 function addDelivery(messages: ChatMessage[], d: ChannelDelivery): ChatMessage[] {
-  for (const m of messages) {
-    if (m.role === "channel" && m.deliveries.some((x) => x.messageId === d.messageId)) return messages;
+  for (let i = 0; i < messages.length; i++) {
+    const m = messages[i];
+    if (m.role !== "channel") continue;
+    const j = m.deliveries.findIndex((x) => x.messageId === d.messageId);
+    if (j < 0) continue;
+    const merged = mergeDelivery(m.deliveries[j], d);
+    if (merged === m.deliveries[j]) return messages;
+    const deliveries = m.deliveries.slice();
+    deliveries[j] = merged;
+    const next = messages.slice();
+    next[i] = { ...m, deliveries };
+    return next;
   }
   const last = messages[messages.length - 1];
   if (last && last.role === "channel") {
@@ -297,6 +310,14 @@ function addDelivery(messages: ChatMessage[], d: ChannelDelivery): ChatMessage[]
     return next;
   }
   return [...closeOpen(messages), { role: "channel", deliveries: [d] }];
+}
+
+/** The shown copy with what a later copy of the same message adds. */
+function mergeDelivery(shown: ChannelDelivery, again: ChannelDelivery): ChannelDelivery {
+  const add: Partial<ChannelDelivery> = {};
+  if (shown.publisherKind === undefined && again.publisherKind !== undefined) add.publisherKind = again.publisherKind;
+  if (shown.payload === undefined && again.payload !== undefined) add.payload = again.payload;
+  return Object.keys(add).length ? { ...shown, ...add } : shown;
 }
 
 function appendDelta(

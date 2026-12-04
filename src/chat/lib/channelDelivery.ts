@@ -20,10 +20,17 @@ export interface ChannelDelivery {
   preview: string;
   /** Whether the run listens with wake: such a message may start a turn. */
   wake: boolean;
+  /** Who published it, as loomcycle says (RFC HL Amendment 1, from 1.179):
+   *  `app` (a workspace's program), `runtime`, `person` (the person, through
+   *  the core's FluidUI page), `subject` (anyone else, on an ordinary
+   *  channel), and later `component`. Absent from older runtimes. */
+  publisherKind?: string;
+  /** The whole message, parsed (up to 16 KiB; from 1.179). Untrusted. */
+  payload?: unknown;
 }
 
-/** Who a channel's messages come from, read from its name. loomcycle's event
- *  names no publisher (gap G40), so an ordinary channel stays "channel". */
+/** Where a channel's messages come from, read from its name. Who published
+ *  a given message is `publisherKind`, when the runtime says. */
 export type ChannelSource =
   | { kind: "app"; workspace: string; name: string }
   | { kind: "runtime"; workspace: string }
@@ -83,11 +90,16 @@ export function deliveryFrom(ev: ChatEvent): ChannelDelivery | null {
   if (ev.type !== "channel_delivery") return null;
   const c = ev.channel;
   if (!c || !c.listener || !c.channel || !c.message_id) return null;
+  // `publisher_kind` and `payload` are not in the published client's types
+  // yet (1.179): read off the wire as they come.
+  const extra = c as { publisher_kind?: unknown; payload?: unknown };
   return {
     messageId: c.message_id,
     channel: c.channel,
     preview: c.payload_preview ?? "",
     wake: Boolean(c.wake),
+    ...(typeof extra.publisher_kind === "string" && { publisherKind: extra.publisher_kind }),
+    ...(extra.payload !== undefined && { payload: extra.payload }),
   };
 }
 
@@ -118,7 +130,7 @@ export function startsTurn(ev: ChatEvent): boolean {
  *  the stored tree holds. Null when the delivery is not one, or its preview
  *  is cut JSON (a long value; gap G41). */
 export type FluidEvent =
-  | { kind: "event"; name: string; node: string; value?: string }
+  | { kind: "event"; name: string; node: string; value?: string; label?: string }
   | { kind: "ready" }
   | { kind: "error" };
 
@@ -128,20 +140,35 @@ const MAX_VALUE = 80;
 export function fluidEvent(d: ChannelDelivery): FluidEvent | null {
   const source = channelSource(d.channel);
   if (source.kind !== "app" || !FLUID_CHANNELS.has(source.name)) return null;
-  let m: unknown;
-  try {
-    m = JSON.parse(d.preview);
-  } catch {
-    return null;
+  // The whole message when the runtime sends it, else the preview (which a
+  // long value cuts mid-JSON, and then this is null).
+  let m: unknown = d.payload;
+  if (m === undefined) {
+    try {
+      m = JSON.parse(d.preview);
+    } catch {
+      return null;
+    }
   }
   if (!m || typeof m !== "object" || Array.isArray(m)) return null;
   const o = m as Record<string, unknown>;
   if (o.fluid !== 1) return null;
   if (o.kind === "ready" || o.kind === "error") return { kind: o.kind };
   if (o.kind !== "event" || typeof o.name !== "string" || typeof o.node !== "string") return null;
-  return o.value === undefined
-    ? { kind: "event", name: o.name, node: o.node }
-    : { kind: "event", name: o.name, node: o.node, value: valueText(o.value) };
+  return {
+    kind: "event",
+    name: o.name,
+    node: o.node,
+    ...(o.value !== undefined && { value: valueText(o.value) }),
+    // The node's display text, if loomcycle sends it (asked for in the
+    // FluidUI note, 2026-12-04): what the person saw, e.g. "Yes".
+    ...(typeof o.label === "string" && o.label.trim() && { label: oneLine(o.label) }),
+  };
+}
+
+function oneLine(s: string): string {
+  const t = s.replace(/[\u0000-\u001f\u007f]+/g, " ").trim();
+  return t.length > MAX_VALUE ? t.slice(0, MAX_VALUE - 1) + "…" : t;
 }
 
 function valueText(v: unknown): string {

@@ -805,3 +805,29 @@ describe("chatReducer — channel deliveries (RFC HL)", () => {
     expect(s.messages).toHaveLength(0);
   });
 });
+
+describe("chatReducer — the same message twice in a transcript", () => {
+  const copy = (extra: Record<string, unknown>): ChatEvent =>
+    ({
+      type: "channel_delivery",
+      channel: { channel: "@game/events", message_id: "m1", scope: "tenant", payload_bytes: 2, payload_preview: "{}", listener: true, wake: true, ...extra },
+    }) as unknown as ChatEvent;
+
+  it("keeps who published it from the delivery event that follows the channel_input row", () => {
+    // A transcript holds the channel_input row first (no kind for a person),
+    // then the channel_delivery event that names the person. Keeping only the
+    // first would show the person's own event as the app's after a reload.
+    const s = run([copy({ payload: { fluid: 1 } }), copy({ publisher_kind: "person", payload: { fluid: 1 } })]);
+    expect(s.messages).toHaveLength(1);
+    const row = s.messages[0];
+    expect(row.role === "channel" && row.deliveries).toEqual([
+      expect.objectContaining({ messageId: "m1", publisherKind: "person" }),
+    ]);
+  });
+
+  it("never lets a later copy change who published it", () => {
+    const s = run([copy({ publisher_kind: "app" }), copy({ publisher_kind: "person" })]);
+    const row = s.messages[0];
+    expect(row.role === "channel" && row.deliveries[0].publisherKind).toBe("app");
+  });
+});

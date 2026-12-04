@@ -25,6 +25,50 @@ describe("ChannelRow", () => {
     expect(screen.getByText(/"output_tail":"boom"/)).toBeTruthy();
   });
 
+  it("shows a person's event as theirs only when the runtime says the person published it", () => {
+    const ev = { fluid: 1, kind: "event", rev: 3, node: "answer-yes", name: "choose", value: true };
+    render(
+      <ChannelRow
+        message={{ role: "channel", deliveries: [{ messageId: "m", channel: "@game/events", preview: JSON.stringify(ev), wake: true, publisherKind: "person", payload: ev }] }}
+      />,
+    );
+    expect(screen.getByText("You, in the page · game")).toBeTruthy();
+    expect(screen.getByText("choose: true")).toBeTruthy();
+  });
+
+  it("names the control the person used when the event carries its label", () => {
+    const ev = { fluid: 1, kind: "event", node: "answer-yes", name: "choose", value: true, label: "Yes" };
+    render(
+      <ChannelRow message={{ role: "channel", deliveries: [{ messageId: "m", channel: "@game/events", preview: "", wake: true, publisherKind: "person", payload: ev }] }} />,
+    );
+    expect(screen.getByText("choose: Yes")).toBeTruthy();
+  });
+
+  it("keeps an event any other publisher sent the app's, never 'You'", () => {
+    const ev = { fluid: 1, kind: "event", node: "answer-yes", name: "choose", value: true };
+    for (const publisherKind of ["app", "component", "subject", undefined]) {
+      cleanup();
+      render(
+        <ChannelRow
+          message={{ role: "channel", deliveries: [{ messageId: "m", channel: "@game/events", preview: JSON.stringify(ev), wake: true, ...(publisherKind && { publisherKind }), payload: ev }] }}
+        />,
+      );
+      expect(screen.getByText("App in game · events")).toBeTruthy();
+      expect(screen.queryByText(/^You/)).toBeNull();
+    }
+  });
+
+  it("shows the whole message when expanded, when the runtime sent it", () => {
+    const payload = { ok: true, result: "x".repeat(300) };
+    render(
+      <ChannelRow
+        message={{ role: "channel", deliveries: [{ messageId: "m", channel: "@job/done", preview: JSON.stringify(payload).slice(0, 200) + "…", wake: true, publisherKind: "app", payload }] }}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { expanded: false }));
+    expect(screen.getByText((_, el) => el?.tagName === "PRE" && (el.textContent ?? "").includes("x".repeat(300)))).toBeTruthy();
+  });
+
   it("reads out a FluidUI page event but keeps it the app's, never the person's", () => {
     // Any program in the workspace can publish this shape, and the event names
     // no publisher (G40): it must not be shown as something the person did.

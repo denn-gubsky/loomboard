@@ -294,8 +294,18 @@ function channelInputToEvents(payload: unknown): ChatEvent[] {
   const out: ChatEvent[] = [];
   for (const m of row.messages) {
     if (!m || typeof m !== "object") continue;
-    const { id, payload: body } = m as { id?: unknown; payload?: unknown };
+    const { id, payload: body, publisher } = m as { id?: unknown; payload?: unknown; publisher?: unknown };
     if (typeof id !== "string" || typeof body !== "string") continue;
+    // The row names the publisher, not its kind. The runtime's own two are
+    // sentinels; anyone else (a person or a subject) is told apart only by
+    // the channel_delivery event, which the reducer merges in.
+    const kind = publisher === "_workspace_app" ? "app" : publisher === "_system" ? "runtime" : undefined;
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(body);
+    } catch {
+      parsed = undefined;
+    }
     out.push({
       type: "channel_delivery",
       channel: {
@@ -306,6 +316,8 @@ function channelInputToEvents(payload: unknown): ChatEvent[] {
         payload_preview: previewOf(body),
         listener: true,
         wake: row.wake === true,
+        ...(kind && { publisher_kind: kind }),
+        ...(parsed !== undefined && { payload: parsed }),
       },
     } as ChatEvent);
   }

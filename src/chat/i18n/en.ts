@@ -169,6 +169,9 @@ export const en = {
     exited: (server: string | undefined, code: number | undefined) =>
       `${server ? `Server ${server}` : "A server"} stopped${code === undefined ? "" : ` (exit code ${code})`}.`,
     lost: "The worker running this workspace went away.",
+    you: "You",
+    youInPage: (workspace: string) => `You, in the page · ${workspace}`,
+    personEvent: (name: string, value: string | undefined) => (value === undefined ? name : `${name}: ${value}`),
     fluidEvent: (name: string, value: string | undefined) =>
       value === undefined ? `Page event: ${name}` : `Page event: ${name}: ${value}`,
     fluidReady: "The page is ready.",

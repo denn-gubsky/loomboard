@@ -22,18 +22,32 @@ export default function ChannelRow({ message }: { message: ChannelMessage }) {
 function DeliveryLine({ delivery, t }: { delivery: ChannelDelivery; t: ChatMessages }) {
   const [open, setOpen] = useState(false);
   const source = channelSource(delivery.channel);
-  // A FluidUI page event is read out, but stays the app's: any program in
-  // the workspace can publish this shape, and the event names no publisher
-  // (gap G40), so nothing here may claim the person did it.
+  // Only the runtime's word makes a message the person's: `person` is set by
+  // the core for an event from its own FluidUI page, which no program in the
+  // workspace can publish as (RFC HM Amendment 1). A message's shape or its
+  // channel's name proves nothing, so anything else keeps its source's label.
+  const person = delivery.publisherKind === "person";
   const fluid = fluidEvent(delivery);
-  const label =
-    source.kind === "app"
+  const label = person
+    ? source.kind === "app"
+      ? t.channel.youInPage(source.workspace)
+      : t.channel.you
+    : source.kind === "app"
       ? t.channel.fromApp(source.workspace, source.name)
       : source.kind === "runtime"
         ? t.channel.fromRuntime(source.workspace)
         : t.channel.fromChannel(source.name);
-  const notice = source.kind === "runtime" ? runtimeNotice(delivery.preview) : null;
-  const summary = fluid ? describeFluid(fluid, t) : notice ? describeNotice(notice, t) : delivery.preview;
+  // The whole message when the runtime sends it (1.179), else the preview.
+  const text = delivery.payload !== undefined ? JSON.stringify(delivery.payload) : delivery.preview;
+  const notice = source.kind === "runtime" ? runtimeNotice(text) : null;
+  const summary = fluid
+    ? person
+      ? describePersonEvent(fluid, t)
+      : describeFluid(fluid, t)
+    : notice
+      ? describeNotice(notice, t)
+      : text;
+  const body = delivery.payload !== undefined ? JSON.stringify(delivery.payload, null, 2) : delivery.preview;
   const Icon = fluid ? MousePointerClick : source.kind === "runtime" ? ServerCog : Cable;
   return (
     <div className={open ? "channel-line open" : "channel-line"}>
@@ -53,7 +67,7 @@ function DeliveryLine({ delivery, t }: { delivery: ChannelDelivery; t: ChatMessa
         )}
         <span className="channel-summary">{summary}</span>
       </button>
-      {open && <pre className="channel-body">{delivery.preview}</pre>}
+      {open && <pre className="channel-body">{body}</pre>}
     </div>
   );
 }
@@ -78,4 +92,11 @@ function describeFluid(e: FluidEvent, t: ChatMessages): string {
     case "error":
       return t.channel.fluidError;
   }
+}
+
+/** A person's event, under the "You" label: the control's label when the
+ *  event carries one, else the event's name and value. */
+function describePersonEvent(e: FluidEvent, t: ChatMessages): string {
+  if (e.kind !== "event") return describeFluid(e, t);
+  return t.channel.personEvent(e.name, e.label ?? e.value);
 }
