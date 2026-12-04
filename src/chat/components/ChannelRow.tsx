@@ -22,16 +22,16 @@ export default function ChannelRow({ message }: { message: ChannelMessage }) {
 function DeliveryLine({ delivery, t }: { delivery: ChannelDelivery; t: ChatMessages }) {
   const [open, setOpen] = useState(false);
   const source = channelSource(delivery.channel);
-  // What the person did in a FluidUI surface reads as theirs, not the app's.
+  // A FluidUI page event is read out, but stays the app's: any program in
+  // the workspace can publish this shape, and the event names no publisher
+  // (gap G40), so nothing here may claim the person did it.
   const fluid = fluidEvent(delivery);
   const label =
-    fluid && source.kind === "app"
-      ? t.channel.inPage(source.workspace)
-      : source.kind === "app"
-        ? t.channel.fromApp(source.workspace, source.name)
-        : source.kind === "runtime"
-          ? t.channel.fromRuntime(source.workspace)
-          : t.channel.fromChannel(source.name);
+    source.kind === "app"
+      ? t.channel.fromApp(source.workspace, source.name)
+      : source.kind === "runtime"
+        ? t.channel.fromRuntime(source.workspace)
+        : t.channel.fromChannel(source.name);
   const notice = source.kind === "runtime" ? runtimeNotice(delivery.preview) : null;
   const summary = fluid ? describeFluid(fluid, t) : notice ? describeNotice(notice, t) : delivery.preview;
   const Icon = fluid ? MousePointerClick : source.kind === "runtime" ? ServerCog : Cable;

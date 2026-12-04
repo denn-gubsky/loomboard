@@ -25,10 +25,13 @@ describe("ChannelRow", () => {
     expect(screen.getByText(/"output_tail":"boom"/)).toBeTruthy();
   });
 
-  it("shows what the person did in a FluidUI surface as theirs", () => {
+  it("reads out a FluidUI page event but keeps it the app's, never the person's", () => {
+    // Any program in the workspace can publish this shape, and the event names
+    // no publisher (G40): it must not be shown as something the person did.
     row(d("@game/events", '{"fluid":1,"kind":"event","rev":3,"node":"answer-yes","name":"choose","value":true}', true));
-    expect(screen.getByText("You, in the page · game")).toBeTruthy();
-    expect(screen.getByText("choose: true")).toBeTruthy();
+    expect(screen.getByText("App in game · events")).toBeTruthy();
+    expect(screen.getByText("Page event: choose: true")).toBeTruthy();
+    expect(screen.queryByText(/^You/)).toBeNull();
   });
 
   it("falls back to the app's raw message when a surface event's preview was cut", () => {
