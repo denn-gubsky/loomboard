@@ -191,6 +191,89 @@ describe("useChat — Stop, then the next message", () => {
   });
 });
 
+describe("useChat — a turn the run starts by itself (RFC HL wake)", () => {
+  // A stream that parks, then yields whatever the test pushes: what a parked
+  // run's attached stream does when a waking channel message starts a turn.
+  function wakeableClient() {
+    const queue: unknown[] = [];
+    let notify: (() => void) | null = null;
+    let closed = false;
+    async function* stream() {
+      yield { type: "agent", run_id: "r1", session_id: "s1" };
+      yield { type: "awaiting_input" };
+      while (!closed) {
+        if (queue.length === 0) await new Promise<void>((r) => (notify = r));
+        while (queue.length) yield queue.shift();
+      }
+    }
+    const client = {
+      runStreaming: () => stream(),
+      cancelTurn: vi.fn(async () => ({ run_id: "r1", stopped: true, parked: true })),
+    } as unknown as LoomcycleClient;
+    const push = (...events: unknown[]) => {
+      queue.push(...events);
+      notify?.();
+    };
+    const close = () => {
+      closed = true;
+      notify?.();
+    };
+    return { client, push, close };
+  }
+
+  const wake = {
+    type: "channel_delivery",
+    channel: { channel: "@sim/done", message_id: "m1", scope: "tenant", payload_bytes: 2, payload_preview: "{}", listener: true, wake: true },
+  };
+
+  it("shows the woken turn as running, and idle again once the run parks", async () => {
+    const { client, push, close } = wakeableClient();
+    const d = driver(convo(), client);
+    await d.send("start a job");
+    await waitFor(() => expect(d.result.current.running).toBe(false));
+
+    await act(async () => push(wake));
+    await waitFor(() => expect(d.result.current.running).toBe(true));
+    expect(d.result.current.state.messages.map((m) => m.role)).toEqual(["user", "channel"]);
+
+    await act(async () => push({ type: "text", text: "Done." }, { type: "awaiting_input" }));
+    await waitFor(() => expect(d.result.current.running).toBe(false));
+    close();
+  });
+
+  it("does not take the stopped turn's late output for a new turn", async () => {
+    const { client, push, close } = wakeableClient();
+    const d = driver(convo(), client);
+    await d.send("go");
+    await act(async () => push(wake));
+    await waitFor(() => expect(d.result.current.running).toBe(true));
+
+    await act(async () => {
+      await d.result.current.cancel();
+    });
+    await act(async () => push({ type: "text", text: "…and then" }));
+    expect(d.result.current.running).toBe(false);
+    close();
+  });
+
+  it("shows the next woken turn after a Stop that found no turn to stop", async () => {
+    const { client, push, close } = wakeableClient();
+    vi.mocked(client.cancelTurn).mockRejectedValueOnce(new Error("409 not mid-turn"));
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const d = driver(convo(), client);
+    await d.send("go");
+    await waitFor(() => expect(d.result.current.running).toBe(false));
+    await act(async () => {
+      await d.result.current.cancel();
+    });
+    warn.mockRestore();
+
+    await act(async () => push(wake));
+    await waitFor(() => expect(d.result.current.running).toBe(true));
+    close();
+  });
+});
+
 describe("useChat — a chat the host pins", () => {
   // <Chat> hands useChat the record with the host's pins over it; this is what
   // a send then carries, and what reaches the host as a patch.

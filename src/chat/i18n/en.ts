@@ -158,6 +158,20 @@ export const en = {
     untitledSection: "Untitled section",
     chunkHasNoDocument: "The chunk has no document.",
   },
+  channel: {
+    fromApp: (workspace: string, name: string) => `App in ${workspace} · ${name}`,
+    fromRuntime: (workspace: string) => `Runtime · ${workspace}`,
+    fromChannel: (name: string) => `Channel ${name}`,
+    woke: "Woke the agent",
+    untrusted: "Sent by a program or a channel, not by you. The agent reads it as untrusted input.",
+    expand: "Show the whole message",
+    collapse: "Show less",
+    exited: (server: string | undefined, code: number | undefined) =>
+      `${server ? `Server ${server}` : "A server"} stopped${code === undefined ? "" : ` (exit code ${code})`}.`,
+    lost: "The worker running this workspace went away.",
+    throttled: (channel: string | undefined, dropped: number | undefined) =>
+      `The app sent too many messages${channel ? ` on ${channel}` : ""}${dropped ? `: ${dropped} refused` : ""}.`,
+  },
   surface: {
     untitled: "Untitled page",
     interactivePage: "Interactive page",
