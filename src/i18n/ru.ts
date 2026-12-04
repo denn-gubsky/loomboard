@@ -156,6 +156,7 @@ export const ru: AppMessages = {
     pinned: "Закреплённые приложения",
     showPanel: "Показать панель приложений",
     showPanelCount: (count) => `Показать панель приложений (закреплено: ${count})`,
+    changedWhileAway: (title) => `${title} — изменилось, пока вас не было`,
     hidePanel: "Скрыть панель приложений",
     inChat: (title) => `в «${title}»`,
     bringBack: "Откройте её чат и попросите агента вернуть её.",

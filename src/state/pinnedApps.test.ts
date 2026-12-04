@@ -39,6 +39,13 @@ describe("pinsKey", () => {
   });
 });
 
+describe("addPin — FluidUI", () => {
+  it("keeps a FluidUI surface's mark on its pin, so the panel's frame speaks the host channel", () => {
+    expect(addPin([], page("e1", { fluid: true }), "c1", undefined, 1)[0].fluid).toBe(true);
+    expect(addPin([], page("e2"), "c1", undefined, 1)[0]).not.toHaveProperty("fluid");
+  });
+});
+
 describe("loadPins / savePins", () => {
   it("round-trips the pins under their key, and isolates principals", () => {
     const k1 = pinsKey("http://x", { tenant_id: "t", subject: "a" });

@@ -163,6 +163,7 @@ export const en = {
     pinned: "Pinned apps",
     showPanel: "Show the app panel",
     showPanelCount: (count: number) => `Show the app panel (${count} pinned)`,
+    changedWhileAway: (title: string) => `${title} — changed while you were away`,
     hidePanel: "Hide the app panel",
     inChat: (title: string) => `in “${title}”`,
     bringBack: "Open its chat to ask the agent to bring it back.",

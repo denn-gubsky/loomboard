@@ -41,6 +41,18 @@ export default function AppPanel({
   const { t, chatT, locale } = useAppI18n();
   const [activeId, setActiveId] = useState<string>();
   const active = pins.find((p) => p.exposureId === activeId) ?? pins[0];
+  // FluidUI pages that changed while their tab was not on screen (RFC HM §7
+  // `attention`), cleared when the tab is opened.
+  const [changed, setChanged] = useState<ReadonlySet<string>>(() => new Set());
+  const openTab = (id: string) => {
+    setActiveId(id);
+    setChanged((s) => {
+      if (!s.has(id)) return s;
+      const next = new Set(s);
+      next.delete(id);
+      return next;
+    });
+  };
   // The deadline line reads the clock; refresh it now and then.
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -78,20 +90,24 @@ export default function AppPanel({
             </button>
           </header>
           <div className="app-panel__tabs" role="tablist" aria-label={t.apps.pinned}>
-            {pins.map((p) => (
-              <button
-                key={p.exposureId}
-                type="button"
-                role="tab"
-                aria-selected={p === active}
-                className={`app-panel__tab ${p.state}`}
-                onClick={() => setActiveId(p.exposureId)}
-                title={p.title || chatT.surface.untitled}
-              >
-                <span className="app-panel__dot" aria-hidden />
-                <span className="app-panel__tab-title">{p.title || chatT.surface.untitled}</span>
-              </button>
-            ))}
+            {pins.map((p) => {
+              const title = p.title || chatT.surface.untitled;
+              const marked = changed.has(p.exposureId);
+              return (
+                <button
+                  key={p.exposureId}
+                  type="button"
+                  role="tab"
+                  aria-selected={p === active}
+                  className={`app-panel__tab ${p.state}${marked ? " attention" : ""}`}
+                  onClick={() => openTab(p.exposureId)}
+                  title={marked ? t.apps.changedWhileAway(title) : title}
+                >
+                  <span className="app-panel__dot" aria-hidden />
+                  <span className="app-panel__tab-title">{title}</span>
+                </button>
+              );
+            })}
           </div>
           {pins.map((p) => (
             <PinnedAppView
@@ -106,6 +122,11 @@ export default function AppPanel({
               chatTitle={chatTitle(p.conversationId)}
               onOpenChat={p.conversationId === currentChatId ? undefined : () => onOpenChat(p.conversationId)}
               onUnpin={() => onUnpin(p.exposureId)}
+              onAttention={() => {
+                // Seen already: the tab is open and the panel unfolded.
+                if (p === active && !collapsed) return;
+                setChanged((s) => (s.has(p.exposureId) ? s : new Set(s).add(p.exposureId)));
+              }}
             />
           ))}
         </aside>
@@ -123,6 +144,7 @@ function PinnedAppView({
   chatTitle,
   onOpenChat,
   onUnpin,
+  onAttention,
 }: {
   pin: PinnedApp;
   shown: boolean;
@@ -134,6 +156,8 @@ function PinnedAppView({
   /** Absent when the chat is the one on screen. */
   onOpenChat?: () => void;
   onUnpin: () => void;
+  /** A FluidUI page changed while it may not have been seen. */
+  onAttention: () => void;
 }) {
   const { t, chatT, locale } = useAppI18n();
   const live = pin.state === "live";
@@ -178,6 +202,8 @@ function PinnedAppView({
           agent={pin.agent}
           fill
           onClosed={onClosed}
+          fluid={pin.fluid}
+          onAttention={onAttention}
         />
       )}
     </div>

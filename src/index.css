@@ -2362,3 +2362,8 @@ button {
     border-left: none;
   }
 }
+/* A FluidUI page changed while its tab was not on screen (RFC HM §7). */
+.app-panel__tab.attention .app-panel__dot {
+  background: var(--warn, #e6b873);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--warn, #e6b873) 35%, transparent);
+}

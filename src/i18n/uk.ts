@@ -156,6 +156,7 @@ export const uk: AppMessages = {
     pinned: "Закріплені застосунки",
     showPanel: "Показати панель застосунків",
     showPanelCount: (count) => `Показати панель застосунків (закріплено: ${count})`,
+    changedWhileAway: (title) => `${title} — змінилося, поки вас не було`,
     hidePanel: "Сховати панель застосунків",
     inChat: (title) => `у «${title}»`,
     bringBack: "Відкрийте її чат і попросіть агента повернути її.",
