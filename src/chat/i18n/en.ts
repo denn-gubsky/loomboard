@@ -169,6 +169,10 @@ export const en = {
     exited: (server: string | undefined, code: number | undefined) =>
       `${server ? `Server ${server}` : "A server"} stopped${code === undefined ? "" : ` (exit code ${code})`}.`,
     lost: "The worker running this workspace went away.",
+    inPage: (workspace: string) => `You, in the page · ${workspace}`,
+    fluidEvent: (name: string, value: string | undefined) => (value === undefined ? name : `${name}: ${value}`),
+    fluidReady: "The page is ready.",
+    fluidError: "The page reported an error.",
     throttled: (channel: string | undefined, dropped: number | undefined) =>
       `The app sent too many messages${channel ? ` on ${channel}` : ""}${dropped ? `: ${dropped} refused` : ""}.`,
   },

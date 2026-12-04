@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { BellRing, Cable, ServerCog } from "lucide-react";
+import { BellRing, Cable, MousePointerClick, ServerCog } from "lucide-react";
 import type { ChannelMessage } from "../lib/eventReducer";
-import { channelSource, runtimeNotice, type ChannelDelivery } from "../lib/channelDelivery";
+import { channelSource, fluidEvent, runtimeNotice, type ChannelDelivery, type FluidEvent } from "../lib/channelDelivery";
 import { useI18n } from "../i18n";
 import type { ChatMessages } from "../i18n/en";
 
@@ -22,15 +22,19 @@ export default function ChannelRow({ message }: { message: ChannelMessage }) {
 function DeliveryLine({ delivery, t }: { delivery: ChannelDelivery; t: ChatMessages }) {
   const [open, setOpen] = useState(false);
   const source = channelSource(delivery.channel);
+  // What the person did in a FluidUI surface reads as theirs, not the app's.
+  const fluid = fluidEvent(delivery);
   const label =
-    source.kind === "app"
-      ? t.channel.fromApp(source.workspace, source.name)
-      : source.kind === "runtime"
-        ? t.channel.fromRuntime(source.workspace)
-        : t.channel.fromChannel(source.name);
+    fluid && source.kind === "app"
+      ? t.channel.inPage(source.workspace)
+      : source.kind === "app"
+        ? t.channel.fromApp(source.workspace, source.name)
+        : source.kind === "runtime"
+          ? t.channel.fromRuntime(source.workspace)
+          : t.channel.fromChannel(source.name);
   const notice = source.kind === "runtime" ? runtimeNotice(delivery.preview) : null;
-  const summary = notice ? describeNotice(notice, t) : delivery.preview;
-  const Icon = source.kind === "runtime" ? ServerCog : Cable;
+  const summary = fluid ? describeFluid(fluid, t) : notice ? describeNotice(notice, t) : delivery.preview;
+  const Icon = fluid ? MousePointerClick : source.kind === "runtime" ? ServerCog : Cable;
   return (
     <div className={open ? "channel-line open" : "channel-line"}>
       <button
@@ -62,5 +66,16 @@ function describeNotice(n: NonNullable<ReturnType<typeof runtimeNotice>>, t: Cha
       return t.channel.lost;
     case "throttled":
       return t.channel.throttled(n.channel, n.dropped);
+  }
+}
+
+function describeFluid(e: FluidEvent, t: ChatMessages): string {
+  switch (e.kind) {
+    case "event":
+      return t.channel.fluidEvent(e.name, e.value);
+    case "ready":
+      return t.channel.fluidReady;
+    case "error":
+      return t.channel.fluidError;
   }
 }
