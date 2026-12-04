@@ -1630,3 +1630,52 @@
   background: var(--bg, #fff);
   border-top: 1px solid var(--border, #8886);
 }
+
+/* Messages the run took from its channels (RFC HL): untrusted, shown plain. */
+.msg.channel {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 2px 0;
+  padding-left: 8px;
+  border-left: 2px dashed var(--border);
+}
+.channel-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 0.85em;
+  text-align: left;
+  cursor: pointer;
+}
+.channel-toggle:hover { background: var(--overlay); }
+.channel-glyph { flex-shrink: 0; opacity: 0.8; }
+.channel-label { flex-shrink: 0; font-weight: 500; }
+.channel-wake { display: inline-flex; flex-shrink: 0; color: var(--warn); }
+.channel-summary {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+}
+.channel-body {
+  margin: 2px 0 4px 23px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg-input);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 0.8em;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

@@ -56,6 +56,7 @@ export default function MessageList({
     running &&
     (!last ||
       last.role === "user" ||
+      last.role === "channel" ||
       (last.role === "assistant" &&
         last.status === "streaming" &&
         last.parts.length === 0));

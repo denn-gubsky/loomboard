@@ -259,11 +259,55 @@ export function transcriptToEvents(t: TranscriptResponse): ChatEvent[] {
       if (text) out.push({ type: "user_input", user_input: { text } } as ChatEvent);
       continue;
     }
+    if (te.type === "channel_input") {
+      // A delivery the run took (RFC HL), stored with its whole messages.
+      // The stored channel_delivery events show the same messages; the
+      // reducer keeps one of each by id, so a transcript with either shows
+      // them once.
+      out.push(...channelInputToEvents(te.payload));
+      continue;
+    }
     const base =
       te.event && typeof te.event === "object"
         ? (te.event as Record<string, unknown>)
         : {};
     out.push({ ...base, type: te.type } as ChatEvent);
+  }
+  return out;
+}
+
+// loomcycle's preview of a delivered message: its first 200 characters
+// (code points), then "…" (channel_listen.go previewOf).
+const PREVIEW_CHARS = 200;
+
+function previewOf(payload: string): string {
+  const chars = Array.from(payload);
+  return chars.length <= PREVIEW_CHARS ? payload : chars.slice(0, PREVIEW_CHARS).join("") + "…";
+}
+
+/** A stored channel_input row as the channel_delivery events the live stream
+ *  showed for it. A malformed row yields nothing. */
+function channelInputToEvents(payload: unknown): ChatEvent[] {
+  if (!payload || typeof payload !== "object") return [];
+  const row = payload as { channel?: unknown; wake?: unknown; messages?: unknown };
+  if (typeof row.channel !== "string" || !Array.isArray(row.messages)) return [];
+  const out: ChatEvent[] = [];
+  for (const m of row.messages) {
+    if (!m || typeof m !== "object") continue;
+    const { id, payload: body } = m as { id?: unknown; payload?: unknown };
+    if (typeof id !== "string" || typeof body !== "string") continue;
+    out.push({
+      type: "channel_delivery",
+      channel: {
+        channel: row.channel,
+        message_id: id,
+        scope: "",
+        payload_bytes: new TextEncoder().encode(body).length,
+        payload_preview: previewOf(body),
+        listener: true,
+        wake: row.wake === true,
+      },
+    } as ChatEvent);
   }
   return out;
 }

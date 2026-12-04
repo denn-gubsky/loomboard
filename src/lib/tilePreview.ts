@@ -51,6 +51,10 @@ export function previewFromMessages(
     if (m.role === "user") {
       const t = collapse(m.text);
       if (t) all.push({ role: "user", kind: "text", text: truncate(t, maxChars) });
+    } else if (m.role === "channel") {
+      // One muted line per row, naming the channel as a tool line names the tool.
+      const last = m.deliveries[m.deliveries.length - 1];
+      if (last) all.push({ role: "assistant", kind: "tool", text: truncate(last.channel, maxChars) });
     } else {
       for (const p of m.parts) {
         const line = partToLine(p, maxChars, t);

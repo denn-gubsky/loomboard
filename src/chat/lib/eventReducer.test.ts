@@ -754,3 +754,54 @@ describe("changedSurfaces", () => {
     expect(changedSurfaces([page("a", { title: "x" })], [page("a", { title: "x" })])).toEqual([]);
   });
 });
+
+describe("chatReducer — channel deliveries (RFC HL)", () => {
+  const delivery = (id: string, extra: Record<string, unknown> = {}): ChatEvent =>
+    ({
+      type: "channel_delivery",
+      channel: { channel: "@sim/done", message_id: id, scope: "tenant", payload_bytes: 2, payload_preview: "{}", listener: true, ...extra },
+    }) as unknown as ChatEvent;
+
+  it("shows a waking delivery on a parked run as a channel row between the two replies", () => {
+    const s = run([
+      ev("text", { text: "Started the job." }),
+      ev("awaiting_input"),
+      delivery("m1", { wake: true }),
+      ev("text", { text: "The job is done." }),
+    ]);
+    expect(s.messages.map((m) => m.role)).toEqual(["assistant", "channel", "assistant"]);
+    expect(s.messages[1]).toEqual({
+      role: "channel",
+      deliveries: [{ messageId: "m1", channel: "@sim/done", preview: "{}", wake: true }],
+    });
+    expect(s.awaitingInput).toBe(false);
+  });
+
+  it("never turns a delivery into a user message", () => {
+    const s = run([delivery("m1")]);
+    expect(s.messages.some((m) => m.role === "user")).toBe(false);
+  });
+
+  it("groups one batch's deliveries into one row", () => {
+    const s = run([delivery("m1"), delivery("m2")]);
+    expect(s.messages).toHaveLength(1);
+    expect(s.messages[0].role === "channel" && s.messages[0].deliveries.map((d) => d.messageId)).toEqual(["m1", "m2"]);
+  });
+
+  it("shows a message once when it is delivered again", () => {
+    const s = run([delivery("m1"), ev("text", { text: "ok" }), ev("awaiting_input"), delivery("m1")]);
+    expect(s.messages.filter((m) => m.role === "channel")).toHaveLength(1);
+  });
+
+  it("closes the reply a delivery joins mid-turn, and continues the turn below it", () => {
+    const s = run([ev("text", { text: "Working" }), delivery("m1"), ev("text", { text: "Got it" }), ev("done")]);
+    expect(s.messages.map((m) => m.role)).toEqual(["assistant", "channel", "assistant"]);
+    expect(assistant(s, 0).status).toBe("done");
+    expect(assistant(s, 2).status).toBe("done");
+  });
+
+  it("shows nothing for a subscribe's delivery, which is not input to the run", () => {
+    const s = run([ev("channel_delivery", { channel: { channel: "news", message_id: "m1" } } as unknown as Partial<ChatEvent>)]);
+    expect(s.messages).toHaveLength(0);
+  });
+});

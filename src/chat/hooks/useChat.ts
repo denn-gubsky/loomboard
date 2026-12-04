@@ -5,6 +5,7 @@ import type {
   LoomcycleClient,
 } from "@loomcycle/client";
 import { type ChatConversation as Conversation } from "../types";
+import { startsTurn } from "../lib/channelDelivery";
 import {
   chatReducer,
   initialChatState,
@@ -56,6 +57,12 @@ export function useChat(
   const reducer = useCallback((s: ChatState, a: ChatAction) => chatReducer(s, a, messages.current), []);
   const [state, dispatch] = useReducer(reducer, initialChatState);
   const [running, setRunning] = useState(false);
+  // Read inside consume, which outlives renders. runningRef mirrors `running`;
+  // stoppingRef is set by Esc until the run parks, so the deltas still in
+  // flight from the stopped turn do not look like a new one.
+  const runningRef = useRef(false);
+  runningRef.current = running;
+  const stoppingRef = useRef(false);
   const [tokensPerSec, setTps] = useState(0);
 
   const abortRef = useRef<AbortController | null>(null);
@@ -121,6 +128,15 @@ export function useChat(
             dispatch({ kind: "thinkingDuration", ms: Date.now() - thinkingStartRef.current });
           }
 
+          // A turn this tab did not send: a waking channel message (RFC HL), or
+          // the conversation driven from elsewhere. Show it as running so Stop
+          // and Esc reach it and the indicator is true.
+          if (!runningRef.current && !stoppingRef.current && startsTurn(event)) {
+            runningRef.current = true;
+            setRunning(true);
+            beginTurnTiming();
+          }
+
           dispatch({ kind: "event", event });
 
           const liveTurn = turnStartRef.current > 0;
@@ -150,6 +166,8 @@ export function useChat(
             event.type === "done" ||
             event.type === "error"
           ) {
+            runningRef.current = false;
+            stoppingRef.current = false;
             setRunning(false);
           }
         }
@@ -168,7 +186,7 @@ export function useChat(
         }
       }
     },
-    [],
+    [beginTurnTiming],
   );
 
   const send = useCallback(
@@ -192,6 +210,8 @@ export function useChat(
       if (convo.title === "New chat" && trimmed) {
         onChange({ title: titleFrom(trimmed) });
       }
+      runningRef.current = true;
+      stoppingRef.current = false;
       setRunning(true);
       beginTurnTiming();
 
@@ -281,6 +301,8 @@ export function useChat(
     // which would end the chat. cancelTurn keys on run_id — known live
     // (runIdRef) or from a reopened conversation (state.runId).
     const runId = runIdRef.current || state.runId || "";
+    runningRef.current = false;
+    stoppingRef.current = Boolean(runId);
     setRunning(false);
     if (!runId) {
       // Nothing started yet to stop on the server: just drop the stream.
@@ -296,7 +318,10 @@ export function useChat(
         await client.cancelTurn(runId, { reason: "operator cancelled" });
       } catch (e) {
         // 409 (not mid-turn / not interactive) or 404 (run gone): nothing to
-        // stop — settle the UI anyway. Logged for devtools.
+        // stop — settle the UI anyway. Logged for devtools. No park follows
+        // to clear stoppingRef, so clear it here or the next woken turn
+        // would be hidden.
+        stoppingRef.current = false;
         console.warn("[chat] cancelTurn failed", e);
       }
     }

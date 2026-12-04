@@ -40,7 +40,9 @@ export type {
   MessagePart,
   ToolCall,
   SurfaceItem,
+  ChannelMessage,
 } from "./lib/eventReducer";
+export type { ChannelDelivery } from "./lib/channelDelivery";
 
 // Workspace pages outside a chat (an app panel beside it). The frame holds the
 // page's lease while mounted; `holdSurfaceLease` keeps a page leased without a

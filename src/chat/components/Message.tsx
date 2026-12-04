@@ -4,6 +4,7 @@ import Markdown from "./Markdown";
 import ThinkingBlock from "./ThinkingBlock";
 import ToolCard from "./ToolCard";
 import SurfaceCard from "./SurfaceCard";
+import ChannelRow from "./ChannelRow";
 import CopyButton from "./CopyButton";
 import SpeakButton from "./SpeakButton";
 import { answerText } from "../lib/speech";
@@ -46,6 +47,8 @@ export default function Message({
       </div>
     );
   }
+
+  if (message.role === "channel") return <ChannelRow message={message} />;
 
   const streaming = message.status === "streaming";
   // Copy (and read aloud) the answer text — not thinking or tool output.

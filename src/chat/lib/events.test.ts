@@ -99,6 +99,57 @@ describe("transcriptToEvents", () => {
   });
 });
 
+describe("transcriptToEvents — channel_input rows (RFC HL)", () => {
+  const transcript = (events: unknown[]) =>
+    ({ session: { id: "s1", user_id: "u", agent: "chat", created_at: "" }, events }) as unknown as TranscriptResponse;
+
+  it("turns a stored channel_input row into the deliveries the stream showed", () => {
+    const events = transcriptToEvents(
+      transcript([
+        {
+          seq: 5,
+          run_id: "r1",
+          ts_ns: 5,
+          type: "channel_input",
+          event: { type: "channel_input" },
+          payload: {
+            channel: "@sim/done",
+            stored: "_ws/w1/done",
+            wake: true,
+            messages: [{ id: "msg_1", publisher: "_workspace_app", payload: '{"ok":true}' }],
+          },
+        },
+      ]),
+    );
+    expect(events).toEqual([
+      {
+        type: "channel_delivery",
+        channel: {
+          channel: "@sim/done",
+          message_id: "msg_1",
+          scope: "",
+          payload_bytes: 11,
+          payload_preview: '{"ok":true}',
+          listener: true,
+          wake: true,
+        },
+      },
+    ]);
+  });
+
+  it("cuts a long message to the 200-character preview loomcycle sends", () => {
+    const body = "é".repeat(250);
+    const [e] = transcriptToEvents(
+      transcript([{ seq: 1, run_id: "r1", ts_ns: 1, type: "channel_input", payload: { channel: "x", messages: [{ id: "m", payload: body }] } }]),
+    );
+    expect(e.channel?.payload_preview).toBe("é".repeat(200) + "…");
+  });
+
+  it("yields nothing for a malformed row", () => {
+    expect(transcriptToEvents(transcript([{ seq: 1, run_id: "r1", ts_ns: 1, type: "channel_input", payload: { messages: "x" } }]))).toEqual([]);
+  });
+});
+
 describe("describeOverride", () => {
   it("leads with the routing move, which is what a reader is trying to explain", () => {
     expect(
