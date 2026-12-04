@@ -155,3 +155,74 @@ describe("SurfaceFrame", () => {
     expect(container.querySelector("iframe")).toBe(before);
   });
 });
+
+describe("SurfaceFrame — FluidUI host channel (RFC HM §7)", () => {
+  async function mounted(props: Partial<Parameters<typeof SurfaceFrame>[0]> = {}) {
+    const { host } = fakeHost({ frames: [framed("f1")] });
+    const view = render(<SurfaceFrame host={host} exposureId="f1" title="Game" {...props} />);
+    const iframe = await waitFor(() => {
+      const f = view.container.querySelector("iframe");
+      if (!f) throw new Error("no frame yet");
+      return f;
+    });
+    const win = iframe.contentWindow!;
+    const posted = vi.spyOn(win, "postMessage").mockImplementation(() => {});
+    return { ...view, iframe, win, posted };
+  }
+  const fromPage = (source: MessageEventSource | null, data: unknown) =>
+    act(() => {
+      window.dispatchEvent(new MessageEvent("message", { data, source }));
+    });
+
+  it("tells a loaded FluidUI page its context and that it is on screen, and nothing else", async () => {
+    const { iframe, posted } = await mounted({ fluid: true });
+    act(() => {
+      fireEvent.load(iframe);
+    });
+    const sent = posted.mock.calls.map(([m, target]) => ({ m: m as Record<string, unknown>, target: target as unknown }));
+    expect(sent.map((c) => c.m.type)).toEqual(["context", "visibility"]);
+    expect(sent[0].m).toMatchObject({ fluidHost: 1, color_scheme: "dark", locale: "en", reduced_motion: false });
+    expect(sent[1].m).toEqual({ fluidHost: 1, type: "visibility", visible: true });
+    // An opaque-origin frame can only be addressed as "*"; nothing sent carries a credential.
+    expect(sent.every((c) => c.target === "*")).toBe(true);
+    expect(JSON.stringify(sent)).not.toContain(TOKEN);
+  });
+
+  it("sends nothing to a page that is not a FluidUI surface", async () => {
+    const { iframe, posted } = await mounted();
+    act(() => {
+      fireEvent.load(iframe);
+    });
+    expect(posted).not.toHaveBeenCalled();
+  });
+
+  it("sizes the inline frame to the height the page asks for, within bounds", async () => {
+    const { win, container } = await mounted({ fluid: true });
+    await fromPage(win, { fluidHost: 1, type: "size", height: 260 });
+    const body = container.querySelector(".surface-frame__body") as HTMLElement;
+    expect(body.style.height).toBe("clamp(120px, 260px, 80vh)");
+  });
+
+  it("takes the title and attention from its own page only", async () => {
+    const onTitle = vi.fn();
+    const onAttention = vi.fn();
+    const { win } = await mounted({ fluid: true, onTitle, onAttention });
+    await fromPage(window, { fluidHost: 1, type: "title", title: "Sign in to loomboard" });
+    await fromPage(null, { fluidHost: 1, type: "attention" });
+    expect(onTitle).not.toHaveBeenCalled();
+    expect(onAttention).not.toHaveBeenCalled();
+
+    await fromPage(win, { fluidHost: 1, type: "title", title: "Who am I?" });
+    await fromPage(win, { fluidHost: 1, type: "attention" });
+    expect(onTitle).toHaveBeenCalledWith("Who am I?");
+    expect(onAttention).toHaveBeenCalledTimes(1);
+  });
+
+  it("ignores a page's request when it is not a FluidUI surface", async () => {
+    const onTitle = vi.fn();
+    const { win } = await mounted({ onTitle });
+    await fromPage(win, { fluidHost: 1, type: "title", title: "Who am I?" });
+    expect(onTitle).not.toHaveBeenCalled();
+  });
+});
+

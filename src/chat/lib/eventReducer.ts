@@ -64,6 +64,8 @@ export interface SurfaceItem {
   state: "live" | "closed";
   /** `unexposed`, `released`, `idle` or `lost`, once closed. */
   closedReason?: string;
+  /** A FluidUI surface (RFC HM): its shell speaks the host channel. */
+  fluid?: boolean;
 }
 
 export interface UserMessage {
@@ -199,6 +201,9 @@ function openSurface(messages: ChatMessage[], info: SurfacePayload): ChatMessage
     ...(info.workspace !== undefined && { workspace: info.workspace }),
     ...(info.base_path !== undefined && { basePath: info.base_path }),
     ...(info.expires_at !== undefined && { expiresAt: info.expires_at }),
+    // `fluid: 1` marks a FluidUI surface (RFC HM §3); not yet in the client's
+    // SurfaceInfo, so read off the wire as it comes.
+    ...((info as { fluid?: unknown }).fluid === 1 && { fluid: true }),
   };
   // The same id again is an update (a new deadline, RFC HI). A close is final,
   // so an update never reopens a closed page.

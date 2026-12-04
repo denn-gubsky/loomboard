@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { AppWindow, Pin, PinOff } from "lucide-react";
 import type { SurfaceItem } from "../lib/eventReducer";
 import { describeSurfaceState } from "../lib/surface";
@@ -19,11 +20,14 @@ export default function SurfaceCard({ surface, agent }: { surface: SurfaceItem; 
   // A closed page is not worth pinning, but one pinned already can be unpinned.
   const canToggle = !!pins && (live || pinned);
   const framed = live && !pinned && canFrame(host);
+  // A FluidUI page may name itself (RFC HM §7). Shown as the card's label
+  // only; the strip below still says the content is the agent's.
+  const [pageTitle, setPageTitle] = useState<string>();
   return (
     <div className={live ? "surface-card live" : "surface-card closed"} data-exposure={surface.exposureId}>
       <div className="surface-head">
         <AppWindow size={15} aria-hidden />
-        <span className="surface-title">{surface.title || t.surface.untitled}</span>
+        <span className="surface-title">{pageTitle || surface.title || t.surface.untitled}</span>
         <span className="surface-state">{live ? t.surface.live : t.surface.closedBadge}</span>
         {canToggle && (
           <button
@@ -45,6 +49,8 @@ export default function SurfaceCard({ surface, agent }: { surface: SurfaceItem; 
           title={surface.title}
           agent={agent}
           onClosed={(reason) => host.onClosed?.({ ...surface, state: "closed", closedReason: reason })}
+          fluid={surface.fluid}
+          onTitle={setPageTitle}
         />
       ) : (
         <>
