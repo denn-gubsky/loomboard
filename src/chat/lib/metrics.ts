@@ -108,6 +108,11 @@ export function estimateConversationTokens(messages: readonly ChatMessage[]): nu
       chars += m.text.length;
       continue;
     }
+    if (m.role === "channel") {
+      // The model reads each delivered message; the preview is all we hold.
+      for (const d of m.deliveries) chars += d.preview.length;
+      continue;
+    }
     for (const p of m.parts) {
       if (p.type === "text" || p.type === "thinking") chars += p.text.length;
       else if (p.type === "tool") {

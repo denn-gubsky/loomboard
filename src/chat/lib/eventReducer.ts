@@ -19,6 +19,7 @@ import {
   type InterruptionInfo,
 } from "./events";
 import type { SentAttachment } from "./attachments";
+import { deliveryFrom, type ChannelDelivery } from "./channelDelivery";
 import { en, type ChatMessages } from "../i18n/en";
 
 // ---- View model ----
@@ -82,7 +83,15 @@ export interface AssistantMessage {
   error?: string;
 }
 
-export type ChatMessage = UserMessage | AssistantMessage;
+/** Messages the run took from channels it listens to (RFC HL): what a
+ *  workspace's program or the runtime sent, shown where it entered the
+ *  conversation. Never the user's message, and never rendered as Markdown. */
+export interface ChannelMessage {
+  role: "channel";
+  deliveries: ChannelDelivery[];
+}
+
+export type ChatMessage = UserMessage | AssistantMessage | ChannelMessage;
 
 export interface ChatState {
   messages: ChatMessage[];
@@ -265,6 +274,24 @@ function closeOpen(messages: ChatMessage[]): ChatMessage[] {
   const next = messages.slice();
   next[next.length - 1] = { ...open, status: "done" };
   return next;
+}
+
+/** Add a delivery as a channel row: onto the last row when the previous
+ *  delivery made it (one batch is one row), else as a new row after a
+ *  closed reply. A turn the delivery joins mid-way continues below it, so the
+ *  reply before it is closed here. A message already shown is skipped:
+ *  delivery is at least once, and a reload may replay one the stream showed. */
+function addDelivery(messages: ChatMessage[], d: ChannelDelivery): ChatMessage[] {
+  for (const m of messages) {
+    if (m.role === "channel" && m.deliveries.some((x) => x.messageId === d.messageId)) return messages;
+  }
+  const last = messages[messages.length - 1];
+  if (last && last.role === "channel") {
+    const next = messages.slice();
+    next[next.length - 1] = { ...last, deliveries: [...last.deliveries, d] };
+    return next;
+  }
+  return [...closeOpen(messages), { role: "channel", deliveries: [d] }];
 }
 
 function appendDelta(
@@ -602,6 +629,12 @@ function applyEvent(state: ChatState, ev: ChatEvent, t: ChatMessages): ChatState
 
     case "interruption_pending":
       return { ...state, pendingInterrupt: ev.interruption ?? null };
+
+    case "channel_delivery": {
+      const d = deliveryFrom(ev);
+      if (!d) return state;
+      return { ...state, awaitingInput: false, messages: addDelivery(state.messages, d) };
+    }
 
     case "awaiting_input":
       return { ...state, awaitingInput: true, messages: closeOpen(state.messages) };

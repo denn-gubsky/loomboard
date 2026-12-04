@@ -37,6 +37,19 @@ describe("previewFromMessages", () => {
     expect(previewFromMessages(msgs, 3)).toEqual([{ role: "assistant", kind: "tool", text: "page: Sales chart" }]);
   });
 
+  it("collapses a channel row to one chip naming its last channel, never its untrusted text", () => {
+    const msgs: ChatMessage[] = [
+      {
+        role: "channel",
+        deliveries: [
+          { messageId: "m1", channel: "@sim/progress", preview: '{"pct":90}', wake: false },
+          { messageId: "m2", channel: "@sim/done", preview: '{"ok":true}', wake: true },
+        ],
+      },
+    ];
+    expect(previewFromMessages(msgs, 3)).toEqual([{ role: "assistant", kind: "tool", text: "@sim/done" }]);
+  });
+
   it("collapses thinking to a placeholder (never dumps reasoning text)", () => {
     const msgs: ChatMessage[] = [
       assistant({ type: "thinking", text: "long private chain of thought" }),

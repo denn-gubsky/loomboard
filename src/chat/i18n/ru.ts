@@ -160,6 +160,20 @@ export const ru: ChatMessages = {
     untitledSection: "Раздел без названия",
     chunkHasNoDocument: "У фрагмента нет документа.",
   },
+  channel: {
+    fromApp: (workspace: string, name: string) => `Приложение в ${workspace} · ${name}`,
+    fromRuntime: (workspace: string) => `Среда выполнения · ${workspace}`,
+    fromChannel: (name: string) => `Канал ${name}`,
+    woke: "Разбудило агента",
+    untrusted: "Отправлено программой или каналом, а не вами. Агент читает это как недоверенный ввод.",
+    expand: "Показать сообщение целиком",
+    collapse: "Свернуть",
+    exited: (server: string | undefined, code: number | undefined) =>
+      `${server ? `Сервер ${server}` : "Сервер"} остановился${code === undefined ? "" : ` (код выхода ${code})`}.`,
+    lost: "Исполнитель, на котором работала эта рабочая область, пропал.",
+    throttled: (channel: string | undefined, dropped: number | undefined) =>
+      `Приложение отправило слишком много сообщений${channel ? ` в ${channel}` : ""}${dropped ? `: отклонено ${dropped}` : ""}.`,
+  },
   workspaceStatus: {
     label: "Состояние задач",
     name: (workspace: string, channel: string) => `${workspace} · ${channel}`,
