@@ -19,6 +19,8 @@ export interface PinnedApp {
   closedReason?: string;
   /** The idle deadline when last told (RFC 3339). */
   expiresAt?: string;
+  /** A FluidUI surface (RFC HM): its frame speaks the host channel. */
+  fluid?: boolean;
 }
 
 const PREFIX = "loomboard.pinnedApps";
@@ -110,6 +112,7 @@ function fromSurface(s: SurfaceItem): Omit<PinnedApp, "conversationId" | "agent"
     ...(s.workspace !== undefined && { workspace: s.workspace }),
     ...(s.closedReason !== undefined && { closedReason: s.closedReason }),
     ...(s.expiresAt !== undefined && { expiresAt: s.expiresAt }),
+    ...(s.fluid && { fluid: true }),
   };
 }
 

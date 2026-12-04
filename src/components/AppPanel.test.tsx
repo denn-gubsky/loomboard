@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import AppPanel from "./AppPanel";
 import type { PinnedApp } from "../state/pinnedApps";
+import { createLoomcycleClient, type SurfaceHost } from "../chat";
 
 afterEach(cleanup);
 
@@ -100,5 +101,56 @@ describe("AppPanel", () => {
       expect(after[1]).toBe(second);
       expect(screen.getByRole("tab", { name: "App p2" }).getAttribute("aria-selected")).toBe("true");
     });
+  });
+});
+
+describe("AppPanel — a FluidUI page asking for attention (RFC HM §7)", () => {
+  // A runtime that mints a frame for any page and grants any lease.
+  function frameHost(): SurfaceHost {
+    const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
+    const fetchImpl: typeof fetch = async (input, init) => {
+      const url = new URL(typeof input === "string" ? input : (input as Request).url);
+      const id = url.pathname.split("/").pop();
+      if (url.pathname.startsWith("/v1/workspaces/exposure-frames/")) {
+        return json({ frame_path: `/v1/workspaces/exposures/${id}/~f/cap/`, expires_at: new Date(Date.now() + 600_000).toISOString() });
+      }
+      if (url.pathname.startsWith("/v1/workspaces/exposure-leases/")) {
+        if (init?.method === "DELETE") return new Response(null, { status: 204 });
+        return json({ lease_expires_at: new Date(Date.now() + 600_000).toISOString() });
+      }
+      return new Response("{}", { status: 404 });
+    };
+    return { client: createLoomcycleClient({ baseUrl: "https://lc.example", token: "t", fetch: fetchImpl }), frameBase: "https://lc.example" };
+  }
+
+  async function panel() {
+    const view = show([pin("a", { fluid: true }), pin("b", { fluid: true })], { host: frameHost() });
+    const frames = await waitFor(() => {
+      const f = view.container.querySelectorAll("iframe");
+      if (f.length < 2) throw new Error("frames not ready");
+      return f;
+    });
+    const attention = (i: number) =>
+      act(() => {
+        window.dispatchEvent(new MessageEvent("message", { data: { fluidHost: 1, type: "attention" }, source: frames[i].contentWindow }));
+      });
+    const tab = (name: string) => screen.getByRole("tab", { name: new RegExp(name) });
+    return { attention, tab };
+  }
+
+  it("marks the tab of a page that changed while another tab was open, until it is opened", async () => {
+    const { attention, tab } = await panel();
+    await attention(1);
+    expect(tab("App b").className).toContain("attention");
+    expect(tab("App b").title).toBe("App b — changed while you were away");
+
+    fireEvent.click(tab("App b"));
+    expect(tab("App b").className).not.toContain("attention");
+  });
+
+  it("does not mark the tab that is on screen", async () => {
+    const { attention, tab } = await panel();
+    await attention(0);
+    expect(tab("App a").className).not.toContain("attention");
   });
 });

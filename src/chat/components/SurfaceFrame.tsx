@@ -1,7 +1,8 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Maximize2, Minimize2, RotateCw } from "lucide-react";
 import { describeSurfaceClosed } from "../lib/surface";
 import { useSurfaceFrame, type SurfaceHost } from "../hooks/useSurfaceFrame";
+import { useFluidHost } from "../hooks/useFluidHost";
 import { useI18n } from "../i18n";
 
 // The iframe's sandbox. Never allow-same-origin (the page would share
@@ -23,6 +24,9 @@ export default function SurfaceFrame({
   actions,
   fill,
   onClosed,
+  fluid,
+  onTitle,
+  onAttention,
 }: {
   host: SurfaceHost;
   exposureId: string;
@@ -34,10 +38,31 @@ export default function SurfaceFrame({
   fill?: boolean;
   /** Told once that the page turned out closed. */
   onClosed?: (reason: string | undefined) => void;
+  /** A FluidUI surface (RFC HM §7): speak the host channel with its page.
+   *  The page's wanted height then sizes the inline frame. */
+  fluid?: boolean;
+  /** The page's title, as it asks (FluidUI only). Untrusted text. */
+  onTitle?: (title: string) => void;
+  /** The page changed while not on screen (FluidUI only). */
+  onAttention?: () => void;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { view, reload } = useSurfaceFrame(host, exposureId, onClosed);
   const [full, setFull] = useState(false);
+  const frameRef = useRef<HTMLIFrameElement>(null);
+  const [askedHeight, setAskedHeight] = useState<number>();
+  useFluidHost(frameRef, !!fluid && view.status === "ready", locale, {
+    onSize: setAskedHeight,
+    onTitle,
+    onAttention,
+  });
+  // Inline only: in the panel or at full size the frame fills its space. The
+  // floor keeps a page that asks for nothing usable; the ceiling keeps one
+  // from pushing the chat off screen.
+  const bodyStyle =
+    askedHeight !== undefined && !fill && !full
+      ? { height: `clamp(120px, ${askedHeight}px, 80vh)` }
+      : undefined;
 
   useEffect(() => {
     if (!full) return;
@@ -68,9 +93,10 @@ export default function SurfaceFrame({
           </button>
         )}
       </div>
-      <div className="surface-frame__body">
+      <div className="surface-frame__body" style={bodyStyle}>
         {ready && (
           <iframe
+            ref={frameRef}
             className="surface-frame__iframe"
             src={view.src}
             title={title || t.surface.interactivePage}

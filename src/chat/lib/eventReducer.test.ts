@@ -657,6 +657,12 @@ describe("chatReducer — workspace pages (surface)", () => {
     ev("surface_closed", { surface: { exposure_id: id, reason } });
   const surfaces = (s: ChatState) => surfacesOf(s.messages);
 
+  it("marks a FluidUI surface (fluid: 1), and only that", () => {
+    expect(surfaces(run([opened("e1", { fluid: 1 })]))[0].fluid).toBe(true);
+    expect(surfaces(run([opened("e1")]))[0].fluid).toBeUndefined();
+    expect(surfaces(run([opened("e1", { fluid: true })]))[0].fluid).toBeUndefined();
+  });
+
   it("shows an opened page as a live surface part in the turn that published it", () => {
     const s = run([
       ev("tool_call", { tool_use: { id: "t1", name: "Workspace", input: { op: "expose" } } }),
