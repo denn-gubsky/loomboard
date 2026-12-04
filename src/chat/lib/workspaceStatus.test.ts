@@ -55,6 +55,7 @@ describe("usesWorkspace", () => {
   it("is true once a Workspace tool call or a page is in the conversation", () => {
     expect(usesWorkspace([reply({ type: "tool", call: { id: "t", name: "Workspace", input: {} } })])).toBe(true);
     expect(usesWorkspace([reply({ type: "surface", surface: { exposureId: "e", kind: "page", state: "live" } })])).toBe(true);
+    expect(usesWorkspace([{ role: "channel", deliveries: [{ messageId: "m", channel: "@job/done", preview: "{}", wake: true }] }])).toBe(true);
   });
 
   it("is false for a conversation that never used one", () => {

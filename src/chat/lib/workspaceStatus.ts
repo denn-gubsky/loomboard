@@ -58,11 +58,12 @@ export function readStatus(value: unknown): StatusValue {
   return pct === undefined ? { text } : { text, pct };
 }
 
-/** Whether the conversation has used a workspace: a Workspace tool call or a
- *  page. Until then there is nothing to look for, and
+/** Whether the conversation has used a workspace: a Workspace tool call, a
+ *  page, or a message from a channel. Until then there is nothing to look for, and
  *  the chat makes no listing call. */
 export function usesWorkspace(messages: readonly ChatMessage[]): boolean {
   for (const m of messages) {
+    if (m.role === "channel") return true;
     if (m.role !== "assistant") continue;
     for (const p of m.parts) {
       if (p.type === "surface") return true;
