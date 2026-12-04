@@ -38,13 +38,14 @@ export function visibilityMessage(visible: boolean): HostMessage {
 
 /** What the page may ask of loomboard. */
 export type PageMessage =
+  | { type: "ready" }
   | { type: "size"; height: number }
   | { type: "title"; title: string }
   | { type: "attention" };
 
 /** The tallest inline height a page may ask for, in CSS pixels. */
 export const MAX_PAGE_HEIGHT = 4000;
-const MAX_TITLE = 120;
+const MAX_TITLE = 200;
 
 /** A page's message when it is one of the three requests, else null.
  *  Anything else, a wrong version or a malformed value included, is dropped. */
@@ -66,35 +67,52 @@ export function parsePageMessage(data: unknown): PageMessage | null {
     }
     case "attention":
       return { type: "attention" };
+    case "ready":
+      return { type: "ready" };
     default:
       return null;
   }
 }
 
-/** The chat's CSS variables a surface may borrow, by token name. */
+/** The chat's CSS variables a surface may borrow, by token name. The page
+ *  sets each as `--lc-<name>` and reads a fixed set of them (listed in
+ *  loomcycle's FluidUI guide); names it does not read are ignored. */
 export const TOKEN_VARS: Record<string, string> = {
   bg: "--bg",
   surface: "--bg-elevated",
   text: "--text",
-  text_dim: "--text-dim",
+  "text-dim": "--text-dim",
   accent: "--accent",
   border: "--border",
   danger: "--danger",
   ok: "--ok",
   warn: "--warn",
-  font_sans: "--font-sans",
-  font_mono: "--font-mono",
+  "font-sans": "--font-sans",
+  "font-mono": "--font-mono",
 };
 
+// The page's rules for a token (loomcycle's FluidUI note, §6.1): it drops a
+// token that breaks one, so one is not sent. A name is [a-z0-9-]{1,48}; a
+// value is at most 200 characters, with no character that could end the
+// declaration or open a rule, and nothing that loads or evaluates.
+const MAX_TOKENS = 64;
 const MAX_TOKEN = 200;
+const TOKEN_NAME = /^[a-z0-9-]{1,48}$/;
+const TOKEN_VALUE_BAD = /[;{}<>\\\n\r]|url\(|expression\(|@import/i;
+
+export function validToken(name: string, value: string): boolean {
+  return TOKEN_NAME.test(name) && value.length > 0 && value.length <= MAX_TOKEN && !TOKEN_VALUE_BAD.test(value);
+}
 
 /** The design tokens, read through `read` (a computed style's
- *  getPropertyValue). Empty values are left out; none at all gives undefined. */
+ *  getPropertyValue), each kept only if the page would take it. None at all
+ *  gives undefined. */
 export function readTokens(read: (cssVar: string) => string): Record<string, string> | undefined {
   const out: Record<string, string> = {};
   for (const [name, cssVar] of Object.entries(TOKEN_VARS)) {
+    if (Object.keys(out).length >= MAX_TOKENS) break;
     const v = read(cssVar).trim();
-    if (v && v.length <= MAX_TOKEN) out[name] = v;
+    if (validToken(name, v)) out[name] = v;
   }
   return Object.keys(out).length ? out : undefined;
 }

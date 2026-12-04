@@ -54,17 +54,22 @@ export function useFluidHost(
         tokens: readTokens((v) => style.getPropertyValue(v)),
       };
     };
+    // Nothing is sent until the page says it listens (`ready`): a message
+    // before that is lost. Each `ready` is a new document (a reload, a
+    // re-minted frame), which has heard nothing, so it gets everything.
+    let ready = false;
     let last = "";
     let visible = true;
     const sendContext = () => {
+      if (!ready) return;
       const m = contextMessage(context());
       const key = JSON.stringify(m);
       if (key === last) return;
       last = key;
       post(m);
     };
-    // A load is a new document: it has heard nothing yet.
-    const onLoad = () => {
+    const onReady = () => {
+      ready = true;
       last = "";
       sendContext();
       post(visibilityMessage(visible));
@@ -77,7 +82,7 @@ export function useFluidHost(
             const now = entries.some((e) => e.isIntersecting);
             if (now === visible) return;
             visible = now;
-            post(visibilityMessage(visible));
+            if (ready) post(visibilityMessage(visible));
           });
     io?.observe(frame);
     const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(sendContext);
@@ -85,12 +90,12 @@ export function useFluidHost(
     const mo = new MutationObserver(sendContext);
     mo.observe(themed, { attributes: true, attributeFilter: ["data-theme"] });
     motion?.addEventListener?.("change", sendContext);
-    frame.addEventListener("load", onLoad);
 
     const onMessage = (e: MessageEvent) => {
       if (e.source === null || e.source !== frame.contentWindow) return;
       const m: PageMessage | null = parsePageMessage(e.data);
       if (!m) return;
+      if (m.type === "ready") return onReady();
       const h = handlersRef.current;
       if (m.type === "size") h.onSize?.(m.height);
       else if (m.type === "title") h.onTitle?.(m.title);
@@ -98,13 +103,11 @@ export function useFluidHost(
     };
     window.addEventListener("message", onMessage);
 
-    sendContext();
     return () => {
       io?.disconnect();
       ro?.disconnect();
       mo.disconnect();
       motion?.removeEventListener?.("change", sendContext);
-      frame.removeEventListener("load", onLoad);
       window.removeEventListener("message", onMessage);
     };
     // The locale is sent again when it changes; the frame element is read
