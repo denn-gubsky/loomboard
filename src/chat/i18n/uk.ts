@@ -160,6 +160,20 @@ export const uk: ChatMessages = {
     untitledSection: "Розділ без назви",
     chunkHasNoDocument: "Фрагмент не належить жодному документу.",
   },
+  channel: {
+    fromApp: (workspace: string, name: string) => `Застосунок у ${workspace} · ${name}`,
+    fromRuntime: (workspace: string) => `Середовище виконання · ${workspace}`,
+    fromChannel: (name: string) => `Канал ${name}`,
+    woke: "Розбудило агента",
+    untrusted: "Надіслано програмою або каналом, а не вами. Агент читає це як недовірене введення.",
+    expand: "Показати повідомлення повністю",
+    collapse: "Згорнути",
+    exited: (server: string | undefined, code: number | undefined) =>
+      `${server ? `Сервер ${server}` : "Сервер"} зупинився${code === undefined ? "" : ` (код виходу ${code})`}.`,
+    lost: "Виконавець, на якому працював цей робочий простір, зник.",
+    throttled: (channel: string | undefined, dropped: number | undefined) =>
+      `Застосунок надіслав забагато повідомлень${channel ? ` у ${channel}` : ""}${dropped ? `: відхилено ${dropped}` : ""}.`,
+  },
   surface: {
     untitled: "Сторінка без назви",
     interactivePage: "Інтерактивна сторінка",
