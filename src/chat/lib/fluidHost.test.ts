@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { contextMessage, MAX_PAGE_HEIGHT, parsePageMessage, readTokens, visibilityMessage } from "./fluidHost";
+import { contextMessage, MAX_PAGE_HEIGHT, parsePageMessage, readTokens, TOKEN_VARS, validToken, visibilityMessage } from "./fluidHost";
 
 describe("parsePageMessage", () => {
+  it("takes the page's ready", () => {
+    expect(parsePageMessage({ fluidHost: 1, type: "ready" })).toEqual({ type: "ready" });
+  });
+
   it("takes the three page requests", () => {
     expect(parsePageMessage({ fluidHost: 1, type: "size", height: 312.6 })).toEqual({ type: "size", height: 313 });
     expect(parsePageMessage({ fluidHost: 1, type: "title", title: "Who am I?" })).toEqual({ type: "title", title: "Who am I?" });
@@ -15,7 +19,7 @@ describe("parsePageMessage", () => {
   it("makes a title one plain line of bounded length", () => {
     expect(parsePageMessage({ fluidHost: 1, type: "title", title: "  a\nb\u0007c  " })).toEqual({ type: "title", title: "a b c" });
     const long = parsePageMessage({ fluidHost: 1, type: "title", title: "x".repeat(500) });
-    expect(long?.type === "title" && long.title.length).toBe(120);
+    expect(long?.type === "title" && long.title.length).toBe(200);
   });
 
   it("drops anything else: another version, a command, a bad value, not an object", () => {
@@ -54,5 +58,27 @@ describe("readTokens", () => {
 
   it("gives nothing when no variable is set", () => {
     expect(readTokens(() => "")).toBeUndefined();
+  });
+});
+
+describe("tokens the page will take (FluidUI note §6.1)", () => {
+  it("names every token as the page reads names: [a-z0-9-]{1,48}", () => {
+    for (const name of Object.keys(TOKEN_VARS)) expect(name).toMatch(/^[a-z0-9-]{1,48}$/);
+    expect(Object.keys(TOKEN_VARS)).toContain("text-dim");
+    expect(Object.keys(TOKEN_VARS)).toContain("font-sans");
+  });
+
+  it("drops a value the page would drop, and keeps a plain one", () => {
+    expect(validToken("accent", "#6ea8fe")).toBe(true);
+    expect(validToken("font-sans", '"Inter Variable", system-ui, sans-serif')).toBe(true);
+    for (const v of ["red;color:blue", "a{b}", "<x>", "a\\b", "a\nb", "url(https://x)", "URL(x)", "expression(1)", "@import x", "x".repeat(201), ""]) {
+      expect(validToken("accent", v)).toBe(false);
+    }
+    expect(validToken("text_dim", "#fff")).toBe(false);
+  });
+
+  it("leaves a bad value out of the tokens it reads", () => {
+    const vars: Record<string, string> = { "--accent": "#6ea8fe", "--bg": "url(https://evil.example/x.png)" };
+    expect(readTokens((v) => vars[v] ?? "")).toEqual({ accent: "#6ea8fe" });
   });
 });

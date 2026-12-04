@@ -104,3 +104,41 @@ describe("fluidEvent", () => {
     expect(fluidEvent(d("@game/events", '{"fluid":1,"kind":"event","node":"q","name":"typed","value":"xxxx…'))).toBeNull();
   });
 });
+
+describe("publisher kind and payload (RFC HL Amendment 1, loomcycle 1.179)", () => {
+  it("reads who published a delivery and its whole message", () => {
+    const ev = delivery({
+      channel: "@game/events",
+      message_id: "m1",
+      payload_preview: "{}",
+      listener: true,
+      wake: true,
+      publisher_kind: "person",
+      payload: { fluid: 1, kind: "event", node: "yes", name: "choose", value: true },
+    });
+    expect(deliveryFrom(ev)).toMatchObject({ publisherKind: "person", payload: { node: "yes" } });
+  });
+
+  it("leaves them out when an older runtime does not send them", () => {
+    const d = deliveryFrom(delivery({ channel: "@job/done", message_id: "m1", payload_preview: "{}", listener: true }));
+    expect(d).not.toHaveProperty("publisherKind");
+    expect(d).not.toHaveProperty("payload");
+  });
+
+  it("reads a surface event from the whole message when the preview was cut", () => {
+    const long = "x".repeat(300);
+    const d = {
+      messageId: "m",
+      channel: "@game/input",
+      preview: JSON.stringify({ fluid: 1, kind: "event", node: "q", name: "typed", value: long }).slice(0, 200) + "…",
+      wake: false,
+      payload: { fluid: 1, kind: "event", node: "q", name: "typed", value: long },
+    };
+    expect(fluidEvent(d)).toMatchObject({ kind: "event", name: "typed", node: "q" });
+  });
+
+  it("takes the control's label when the event carries one, as one plain line", () => {
+    const d = { messageId: "m", channel: "@game/events", preview: "", wake: true, payload: { fluid: 1, kind: "event", node: "a-yes", name: "choose", value: true, label: " Yes\n" } };
+    expect(fluidEvent(d)).toEqual({ kind: "event", node: "a-yes", name: "choose", value: "true", label: "Yes" });
+  });
+});

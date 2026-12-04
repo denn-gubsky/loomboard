@@ -174,11 +174,14 @@ describe("SurfaceFrame — FluidUI host channel (RFC HM §7)", () => {
       window.dispatchEvent(new MessageEvent("message", { data, source }));
     });
 
-  it("tells a loaded FluidUI page its context and that it is on screen, and nothing else", async () => {
-    const { iframe, posted } = await mounted({ fluid: true });
+  it("waits for the page's ready, then tells it its context and that it is on screen, and nothing else", async () => {
+    const { iframe, win, posted } = await mounted({ fluid: true });
     act(() => {
       fireEvent.load(iframe);
     });
+    // A load is not the page listening: nothing goes before its ready.
+    expect(posted).not.toHaveBeenCalled();
+    await fromPage(win, { fluidHost: 1, type: "ready" });
     const sent = posted.mock.calls.map(([m, target]) => ({ m: m as Record<string, unknown>, target: target as unknown }));
     expect(sent.map((c) => c.m.type)).toEqual(["context", "visibility"]);
     expect(sent[0].m).toMatchObject({ fluidHost: 1, color_scheme: "dark", locale: "en", reduced_motion: false });
@@ -188,11 +191,50 @@ describe("SurfaceFrame — FluidUI host channel (RFC HM §7)", () => {
     expect(JSON.stringify(sent)).not.toContain(TOKEN);
   });
 
+  it("sends everything again on a later ready: a reloaded page has heard nothing", async () => {
+    const { win, posted } = await mounted({ fluid: true });
+    await fromPage(win, { fluidHost: 1, type: "ready" });
+    await fromPage(win, { fluidHost: 1, type: "ready" });
+    expect(posted.mock.calls.map(([m]) => (m as { type: string }).type)).toEqual(["context", "visibility", "context", "visibility"]);
+  });
+
+  it("sends a change only once the page is ready, then sends each change", async () => {
+    const { win, posted } = await mounted({ fluid: true });
+    const html = document.documentElement;
+    try {
+      // The page does not listen yet: a theme change now would be lost.
+      await act(async () => {
+        html.setAttribute("data-theme", "light");
+        await Promise.resolve();
+      });
+      expect(posted).not.toHaveBeenCalled();
+
+      await fromPage(win, { fluidHost: 1, type: "ready" });
+      expect((posted.mock.calls[0][0] as { color_scheme: string }).color_scheme).toBe("light");
+
+      await act(async () => {
+        html.setAttribute("data-theme", "dark");
+        await Promise.resolve();
+      });
+      const last = posted.mock.calls[posted.mock.calls.length - 1][0] as { type: string; color_scheme: string };
+      expect(last).toMatchObject({ type: "context", color_scheme: "dark" });
+    } finally {
+      html.removeAttribute("data-theme");
+    }
+  });
+
+  it("takes a ready only from its own page", async () => {
+    const { posted } = await mounted({ fluid: true });
+    await fromPage(window, { fluidHost: 1, type: "ready" });
+    expect(posted).not.toHaveBeenCalled();
+  });
+
   it("sends nothing to a page that is not a FluidUI surface", async () => {
-    const { iframe, posted } = await mounted();
+    const { iframe, win, posted } = await mounted();
     act(() => {
       fireEvent.load(iframe);
     });
+    await fromPage(win, { fluidHost: 1, type: "ready" });
     expect(posted).not.toHaveBeenCalled();
   });
 

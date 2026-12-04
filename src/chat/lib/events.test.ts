@@ -132,9 +132,21 @@ describe("transcriptToEvents — channel_input rows (RFC HL)", () => {
           payload_preview: '{"ok":true}',
           listener: true,
           wake: true,
+          publisher_kind: "app",
+          payload: { ok: true },
         },
       },
     ]);
+  });
+
+  it("names the runtime's own publishers' kind, and leaves anyone else's to the delivery event", () => {
+    const row = (publisher: string) =>
+      transcriptToEvents(
+        transcript([{ seq: 1, run_id: "r1", ts_ns: 1, type: "channel_input", payload: { channel: "@g/events", messages: [{ id: "m", publisher, payload: "{}" }] } }]),
+      )[0].channel as unknown as Record<string, unknown>;
+    expect(row("_system").publisher_kind).toBe("runtime");
+    expect(row("_workspace_app").publisher_kind).toBe("app");
+    expect(row("u-123")).not.toHaveProperty("publisher_kind");
   });
 
   it("cuts a long message to the 200-character preview loomcycle sends", () => {
