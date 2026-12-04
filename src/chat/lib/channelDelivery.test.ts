@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { channelSource, deliveryFrom, runtimeNotice, startsTurn } from "./channelDelivery";
+import { channelSource, deliveryFrom, fluidEvent, runtimeNotice, startsTurn } from "./channelDelivery";
 import type { ChatEvent } from "./events";
 
 function delivery(channel: Record<string, unknown>): ChatEvent {
@@ -63,5 +63,44 @@ describe("startsTurn", () => {
     expect(startsTurn(delivery({ channel: "@sim/progress", message_id: "m", listener: true, wake: false }))).toBe(false);
     expect(startsTurn({ type: "usage" } as ChatEvent)).toBe(false);
     expect(startsTurn({ type: "awaiting_input" } as ChatEvent)).toBe(false);
+  });
+});
+
+describe("fluidEvent", () => {
+  const d = (channel: string, preview: string) => ({ messageId: "m", channel, preview, wake: true });
+
+  it("reads what the person did from a surface's events and input channels", () => {
+    const ev = '{"fluid":1,"kind":"event","rev":7,"node":"answer-yes","name":"choose","value":true}';
+    expect(fluidEvent(d("@game/events", ev))).toEqual({ kind: "event", name: "choose", node: "answer-yes", value: "true" });
+    expect(fluidEvent(d("@game/input", '{"fluid":1,"kind":"event","node":"q","name":"typed","value":"a cat"}'))).toEqual({
+      kind: "event",
+      name: "typed",
+      node: "q",
+      value: "a cat",
+    });
+    expect(fluidEvent(d("@game/events", '{"fluid":1,"kind":"event","node":"go","name":"press"}'))).toEqual({
+      kind: "event",
+      name: "press",
+      node: "go",
+    });
+  });
+
+  it("reads the shell's ready and error", () => {
+    expect(fluidEvent(d("@game/events", '{"fluid":1,"kind":"ready","rev":0}'))).toEqual({ kind: "ready" });
+    expect(fluidEvent(d("@game/events", '{"fluid":1,"kind":"error"}'))).toEqual({ kind: "error" });
+  });
+
+  it("cuts a long value", () => {
+    const e = fluidEvent(d("@game/input", JSON.stringify({ fluid: 1, kind: "event", node: "q", name: "typed", value: "x".repeat(100) })));
+    expect(e?.kind === "event" && e.value).toHaveLength(80);
+  });
+
+  it("is null for another channel, a message without fluid, or a preview cut mid-JSON", () => {
+    const ev = '{"fluid":1,"kind":"event","node":"n","name":"x"}';
+    expect(fluidEvent(d("@game/done", ev))).toBeNull();
+    expect(fluidEvent(d("@game/_runtime", ev))).toBeNull();
+    expect(fluidEvent(d("events", ev))).toBeNull();
+    expect(fluidEvent(d("@game/events", '{"kind":"event","node":"n","name":"x"}'))).toBeNull();
+    expect(fluidEvent(d("@game/events", '{"fluid":1,"kind":"event","node":"q","name":"typed","value":"xxxx…'))).toBeNull();
   });
 });

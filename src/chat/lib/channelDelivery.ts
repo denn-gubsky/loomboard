@@ -110,3 +110,41 @@ export function startsTurn(ev: ChatEvent): boolean {
       return false;
   }
 }
+
+/** What the person did in a FluidUI surface (RFC HM §1, §4), read from a
+ *  delivery on the surface's `events` (wakes) or `input` (waits) channel:
+ *  `{fluid: 1, kind, rev, node, name, value}` from the surface's shell. The
+ *  event names the node and the value, not the control's label, which only
+ *  the stored tree holds. Null when the delivery is not one, or its preview
+ *  is cut JSON (a long value; gap G41). */
+export type FluidEvent =
+  | { kind: "event"; name: string; node: string; value?: string }
+  | { kind: "ready" }
+  | { kind: "error" };
+
+const FLUID_CHANNELS = new Set(["events", "input"]);
+const MAX_VALUE = 80;
+
+export function fluidEvent(d: ChannelDelivery): FluidEvent | null {
+  const source = channelSource(d.channel);
+  if (source.kind !== "app" || !FLUID_CHANNELS.has(source.name)) return null;
+  let m: unknown;
+  try {
+    m = JSON.parse(d.preview);
+  } catch {
+    return null;
+  }
+  if (!m || typeof m !== "object" || Array.isArray(m)) return null;
+  const o = m as Record<string, unknown>;
+  if (o.fluid !== 1) return null;
+  if (o.kind === "ready" || o.kind === "error") return { kind: o.kind };
+  if (o.kind !== "event" || typeof o.name !== "string" || typeof o.node !== "string") return null;
+  return o.value === undefined
+    ? { kind: "event", name: o.name, node: o.node }
+    : { kind: "event", name: o.name, node: o.node, value: valueText(o.value) };
+}
+
+function valueText(v: unknown): string {
+  const s = typeof v === "string" ? v : JSON.stringify(v) ?? "";
+  return s.length > MAX_VALUE ? s.slice(0, MAX_VALUE - 1) + "…" : s;
+}

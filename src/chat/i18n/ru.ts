@@ -171,6 +171,10 @@ export const ru: ChatMessages = {
     exited: (server: string | undefined, code: number | undefined) =>
       `${server ? `Сервер ${server}` : "Сервер"} остановился${code === undefined ? "" : ` (код выхода ${code})`}.`,
     lost: "Исполнитель, на котором работала эта рабочая область, пропал.",
+    fluidEvent: (name: string, value: string | undefined) =>
+      value === undefined ? `Событие страницы: ${name}` : `Событие страницы: ${name}: ${value}`,
+    fluidReady: "Страница готова.",
+    fluidError: "Страница сообщила об ошибке.",
     throttled: (channel: string | undefined, dropped: number | undefined) =>
       `Приложение отправило слишком много сообщений${channel ? ` в ${channel}` : ""}${dropped ? `: отклонено ${dropped}` : ""}.`,
   },

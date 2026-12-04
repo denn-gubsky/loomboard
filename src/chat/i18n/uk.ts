@@ -171,6 +171,10 @@ export const uk: ChatMessages = {
     exited: (server: string | undefined, code: number | undefined) =>
       `${server ? `Сервер ${server}` : "Сервер"} зупинився${code === undefined ? "" : ` (код виходу ${code})`}.`,
     lost: "Виконавець, на якому працював цей робочий простір, зник.",
+    fluidEvent: (name: string, value: string | undefined) =>
+      value === undefined ? `Подія сторінки: ${name}` : `Подія сторінки: ${name}: ${value}`,
+    fluidReady: "Сторінка готова.",
+    fluidError: "Сторінка повідомила про помилку.",
     throttled: (channel: string | undefined, dropped: number | undefined) =>
       `Застосунок надіслав забагато повідомлень${channel ? ` у ${channel}` : ""}${dropped ? `: відхилено ${dropped}` : ""}.`,
   },
