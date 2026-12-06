@@ -90,16 +90,13 @@ export function deliveryFrom(ev: ChatEvent): ChannelDelivery | null {
   if (ev.type !== "channel_delivery") return null;
   const c = ev.channel;
   if (!c || !c.listener || !c.channel || !c.message_id) return null;
-  // `publisher_kind` and `payload` are not in the published client's types
-  // yet (1.179): read off the wire as they come.
-  const extra = c as { publisher_kind?: unknown; payload?: unknown };
   return {
     messageId: c.message_id,
     channel: c.channel,
     preview: c.payload_preview ?? "",
     wake: Boolean(c.wake),
-    ...(typeof extra.publisher_kind === "string" && { publisherKind: extra.publisher_kind }),
-    ...(extra.payload !== undefined && { payload: extra.payload }),
+    ...(typeof c.publisher_kind === "string" && { publisherKind: c.publisher_kind }),
+    ...(c.payload !== undefined && { payload: c.payload }),
   };
 }
 
