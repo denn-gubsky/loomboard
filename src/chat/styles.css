@@ -1643,6 +1643,12 @@
   background: var(--bg, #fff);
   border-top: 1px solid var(--border, #8886);
 }
+/* The page's workspace is lost and the page is kept (loomcycle 1.180): it
+   stays mounted, dimmed, and takes no input until the workspace is back. */
+.surface-frame__body.paused .surface-frame__iframe {
+  opacity: 0.45;
+  pointer-events: none;
+}
 
 /* Messages the run took from its channels (RFC HL): untrusted, shown plain. */
 .msg.channel {
