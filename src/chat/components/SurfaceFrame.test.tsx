@@ -245,6 +245,14 @@ describe("SurfaceFrame — FluidUI host channel (RFC HM §7)", () => {
     expect(body.style.height).toBe("clamp(120px, 260px, 80vh)");
   });
 
+  it("eases into a height the page asks for, and only once it asks", async () => {
+    const { win, container } = await mounted({ fluid: true });
+    const body = container.querySelector(".surface-frame__body") as HTMLElement;
+    expect(body.classList.contains("sized")).toBe(false);
+    await fromPage(win, { fluidHost: 1, type: "size", height: 260 });
+    expect(body.classList.contains("sized")).toBe(true);
+  });
+
   it("takes the title and attention from its own page only", async () => {
     const onTitle = vi.fn();
     const onAttention = vi.fn();

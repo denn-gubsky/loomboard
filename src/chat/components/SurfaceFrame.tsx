@@ -93,7 +93,10 @@ export default function SurfaceFrame({
           </button>
         )}
       </div>
-      <div className="surface-frame__body" style={bodyStyle}>
+      <div
+        className={`surface-frame__body${bodyStyle ? " sized" : ""}`}
+        style={bodyStyle}
+      >
         {ready && (
           <iframe
             ref={frameRef}
