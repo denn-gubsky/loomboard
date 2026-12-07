@@ -1,4 +1,4 @@
-import type { ImageMediaType, PromptContent, PromptSegment } from "@loomcycle/client";
+import type { ImageMediaType, PromptContent, PromptSegment, RunInputContent } from "@loomcycle/client";
 import type { StagedAttachment } from "./attachments";
 
 // A chat turn from the operator. The operator is the authenticated, first-party
@@ -44,4 +44,25 @@ export function buildUserSegments(
   const trimmed = text.trim();
   if (trimmed) content.push(trustedText(trimmed));
   return content.length ? [{ role: "user", content }] : [];
+}
+
+/** The turn as input for a run that is still live (`sendRunInput`): the text
+ *  alone, or the same blocks a new run would get when files ride with it. Null
+ *  when it carries an image, which run input refuses: only a new run takes one.
+ *  Assumes a runtime with RFC HE content blocks (1.17x on); an older one refuses
+ *  the blocks with a 422, which the caller reports. */
+export function runInputOf(
+  text: string,
+  attachments: StagedAttachment[],
+): string | RunInputContent[] | null {
+  const ready = attachments.filter((a) => a.status === "ready");
+  if (ready.length === 0) return text.trim();
+  const content = buildUserSegments(text, ready)[0]?.content ?? [];
+  if (content.length === 0) return null;
+  const blocks: RunInputContent[] = [];
+  for (const c of content) {
+    if (c.type === "image") return null;
+    blocks.push(c);
+  }
+  return blocks;
 }

@@ -191,6 +191,33 @@ describe("useChat — Stop, then the next message", () => {
   });
 });
 
+describe("useChat — a file sent to a live run", () => {
+  // A live run holds its session, so a turn with a file used to start a new
+  // run beside it and be refused 409 session_busy. Text and file blocks go to
+  // the live run as input; only an image still needs a new run.
+  const pdf = {
+    id: "a1", name: "report.pdf", size: 10, kind: "text" as const, status: "ready" as const, estTokens: 3, text: "page one",
+  };
+
+  it("hands the file's text to the parked run instead of starting another", async () => {
+    const { client, calls, closeAll } = fakeClient();
+    const d = driver(convo({ sessionId: "s1" }), client);
+    await d.send("first");
+    await waitFor(() => expect(calls.continueSession).toHaveBeenCalledTimes(1));
+
+    await act(async () => {
+      await d.result.current.send("this is the file", [pdf]);
+    });
+    await waitFor(() => expect(calls.sendRunInput).toHaveBeenCalledTimes(1));
+    expect(calls.sendRunInput).toHaveBeenCalledWith("r1", [
+      { type: "untrusted-block", kind: "untrusted", text: "File: report.pdf\n\npage one" },
+      { type: "trusted-text", text: "this is the file" },
+    ]);
+    expect(calls.continueSession).toHaveBeenCalledTimes(1);
+    closeAll();
+  });
+});
+
 describe("useChat — a session that already has a run in flight", () => {
   // The chat reopened onto a run that had since ended, while another send
   // started the session's next run: a continueSession is then refused 409

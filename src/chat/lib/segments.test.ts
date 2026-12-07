@@ -1,0 +1,36 @@
+import { describe, expect, it } from "vitest";
+import type { StagedAttachment } from "./attachments";
+import { runInputOf } from "./segments";
+
+const file = (over: Partial<StagedAttachment> = {}): StagedAttachment => ({
+  id: "a1",
+  name: "report.pdf",
+  size: 10,
+  kind: "text",
+  status: "ready",
+  estTokens: 3,
+  text: "page one",
+  ...over,
+});
+
+describe("runInputOf", () => {
+  it("is the text alone for a turn without files", () => {
+    expect(runInputOf("  hello ", [])).toBe("hello");
+  });
+
+  it("carries a file's text as a fenced block before the typed message", () => {
+    expect(runInputOf("this is the file", [file()])).toEqual([
+      { type: "untrusted-block", kind: "untrusted", text: "File: report.pdf\n\npage one" },
+      { type: "trusted-text", text: "this is the file" },
+    ]);
+  });
+
+  it("leaves out a file that is not ready", () => {
+    expect(runInputOf("hi", [file({ status: "processing" })])).toBe("hi");
+  });
+
+  it("is null for a turn with an image, which only a new run takes", () => {
+    const image = file({ kind: "image", text: undefined, mediaType: "image/png", data: "AAAA" });
+    expect(runInputOf("look", [file(), image])).toBeNull();
+  });
+});
