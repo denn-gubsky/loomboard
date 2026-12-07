@@ -742,6 +742,50 @@ describe("chatReducer — workspace pages (surface)", () => {
   });
 });
 
+describe("chatReducer — workspace lost and ready (loomcycle 1.180)", () => {
+  const opened = (id: string): ChatEvent =>
+    ev("surface", { surface: { exposure_id: id, workspace: "game", kind: "page", fluid: 1 } });
+  const lost = (surfaces?: { exposure_id: string; page_kept: boolean }[]): ChatEvent =>
+    ev("workspace_lost", { workspace_state: { workspace: "game", ...(surfaces && { surfaces }) } });
+  const ready = (surfaces?: { exposure_id: string; page_kept: boolean }[]): ChatEvent =>
+    ev("workspace_ready", { workspace_state: { workspace: "game", ...(surfaces && { surfaces }) } });
+  const notices = (s: ChatState) =>
+    s.messages.flatMap((m) => (m.role === "assistant" ? m.parts : [])).filter((p) => p.type === "notice");
+
+  it("pauses a kept page while its workspace is lost, and resumes it when ready", () => {
+    const paused = run([opened("e1"), ev("done"), lost([{ exposure_id: "e1", page_kept: true }])]);
+    expect(surfacesOf(paused.messages)).toEqual([expect.objectContaining({ state: "live", paused: true })]);
+    const back = run([ready([{ exposure_id: "e1", page_kept: true }])], paused);
+    expect(surfacesOf(back.messages)[0]).toEqual(expect.objectContaining({ state: "live" }));
+    expect(surfacesOf(back.messages)[0]).not.toHaveProperty("paused");
+  });
+
+  it("leaves a page that was not kept to its own close", () => {
+    const s = run([opened("e1"), lost([{ exposure_id: "e1", page_kept: false }])]);
+    expect(surfacesOf(s.messages)[0]).not.toHaveProperty("paused");
+  });
+
+  it("says the workspace was lost and is ready again, with or without a page", () => {
+    const s = run([ev("text", { text: "hi" }), ev("done"), lost(), ready()]);
+    expect(notices(s).map((n) => n.type === "notice" && [n.level, n.text])).toEqual([
+      ["warn", expect.stringContaining("Workspace game was lost")],
+      ["info", "Workspace game is ready again."],
+    ]);
+  });
+
+  it("ignores an event without a workspace", () => {
+    const before = run([ev("text", { text: "hi" }), ev("done")]);
+    expect(run([ev("workspace_lost", {})], before)).toBe(before);
+  });
+
+  it("reports a pause and a resume as changes to the host", () => {
+    const live = surfacesOf(run([opened("e1")]).messages);
+    const paused = surfacesOf(run([opened("e1"), lost([{ exposure_id: "e1", page_kept: true }])]).messages);
+    expect(changedSurfaces(live, paused).map((x) => x.exposureId)).toEqual(["e1"]);
+    expect(changedSurfaces(paused, live).map((x) => x.exposureId)).toEqual(["e1"]);
+  });
+});
+
 describe("chatReducer — inbox files (file_captured)", () => {
   const captured = (ref: string, run_id = "r1"): ChatEvent =>
     ev("file_captured", { file: { ref, media_type: "application/pdf", size: 38013, sha256: "ab", origin: "render", run_id } });

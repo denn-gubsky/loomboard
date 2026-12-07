@@ -27,6 +27,7 @@ export default function SurfaceFrame({
   fluid,
   onTitle,
   onAttention,
+  paused,
 }: {
   host: SurfaceHost;
   exposureId: string;
@@ -45,6 +46,9 @@ export default function SurfaceFrame({
   onTitle?: (title: string) => void;
   /** The page changed while not on screen (FluidUI only). */
   onAttention?: () => void;
+  /** Its workspace is lost and the page kept: kept mounted, dimmed, with a
+   *  line saying why, until the workspace is ready again. */
+  paused?: boolean;
 }) {
   const { t, locale } = useI18n();
   const { view, reload } = useSurfaceFrame(host, exposureId, onClosed);
@@ -93,7 +97,10 @@ export default function SurfaceFrame({
           </button>
         )}
       </div>
-      <div className="surface-frame__body" style={bodyStyle}>
+      <div
+        className={`surface-frame__body${bodyStyle ? " sized" : ""}${paused ? " paused" : ""}`}
+        style={bodyStyle}
+      >
         {ready && (
           <iframe
             ref={frameRef}
@@ -103,6 +110,11 @@ export default function SurfaceFrame({
             sandbox={FRAME_SANDBOX}
             referrerPolicy="no-referrer"
           />
+        )}
+        {ready && paused && !view.expired && (
+          <div className="surface-frame__over" role="status">
+            <span>{t.surface.paused}</span>
+          </div>
         )}
         {ready && view.expired && (
           <div className="surface-frame__over" role="status">

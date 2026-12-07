@@ -21,6 +21,8 @@ export interface PinnedApp {
   expiresAt?: string;
   /** A FluidUI surface (RFC HM): its frame speaks the host channel. */
   fluid?: boolean;
+  /** Its workspace is lost and the page kept, when last told. */
+  paused?: boolean;
 }
 
 const PREFIX = "loomboard.pinnedApps";
@@ -67,7 +69,8 @@ export function addPin(
   const i = pins.findIndex((p) => p.exposureId === surface.exposureId);
   if (i >= 0) {
     const next = pins.slice();
-    next[i] = { ...pins[i], ...fields };
+    const { paused: _was, ...cur } = pins[i];
+    next[i] = { ...cur, ...fields };
     return next;
   }
   return [...pins, { ...fields, conversationId, ...(agent && { agent }), pinnedAt: now }];
@@ -84,7 +87,9 @@ export function applySurface(pins: readonly PinnedApp[], surface: SurfaceItem): 
   const i = pins.findIndex((p) => p.exposureId === surface.exposureId);
   if (i < 0) return pins;
   const cur = pins[i];
-  const merged: PinnedApp = { ...cur, ...fromSurface(surface) };
+  const { paused: _was, ...base } = cur;
+  // Paused only while the chat says so: a resume drops the field.
+  const merged: PinnedApp = { ...base, ...fromSurface(surface) };
   if (cur.state === "closed") {
     merged.state = "closed";
     merged.closedReason = cur.closedReason ?? merged.closedReason;
@@ -92,6 +97,7 @@ export function applySurface(pins: readonly PinnedApp[], surface: SurfaceItem): 
   if (
     merged.state === cur.state &&
     merged.closedReason === cur.closedReason &&
+    merged.paused === cur.paused &&
     merged.title === cur.title &&
     merged.expiresAt === cur.expiresAt &&
     merged.workspace === cur.workspace
@@ -113,6 +119,7 @@ function fromSurface(s: SurfaceItem): Omit<PinnedApp, "conversationId" | "agent"
     ...(s.closedReason !== undefined && { closedReason: s.closedReason }),
     ...(s.expiresAt !== undefined && { expiresAt: s.expiresAt }),
     ...(s.fluid && { fluid: true }),
+    ...(s.paused && s.state === "live" && { paused: true }),
   };
 }
 

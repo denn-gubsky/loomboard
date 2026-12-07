@@ -98,6 +98,14 @@ describe("applySurface", () => {
     expect(applySurface(pinned, page("a", { expiresAt: "2026-11-28T15:00:00Z" }))).toBe(pinned);
   });
 
+  it("carries a pause onto the pin, and drops it on resume", () => {
+    const paused = applySurface(pinned, page("a", { expiresAt: "2026-11-28T15:00:00Z", paused: true }));
+    expect(paused[0].paused).toBe(true);
+    const back = applySurface(paused, page("a", { expiresAt: "2026-11-28T15:00:00Z" }));
+    expect(back).not.toBe(paused);
+    expect(back[0]).not.toHaveProperty("paused");
+  });
+
   it("never reopens a closed pin", () => {
     const closed = applySurface(pinned, page("a", { state: "closed", closedReason: "released" }));
     const after = applySurface(closed, page("a"));

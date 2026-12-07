@@ -245,6 +245,27 @@ describe("SurfaceFrame — FluidUI host channel (RFC HM §7)", () => {
     expect(body.style.height).toBe("clamp(120px, 260px, 80vh)");
   });
 
+  it("eases into a height the page asks for, and only once it asks", async () => {
+    const { win, container } = await mounted({ fluid: true });
+    const body = container.querySelector(".surface-frame__body") as HTMLElement;
+    expect(body.classList.contains("sized")).toBe(false);
+    await fromPage(win, { fluidHost: 1, type: "size", height: 260 });
+    expect(body.classList.contains("sized")).toBe(true);
+  });
+
+  it("keeps a paused page mounted, dimmed, with a line saying why", async () => {
+    const { container, iframe } = await mounted({ fluid: true, paused: true });
+    expect(iframe.isConnected).toBe(true);
+    expect(screen.getByRole("status").textContent).toMatch(/^Paused: the worker running its workspace went away/);
+    expect(container.querySelector(".surface-frame__body")!.classList.contains("paused")).toBe(true);
+  });
+
+  it("shows no pause line for a page that is not paused", async () => {
+    const { container } = await mounted({ fluid: true });
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(container.querySelector(".surface-frame__body")!.classList.contains("paused")).toBe(false);
+  });
+
   it("takes the title and attention from its own page only", async () => {
     const onTitle = vi.fn();
     const onAttention = vi.fn();

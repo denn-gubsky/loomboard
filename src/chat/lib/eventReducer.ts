@@ -70,6 +70,9 @@ export interface SurfaceItem {
   closedReason?: string;
   /** A FluidUI surface (RFC HM): its shell speaks the host channel. */
   fluid?: boolean;
+  /** Its workspace is lost but the page was kept (`workspace_lost` with
+   *  `page_kept`): still live, unusable until `workspace_ready`. */
+  paused?: boolean;
 }
 
 export interface UserMessage {
@@ -213,9 +216,8 @@ function openSurface(messages: ChatMessage[], info: SurfacePayload): ChatMessage
     ...(info.workspace !== undefined && { workspace: info.workspace }),
     ...(info.base_path !== undefined && { basePath: info.base_path }),
     ...(info.expires_at !== undefined && { expiresAt: info.expires_at }),
-    // `fluid: 1` marks a FluidUI surface (RFC HM §3); not yet in the client's
-    // SurfaceInfo, so read off the wire as it comes.
-    ...((info as { fluid?: unknown }).fluid === 1 && { fluid: true }),
+    // `fluid: 1` marks a FluidUI surface (RFC HM §3).
+    ...(info.fluid === 1 && { fluid: true }),
   };
   // The same id again is an update (a new deadline, RFC HI). A close is final,
   // so an update never reopens a closed page.
@@ -242,6 +244,30 @@ function closeSurface(messages: ChatMessage[], info: SurfacePayload): ChatMessag
       ...(info.reason !== undefined && { closedReason: info.reason }),
     })) ?? messages
   );
+}
+
+type WorkspaceStatePayload = NonNullable<ChatEvent["workspace_state"]>;
+
+/** Pause or resume the live pages a `workspace_lost` / `workspace_ready`
+ *  lists. A lost page that was not kept is left alone: its `surface_closed`
+ *  (reason `lost`) closes it. A closed page stays closed. */
+function setPagesPaused(
+  messages: ChatMessage[],
+  info: WorkspaceStatePayload,
+  paused: boolean,
+): ChatMessage[] {
+  let out = messages;
+  for (const s of info.surfaces ?? []) {
+    if (!s.exposure_id || (paused && !s.page_kept)) continue;
+    out =
+      mapSurface(out, s.exposure_id, (item) => {
+        if (item.state !== "live") return item;
+        if (paused) return { ...item, paused: true };
+        const { paused: _was, ...rest } = item;
+        return rest;
+      }) ?? out;
+  }
+  return out;
 }
 
 /** Every inbox file the transcript shows, oldest first. */
@@ -277,6 +303,7 @@ export function changedSurfaces(
       !p ||
       p.state !== s.state ||
       p.closedReason !== s.closedReason ||
+      p.paused !== s.paused ||
       p.title !== s.title ||
       p.expiresAt !== s.expiresAt ||
       p.basePath !== s.basePath ||
@@ -675,6 +702,24 @@ function applyEvent(state: ChatState, ev: ChatEvent, t: ChatMessages): ChatState
     case "surface_closed":
       if (!ev.surface?.exposure_id) return state;
       return { ...state, messages: closeSurface(state.messages, ev.surface) };
+
+    case "workspace_lost":
+    case "workspace_ready": {
+      // loomcycle 1.180: a workspace the run owns lost its worker, or got it
+      // back. Said for every workspace, with or without a page; the run's
+      // model is told the same in its next call.
+      const ws = ev.workspace_state;
+      if (!ws?.workspace) return state;
+      const lost = ev.type === "workspace_lost";
+      return {
+        ...state,
+        messages: postNotice(
+          setPagesPaused(state.messages, ws, lost),
+          lost ? "warn" : "info",
+          lost ? t.surface.workspaceLost(ws.workspace) : t.surface.workspaceReady(ws.workspace),
+        ),
+      };
+    }
 
     case "interruption_pending":
       return { ...state, pendingInterrupt: ev.interruption ?? null };
