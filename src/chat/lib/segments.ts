@@ -1,5 +1,6 @@
 import type { ImageMediaType, PromptContent, PromptSegment, RunInputContent } from "@loomcycle/client";
 import type { StagedAttachment } from "./attachments";
+import { parseInboxRef } from "./inboxFiles";
 
 // A chat turn from the operator. The operator is the authenticated, first-party
 // caller, so their typed message is trusted-text (same trust level as a steer
@@ -66,11 +67,12 @@ export function runInputOf(
   for (const a of ready) {
     if (!a.text) continue;
     blocks.push(fileBlock(a.name, a.text));
+    // Trusted text, so it names the file only by the runtime's own reference,
+    // and only one of the strict inbox shape: the file's name came from
+    // outside and stays inside the fenced block above.
     const ref = inboxRefs[a.id];
-    if (ref) {
-      blocks.push(
-        trustedText(`The original file ${a.name} is in your run inbox as ${ref}; read it with the File tool.`),
-      );
+    if (ref && parseInboxRef(ref)) {
+      blocks.push(trustedText(`The original of the file above is in your run inbox as ${ref}; read it with the File tool.`));
     }
   }
   const trimmed = text.trim();

@@ -247,7 +247,7 @@ describe("useChat — a document's original for the live run", () => {
     expect(order).toEqual(["put", "input"]);
     const sent = (calls.sendRunInput.mock.calls[0] as unknown[])[1] as { text: string }[];
     expect(sent.map((b) => b.text)).toContain(
-      "The original file report.pdf is in your run inbox as volume:inbox:documents/report.pdf; read it with the File tool.",
+      "The original of the file above is in your run inbox as volume:inbox:documents/report.pdf; read it with the File tool.",
     );
     closeAll();
   });
