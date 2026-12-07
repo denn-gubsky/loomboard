@@ -13,6 +13,7 @@ import {
   type ChatState,
 } from "../lib/eventReducer";
 import { lastSeqForRun, transcriptToEvents, type ChatEvent } from "../lib/events";
+import { continueOrJoin } from "../lib/joinBusySession";
 import { tokensPerSecond } from "../lib/metrics";
 import { buildUserSegments } from "../lib/segments";
 import type { SentAttachment, StagedAttachment } from "../lib/attachments";
@@ -262,13 +263,21 @@ export function useChat(
         };
         let stream: AsyncIterable<AgentEvent>;
         if (convo.sessionId) {
-          stream = client.continueSession({
-            sessionId: convo.sessionId,
-            segments,
-            interactive: true,
-            signal: ac.signal,
-            ...overrides,
-          });
+          // The session may already have a run this tab lost track of: a text
+          // turn then goes to that run instead of failing as session_busy.
+          stream = continueOrJoin(
+            client,
+            {
+              sessionId: convo.sessionId,
+              segments,
+              interactive: true,
+              signal: ac.signal,
+              ...overrides,
+            },
+            ready.length === 0
+              ? { text: trimmed, ...(configMoved && { overrides: toRunOverrides(convo.config) }) }
+              : null,
+          );
         } else {
           stream = client.runStreaming({
             agent: convo.baseAgent,

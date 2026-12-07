@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import type { LoomcycleClient } from "@loomcycle/client";
+import { SessionBusyError, type LoomcycleClient } from "@loomcycle/client";
 import { useChat } from "./useChat";
 import type { ChatConversation } from "../types";
 import { pinConversation, type Pins } from "../lib/pinned";
@@ -188,6 +188,56 @@ describe("useChat — Stop, then the next message", () => {
     await waitFor(() => expect(calls.sendRunInput).toHaveBeenCalledWith("r1", "second"));
     expect(calls.continueSession).toHaveBeenCalledTimes(1);
     closeAll();
+  });
+});
+
+describe("useChat — a session that already has a run in flight", () => {
+  // The chat reopened onto a run that had since ended, while another send
+  // started the session's next run: a continueSession is then refused 409
+  // session_busy ("another request is in flight on session"), and was shown as
+  // an error with the message lost.
+  it("hands the message to that run and follows it, so the next one steers it too", async () => {
+    const open: Array<() => void> = [];
+    const calls = {
+      continueSession: vi.fn(),
+      sendRunInput: vi.fn(async () => ({ run_id: "r-live", delivered: true })),
+      streamRunByID: vi.fn(),
+    };
+    const client = {
+      getTranscript: async () => ({
+        session_id: "s1",
+        events: [{ seq: 3, run_id: "r-live", ts_ns: 0, type: "user_input", event: {} }],
+      }),
+      continueSession: (o: unknown) => {
+        calls.continueSession(o);
+        return (async function* () {
+          throw new SessionBusyError("another request is in flight on session \"s1\"", { status: 409 });
+        })();
+      },
+      sendRunInput: calls.sendRunInput,
+      streamRunByID: (run: string, o: unknown) => {
+        calls.streamRunByID(run, o);
+        return (async function* () {
+          yield { type: "text", text: "Here you go." };
+          yield { type: "awaiting_input" };
+          await new Promise<void>((r) => open.push(r)); // parked, still live
+        })();
+      },
+    } as unknown as LoomcycleClient;
+
+    const d = driver(convo({ sessionId: "s1" }), client);
+    await d.send("first");
+    await waitFor(() => expect(d.result.current.running).toBe(false));
+
+    expect(calls.sendRunInput).toHaveBeenCalledWith("r-live", "first", expect.anything());
+    expect(calls.streamRunByID).toHaveBeenCalledWith("r-live", expect.objectContaining({ fromSeq: 3 }));
+    expect(d.result.current.state.messages.some((m) => "status" in m && m.status === "error")).toBe(false);
+    expect(d.conversation.runId).toBe("r-live");
+
+    await d.send("second");
+    await waitFor(() => expect(calls.sendRunInput).toHaveBeenLastCalledWith("r-live", "second"));
+    expect(calls.continueSession).toHaveBeenCalledTimes(1);
+    open.splice(0).forEach((r) => r());
   });
 });
 
