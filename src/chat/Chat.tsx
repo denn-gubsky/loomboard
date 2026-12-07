@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import { Settings2 } from "lucide-react";
 import { createLoomcycleClient, type Connection } from "./lib/createClient";
 import { configIsCustom, type ChatConversation, type ConversationOverrides } from "./types";
-import { changedSurfaces, surfacesOf, type SurfaceItem, type UserMessage } from "./lib/eventReducer";
+import { changedSurfaces, inboxFilesOf, surfacesOf, type SurfaceItem, type UserMessage } from "./lib/eventReducer";
 import { useAgents } from "./hooks/useAgents";
 import { useChat } from "./hooks/useChat";
 import { useEffectiveConfig } from "./hooks/useEffectiveConfig";
@@ -16,6 +16,7 @@ import { DocLinksContext, type DocLinks, type DocumentOpenTarget } from "./hooks
 import { ReadAloudContext, useReadAloud } from "./hooks/useReadAloud";
 import { SurfacePinsContext, type SurfacePins } from "./hooks/useSurfacePins";
 import { SurfaceHostContext, type SurfaceHost } from "./hooks/useSurfaceFrame";
+import { InboxHostContext, type InboxHost } from "./hooks/useInboxDownload";
 import { useSpeechCaps } from "./hooks/useSpeechCaps";
 import { useVoiceInput } from "./hooks/useVoiceInput";
 import { useVoiceReplies } from "./hooks/useVoiceReplies";
@@ -234,6 +235,11 @@ export default function Chat({
     }),
     [client, connection.frameBaseUrl, connection.baseUrl],
   );
+  const inboxFiles = useMemo(() => inboxFilesOf(chat.state.messages), [chat.state.messages]);
+  const inboxHost = useMemo<InboxHost>(
+    () => ({ client, files: inboxFiles, ...(chat.state.runId && { runId: chat.state.runId }) }),
+    [client, inboxFiles, chat.state.runId],
+  );
   const voiceReplies = useVoiceReplies(readAloud, chat.running, chat.state.messages, conversation.id);
   // Voice conversation mode (RFC FX §7.3) needs both directions.
   const canVoiceReply = !!voiceInput && !!readAloud && !readAloud.state.unavailable;
@@ -379,13 +385,15 @@ export default function Chat({
         <ReadAloudContext.Provider value={readAloud}>
           <SurfacePinsContext.Provider value={surfacePins}>
             <SurfaceHostContext.Provider value={surfaceHost}>
-              <MessageList
-                messages={chat.state.messages}
-                running={chat.running}
-                recap={recap}
-                compacting={chat.compacting}
-                agent={pinned.baseAgent || undefined}
-              />
+              <InboxHostContext.Provider value={inboxHost}>
+                <MessageList
+                  messages={chat.state.messages}
+                  running={chat.running}
+                  recap={recap}
+                  compacting={chat.compacting}
+                  agent={pinned.baseAgent || undefined}
+                />
+              </InboxHostContext.Provider>
             </SurfaceHostContext.Provider>
           </SurfacePinsContext.Provider>
         </ReadAloudContext.Provider>

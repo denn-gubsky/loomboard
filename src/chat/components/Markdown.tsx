@@ -14,6 +14,8 @@ import DocRef from "./DocRef";
 import { codeLanguage, shouldRenderDiagram } from "../lib/diagram";
 import { shouldRenderSvg, isDataImageUrl } from "../lib/graphic";
 import { parseDocRef } from "../lib/docRefs";
+import { parseInboxRef } from "../lib/inboxFiles";
+import { InboxLink } from "./InboxFileCard";
 import { nodeText } from "../lib/nodeText";
 import "katex/dist/katex.min.css";
 import "highlight.js/styles/github-dark.css";
@@ -28,10 +30,11 @@ const rehypePlugins = [rehypeKatex, rehypeHighlight];
 
 // Allow `data:image/*` URLs (react-markdown's default strips every data: URL) so
 // LLM/tool-emitted base64 images render, and an agent's `loom:` document link
-// (lib/docRefs, matched strictly), while keeping the default sanitization
-// (javascript:, etc.) for everything else.
+// (lib/docRefs, matched strictly), and a file the run kept in its inbox
+// (`volume:inbox:<path>`, lib/inboxFiles, matched strictly), while keeping the
+// default sanitization (javascript:, etc.) for everything else.
 function urlTransform(url: string): string {
-  return isDataImageUrl(url) || parseDocRef(url) ? url : defaultUrlTransform(url);
+  return isDataImageUrl(url) || parseDocRef(url) || parseInboxRef(url) ? url : defaultUrlTransform(url);
 }
 
 type CodeProps = { className?: string; children?: ReactNode };
@@ -85,6 +88,9 @@ function MarkdownImpl({
       a({ node: _node, href, children: linkChildren, ...rest }) {
         const ref = typeof href === "string" ? parseDocRef(href) : null;
         if (ref) return <DocRef target={ref}>{linkChildren}</DocRef>;
+        // A file the run kept: a download, never an anchor to the address.
+        const inbox = typeof href === "string" ? parseInboxRef(href) : null;
+        if (inbox) return <InboxLink path={inbox}>{linkChildren}</InboxLink>;
         return (
           <a href={href} {...rest}>
             {linkChildren}

@@ -186,6 +186,15 @@ export const uk: ChatMessages = {
     name: (workspace: string, channel: string) => `${workspace} · ${channel}`,
     untrusted: "Повідомлено програмою в робочому просторі агента.",
   },
+  inbox: {
+    download: "Завантажити",
+    downloading: "Завантаження…",
+    downloadTitle: "Завантажити цей файл",
+    gone: "Цей файл був у вхідних запуску, які видаляються, коли запуск закінчується. Попросіть агента зробити його знову.",
+    goneShort: "більше недоступний: запуск закінчився",
+    failed: "Не вдалося завантажити. Спробуйте ще раз.",
+    failedShort: "не вдалося завантажити",
+  },
   surface: {
     untitled: "Сторінка без назви",
     interactivePage: "Інтерактивна сторінка",

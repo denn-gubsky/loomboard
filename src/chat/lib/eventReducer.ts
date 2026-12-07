@@ -1,4 +1,5 @@
 import type { TranscriptResponse } from "@loomcycle/client";
+import { inboxFileFrom, type InboxFile } from "./inboxFiles";
 import {
   accumulateUsage,
   emptyMetrics,
@@ -47,7 +48,9 @@ export type MessagePart =
   | { type: "notice"; level: "warn" | "info" | "error"; text: string }
   // A page the run exposed from its workspace (RFC GW §5.3), shown where the
   // agent published it.
-  | { type: "surface"; surface: SurfaceItem };
+  | { type: "surface"; surface: SurfaceItem }
+  // A file a tool kept in the run's inbox (`file_captured`), to download.
+  | { type: "file"; file: InboxFile };
 
 /** A workspace page as the chat shows it. Folded from `surface` (opened, or
  *  updated when the same id comes again) and `surface_closed`. Holds no
@@ -263,6 +266,16 @@ function setPagesPaused(
         const { paused: _was, ...rest } = item;
         return rest;
       }) ?? out;
+  }
+  return out;
+}
+
+/** Every inbox file the transcript shows, oldest first. */
+export function inboxFilesOf(messages: readonly ChatMessage[]): InboxFile[] {
+  const out: InboxFile[] = [];
+  for (const m of messages) {
+    if (m.role !== "assistant") continue;
+    for (const p of m.parts) if (p.type === "file") out.push(p.file);
   }
   return out;
 }
@@ -675,6 +688,16 @@ function applyEvent(state: ChatState, ev: ChatEvent, t: ChatMessages): ChatState
     case "surface":
       if (!ev.surface?.exposure_id) return state;
       return { ...state, messages: openSurface(state.messages, ev.surface) };
+
+    case "file_captured": {
+      // The same capture can come twice (a live stream, then a re-attach's
+      // replay); a later run's file of the same name is a new file.
+      const file = inboxFileFrom(ev.file);
+      if (!file) return state;
+      const seen = inboxFilesOf(state.messages).some((f) => f.path === file.path && f.runId === file.runId);
+      if (seen) return state;
+      return { ...state, messages: postPart(state.messages, { type: "file", file }) };
+    }
 
     case "surface_closed":
       if (!ev.surface?.exposure_id) return state;

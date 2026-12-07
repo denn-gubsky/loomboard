@@ -4,6 +4,7 @@ import Markdown from "./Markdown";
 import ThinkingBlock from "./ThinkingBlock";
 import ToolCard from "./ToolCard";
 import SurfaceCard from "./SurfaceCard";
+import InboxFileCard from "./InboxFileCard";
 import ChannelRow from "./ChannelRow";
 import CopyButton from "./CopyButton";
 import SpeakButton from "./SpeakButton";
@@ -88,6 +89,9 @@ export default function Message({
           }
           if (part.type === "surface") {
             return <SurfaceCard key={i} surface={part.surface} agent={agent} />;
+          }
+          if (part.type === "file") {
+            return <InboxFileCard key={i} file={part.file} />;
           }
           return <ToolCard key={i} call={part.call} />;
         })}
