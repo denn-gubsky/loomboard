@@ -3,6 +3,7 @@ import {
   type AgentEvent,
   type ContinueOptions,
   type LoomcycleClient,
+  type RunInputContent,
   type RunOverrideOptions,
   type TranscriptEvent,
 } from "@loomcycle/client";
@@ -20,7 +21,10 @@ export function latestRunOf(events: TranscriptEvent[]): string | null {
 
 /** A text turn to hand to the run that already holds the session. */
 export interface JoinTurn {
-  text: string;
+  /** The turn for the run that holds the session: the text, or text and
+   *  files as content blocks. Built once that run is known, since a file's
+   *  original goes into its inbox. */
+  input: (runId: string) => Promise<string | RunInputContent[]>;
   /** Re-asserted on that run, since this tab did not start it. */
   overrides?: RunOverrideOptions;
 }
@@ -36,8 +40,8 @@ type JoinClient = Pick<
  *
  *  A session holds one run at a time, and a chat can lose track of its own:
  *  the tab reloaded onto a run that had since ended, while another send (this
- *  tab's, or another tab's) started the next one. Without a `turn` (attachments
- *  cannot go as run input here) the refusal is thrown as it was.
+ *  tab's, or another tab's) started the next one. Without a `turn` (an image
+ *  cannot go as run input) the refusal is thrown as it was.
  *
  *  Assumes the newest transcript event belongs to the busy run: a run writes
  *  its prompt to the transcript as it starts. Text the run streamed before the
@@ -65,7 +69,7 @@ export async function* continueOrJoin(
   const runId = latestRunOf(transcript.events);
   if (!runId) throw busy;
   const overrides = turn.overrides && Object.keys(turn.overrides).length > 0 ? turn.overrides : undefined;
-  await client.sendRunInput(runId, turn.text, { signal, ...(overrides && { overrides }) });
+  await client.sendRunInput(runId, await turn.input(runId), { signal, ...(overrides && { overrides }) });
   // Names the joined run to the reducer, the way a started run's first frame does.
   yield { type: "agent", run_id: runId, session_id: sessionId } as AgentEvent;
   yield* client.streamRunByID(runId, { fromSeq: lastSeqForRun(transcript.events, runId), signal });
