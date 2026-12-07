@@ -184,6 +184,15 @@ export const en = {
     name: (workspace: string, channel: string) => `${workspace} · ${channel}`,
     untrusted: "Reported by a program in the agent's workspace.",
   },
+  inbox: {
+    download: "Download",
+    downloading: "Downloading…",
+    downloadTitle: "Download this file",
+    gone: "This file was in the run's inbox, which is deleted when the run ends. Ask the agent to make it again.",
+    goneShort: "no longer available: the run has ended",
+    failed: "The download failed. Try again.",
+    failedShort: "download failed",
+  },
   surface: {
     untitled: "Untitled page",
     interactivePage: "Interactive page",

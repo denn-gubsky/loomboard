@@ -4,6 +4,7 @@ import {
   changedSurfaces,
   chatReducer,
   foldTranscript,
+  inboxFilesOf,
   initialChatState,
   surfacesOf,
   type AssistantMessage,
@@ -738,6 +739,48 @@ describe("chatReducer — workspace pages (surface)", () => {
       ["a", "closed", "released"],
       ["b", "live", undefined],
     ]);
+  });
+});
+
+describe("chatReducer — inbox files (file_captured)", () => {
+  const captured = (ref: string, run_id = "r1"): ChatEvent =>
+    ev("file_captured", { file: { ref, media_type: "application/pdf", size: 38013, sha256: "ab", origin: "render", run_id } });
+
+  it("shows a kept file as a file part in the turn whose tool kept it", () => {
+    const s = run([
+      ev("tool_call", { tool_use: { id: "t1", name: "File", input: { op: "render" } } }),
+      captured("volume:inbox:rendered/a.pdf"),
+      ev("tool_result", { text: "{}" }),
+    ]);
+    expect(assistant(s, 0).parts.map((p) => p.type)).toEqual(["tool", "file"]);
+    expect(inboxFilesOf(s.messages)).toEqual([
+      { path: "rendered/a.pdf", runId: "r1", mediaType: "application/pdf", size: 38013, origin: "render" },
+    ]);
+  });
+
+  it("shows the same capture once, and a later run's file of the same name again", () => {
+    const s = run([
+      captured("volume:inbox:rendered/a.pdf"),
+      captured("volume:inbox:rendered/a.pdf"),
+      captured("volume:inbox:rendered/a.pdf", "r2"),
+    ]);
+    expect(inboxFilesOf(s.messages).map((f) => f.runId)).toEqual(["r1", "r2"]);
+  });
+
+  it("ignores a capture outside the inbox", () => {
+    const before = run([ev("text", { text: "hi" }), ev("done")]);
+    expect(run([captured("volume:default:a.pdf")], before)).toBe(before);
+  });
+
+  it("rebuilds the files from a transcript", () => {
+    const messages = foldTranscript({
+      session_id: "s1",
+      events: [
+        { seq: 1, run_id: "r1", type: "file_captured", event: { type: "file_captured", file: { ref: "volume:inbox:rendered/a.pdf", media_type: "application/pdf", size: 1, sha256: "x", origin: "render", run_id: "r1" } } },
+        { seq: 2, run_id: "r1", type: "text", event: { type: "text", text: "Here it is." } },
+      ],
+    } as unknown as TranscriptResponse);
+    expect(inboxFilesOf(messages).map((f) => [f.path, f.runId])).toEqual([["rendered/a.pdf", "r1"]]);
   });
 });
 

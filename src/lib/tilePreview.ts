@@ -34,6 +34,8 @@ function partToLine(p: MessagePart, maxChars: number, t: AppMessages): Omit<Prev
       return { kind: "notice", text: truncate(collapse(p.text), maxChars) };
     case "surface":
       return { kind: "tool", text: truncate(t.tiles.page(p.surface.title || t.tiles.untitledPage), maxChars) };
+    case "file":
+      return { kind: "tool", text: truncate(p.file.path.split("/").pop() || p.file.path, maxChars) };
   }
 }
 

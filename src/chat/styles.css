@@ -848,6 +848,63 @@
   color: var(--text-dim);
 }
 
+/* ---- a file a tool kept in the run's inbox ---- */
+.loomchat .inbox-file {
+  display: flex;
+  align-items: center;
+  gap: 0.55em;
+  margin: 0.5em 0;
+  padding: 0.5em 0.75em;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 0.85rem;
+}
+.loomchat .inbox-file__main {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+.loomchat .inbox-file__name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.loomchat .inbox-file__facts,
+.loomchat .inbox-file__note,
+.loomchat .inbox-link__note {
+  color: var(--text-dim);
+  font-size: 0.8rem;
+}
+.loomchat .inbox-file__btn,
+.loomchat .inbox-link__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.loomchat .inbox-file__btn {
+  padding: 0.25em 0.6em;
+}
+.loomchat .inbox-link__btn {
+  padding: 0 0.3em;
+  color: var(--accent);
+}
+.loomchat .inbox-file__btn:hover:not(:disabled),
+.loomchat .inbox-link__btn:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.loomchat .inbox-file__btn:disabled,
+.loomchat .inbox-link__btn:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
 /* ---- thinking block ---- */
 .loomchat .thinking {
   margin: 0.5em 0;

@@ -73,3 +73,10 @@ export function downloadText(text: string, filename: string, mime: string): void
   clickDownload(url, filename);
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+
+/** Save a Blob (a file fetched with the caller's credential) as `filename`. */
+export function downloadBlob(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob);
+  clickDownload(url, filename);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
