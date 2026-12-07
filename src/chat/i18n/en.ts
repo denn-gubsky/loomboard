@@ -209,6 +209,10 @@ export const en = {
     closedReleased: "Its workspace was released, so the page stopped with it.",
     closedIdle: "It closed after a while without use.",
     closedLost: "The worker running its workspace went away.",
+    paused: "Paused: the worker running its workspace went away. The page comes back when the workspace is ready again.",
+    workspaceLost: (workspace: string) =>
+      `Workspace ${workspace} was lost: its worker went away. Its commands and its page fail until it is ready again.`,
+    workspaceReady: (workspace: string) => `Workspace ${workspace} is ready again.`,
     closed: "It closed.",
     cannotShowHere: "It is running, but loomboard cannot show it here yet: that needs a newer loomcycle.",
     cannotShowBeside: "It is running, but loomboard cannot show it beside the chat yet: that needs a newer loomcycle.",

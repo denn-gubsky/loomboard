@@ -204,6 +204,7 @@ function PinnedAppView({
           onClosed={onClosed}
           fluid={pin.fluid}
           onAttention={onAttention}
+          paused={pin.paused}
         />
       )}
     </div>

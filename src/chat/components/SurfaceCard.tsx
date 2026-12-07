@@ -51,6 +51,7 @@ export default function SurfaceCard({ surface, agent }: { surface: SurfaceItem; 
           onClosed={(reason) => host.onClosed?.({ ...surface, state: "closed", closedReason: reason })}
           fluid={surface.fluid}
           onTitle={setPageTitle}
+          paused={surface.paused}
         />
       ) : (
         <>
