@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Download, FileDown } from "lucide-react";
 import { formatSize, type InboxFile } from "../lib/inboxFiles";
 import { useInboxDownload, type InboxDownloadState } from "../hooks/useInboxDownload";
@@ -31,5 +32,33 @@ export default function InboxFileCard({ file }: { file: InboxFile }) {
         </button>
       )}
     </div>
+  );
+}
+
+/** An agent's `[name](volume:inbox:<path>)` link: a download button, since the
+ *  address means nothing to a browser. */
+export function InboxLink({ path, children }: { path: string; children: ReactNode }) {
+  const { t } = useI18n();
+  const { available, state, download } = useInboxDownload(path);
+  if (!available) return <span className="inbox-link">{children}</span>;
+  return (
+    <span className="inbox-link">
+      <button
+        type="button"
+        className="inbox-link__btn"
+        title={t.inbox.downloadTitle}
+        disabled={state === "busy"}
+        onClick={() => void download()}
+      >
+        {children}
+        <Download size={12} aria-hidden />
+      </button>
+      {(state === "gone" || state === "failed") && (
+        <span className="inbox-link__note" role="status">
+          {" "}
+          ({state === "gone" ? t.inbox.goneShort : t.inbox.failedShort})
+        </span>
+      )}
+    </span>
   );
 }
