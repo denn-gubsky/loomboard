@@ -14,6 +14,7 @@ import {
 } from "../lib/eventReducer";
 import { lastSeqForRun, transcriptToEvents, type ChatEvent } from "../lib/events";
 import { continueOrJoin } from "../lib/joinBusySession";
+import { inboxPutApiOf, keepOriginals } from "../lib/inboxUpload";
 import { tokensPerSecond } from "../lib/metrics";
 import { buildUserSegments, runInputOf } from "../lib/segments";
 import type { SentAttachment, StagedAttachment } from "../lib/attachments";
@@ -223,9 +224,13 @@ export function useChat(
         const { set, cleared } = retunePayload(appliedConfigRef.current ?? {}, convo.config);
         const configMoved = Object.keys(set).length > 0 || cleared.length > 0;
 
-        // The turn as run input: text, or text and files. Null for an image,
-        // which only a new run takes.
-        const input = runInputOf(trimmed, ready);
+        // Can the turn go to a live run as input? Text, or text and files can;
+        // an image only goes to a new run.
+        const asInput = runInputOf(trimmed, ready) !== null;
+        // The turn for the live run `runId`: a document's original goes into
+        // that run's inbox first, and the turn names it there.
+        const inputFor = async (runId: string, signal?: AbortSignal) =>
+          runInputOf(trimmed, ready, await keepOriginals(inboxPutApiOf(client), runId, ready, signal)) ?? trimmed;
 
         // Fast path: steer the live run (text, or text with files) so the
         // whole conversation stays under ONE run_id. A live run holds its
@@ -238,9 +243,10 @@ export function useChat(
         // does — and it is the only way this client can get the new settings to
         // the runtime. Silently steering instead would apply the old ones, which
         // is the defect the fork had: an edit that goes nowhere and says nothing.
-        if (!configMoved && input !== null && liveRef.current && runIdRef.current) {
+        if (!configMoved && asInput && liveRef.current && runIdRef.current) {
           try {
-            await client.sendRunInput(runIdRef.current, input);
+            const runId = runIdRef.current;
+            await client.sendRunInput(runId, await inputFor(runId));
             return;
           } catch (e) {
             if (isAbortError(e)) return;
@@ -279,8 +285,11 @@ export function useChat(
               signal: ac.signal,
               ...overrides,
             },
-            input !== null
-              ? { input, ...(configMoved && { overrides: toRunOverrides(convo.config) }) }
+            asInput
+              ? {
+                  input: (runId) => inputFor(runId, ac.signal),
+                  ...(configMoved && { overrides: toRunOverrides(convo.config) }),
+                }
               : null,
           );
         } else {

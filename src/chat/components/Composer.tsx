@@ -20,6 +20,8 @@ import {
 } from "lucide-react";
 import {
   classify,
+  isDocx,
+  isPdf,
   MAX_FILE_BYTES,
   type StagedAttachment,
 } from "../lib/attachments";
@@ -229,7 +231,12 @@ export default forwardRef<ComposerHandle, Props>(function Composer({
           patch(id, { status: "error", error: t.composer.noTextFound });
           return;
         }
-        patch(id, { status: "ready", text: extracted, estTokens: estimateTextTokens(extracted) });
+        patch(id, {
+          status: "ready",
+          text: extracted,
+          estTokens: estimateTextTokens(extracted),
+          ...((isPdf(file) || isDocx(file)) && { original: file }),
+        });
       }
     } catch (e) {
       patch(id, { status: "error", error: e instanceof Error ? e.message : t.composer.readFailed });

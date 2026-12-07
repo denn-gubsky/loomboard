@@ -21,8 +21,10 @@ export function latestRunOf(events: TranscriptEvent[]): string | null {
 
 /** A text turn to hand to the run that already holds the session. */
 export interface JoinTurn {
-  /** The text, or text and files as content blocks. */
-  input: string | RunInputContent[];
+  /** The turn for the run that holds the session: the text, or text and
+   *  files as content blocks. Built once that run is known, since a file's
+   *  original goes into its inbox. */
+  input: (runId: string) => Promise<string | RunInputContent[]>;
   /** Re-asserted on that run, since this tab did not start it. */
   overrides?: RunOverrideOptions;
 }
@@ -67,7 +69,7 @@ export async function* continueOrJoin(
   const runId = latestRunOf(transcript.events);
   if (!runId) throw busy;
   const overrides = turn.overrides && Object.keys(turn.overrides).length > 0 ? turn.overrides : undefined;
-  await client.sendRunInput(runId, turn.input, { signal, ...(overrides && { overrides }) });
+  await client.sendRunInput(runId, await turn.input(runId), { signal, ...(overrides && { overrides }) });
   // Names the joined run to the reducer, the way a started run's first frame does.
   yield { type: "agent", run_id: runId, session_id: sessionId } as AgentEvent;
   yield* client.streamRunByID(runId, { fromSeq: lastSeqForRun(transcript.events, runId), signal });

@@ -218,6 +218,41 @@ describe("useChat — a file sent to a live run", () => {
   });
 });
 
+describe("useChat — a document's original for the live run", () => {
+  it("puts the PDF into the run's inbox before the turn, and names it there", async () => {
+    const { client, calls, closeAll } = fakeClient();
+    const order: string[] = [];
+    const putInboxFile = vi.fn(async (_run: string, name: string) => {
+      order.push("put");
+      return { ref: `volume:inbox:documents/${name}`, name, bytes: 4, sha256: "x", media_type: "application/pdf" };
+    });
+    calls.sendRunInput.mockImplementation(async () => {
+      order.push("input");
+      return { run_id: "r1", delivered: true };
+    });
+    Object.assign(client, { putInboxFile });
+    const d = driver(convo({ sessionId: "s1" }), client);
+    await d.send("first");
+    await waitFor(() => expect(calls.continueSession).toHaveBeenCalledTimes(1));
+
+    const pdf = {
+      id: "a1", name: "report.pdf", size: 4, kind: "text" as const, status: "ready" as const, estTokens: 1,
+      text: "page one", original: new Blob(["%PDF"], { type: "application/pdf" }),
+    };
+    await act(async () => {
+      await d.result.current.send("this is the file", [pdf]);
+    });
+    await waitFor(() => expect(calls.sendRunInput).toHaveBeenCalledTimes(1));
+    expect(putInboxFile).toHaveBeenCalledWith("r1", "report.pdf", pdf.original, expect.anything());
+    expect(order).toEqual(["put", "input"]);
+    const sent = (calls.sendRunInput.mock.calls[0] as unknown[])[1] as { text: string }[];
+    expect(sent.map((b) => b.text)).toContain(
+      "The original file report.pdf is in your run inbox as volume:inbox:documents/report.pdf; read it with the File tool.",
+    );
+    closeAll();
+  });
+});
+
 describe("useChat — a session that already has a run in flight", () => {
   // The chat reopened onto a run that had since ended, while another send
   // started the session's next run: a continueSession is then refused 409

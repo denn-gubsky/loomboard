@@ -34,6 +34,9 @@ export interface StagedAttachment {
   // text
   text?: string; // extracted (possibly truncated) text
   truncated?: boolean;
+  /** A document's original bytes (PDF, Word), which its text alone loses:
+   *  put into a live run's inbox beside the text. */
+  original?: Blob;
 }
 
 // What rides along on the sent user message, for rendering in the bubble.

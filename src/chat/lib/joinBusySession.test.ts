@@ -58,13 +58,13 @@ describe("continueOrJoin", () => {
         yield { type: "agent", run_id: "r-new" } as AgentEvent;
       },
     });
-    expect(await collect(continueOrJoin(client, start, { input: "hi" }))).toEqual([{ type: "agent", run_id: "r-new" }]);
+    expect(await collect(continueOrJoin(client, start, { input: async () => "hi" }))).toEqual([{ type: "agent", run_id: "r-new" }]);
     expect(calls.sendRunInput).not.toHaveBeenCalled();
   });
 
   it("hands the turn to the run holding a busy session, and follows it from the transcript's end", async () => {
     const { client, calls } = fakeClient();
-    const out = await collect(continueOrJoin(client, start, { input: "hi" }));
+    const out = await collect(continueOrJoin(client, start, { input: async () => "hi" }));
     expect(calls.sendRunInput).toHaveBeenCalledWith("r-live", "hi", { signal: undefined });
     expect(calls.streamRunByID).toHaveBeenCalledWith("r-live", { fromSeq: 7, signal: undefined });
     expect(out).toEqual([
@@ -75,7 +75,7 @@ describe("continueOrJoin", () => {
 
   it("re-asserts the chat's settings on the joined run", async () => {
     const { client, calls } = fakeClient();
-    await collect(continueOrJoin(client, start, { input: "hi", overrides: { effort: "low" } }));
+    await collect(continueOrJoin(client, start, { input: async () => "hi", overrides: { effort: "low" } }));
     expect(calls.sendRunInput).toHaveBeenCalledWith("r-live", "hi", { signal: undefined, overrides: { effort: "low" } });
   });
 
@@ -85,13 +85,13 @@ describe("continueOrJoin", () => {
     expect(a.calls.getTranscript).not.toHaveBeenCalled();
 
     const b = fakeClient({ events: [] });
-    await expect(collect(continueOrJoin(b.client, start, { input: "hi" }))).rejects.toBeInstanceOf(SessionBusyError);
+    await expect(collect(continueOrJoin(b.client, start, { input: async () => "hi" }))).rejects.toBeInstanceOf(SessionBusyError);
     expect(b.calls.sendRunInput).not.toHaveBeenCalled();
   });
 
   it("leaves every other error alone", async () => {
     const { client, calls } = fakeClient({ start: () => refused(new SessionNotFoundError("no session", { status: 404 })) });
-    await expect(collect(continueOrJoin(client, start, { input: "hi" }))).rejects.toBeInstanceOf(SessionNotFoundError);
+    await expect(collect(continueOrJoin(client, start, { input: async () => "hi" }))).rejects.toBeInstanceOf(SessionNotFoundError);
     expect(calls.getTranscript).not.toHaveBeenCalled();
   });
 
@@ -102,7 +102,7 @@ describe("continueOrJoin", () => {
         throw busy();
       },
     });
-    await expect(collect(continueOrJoin(client, start, { input: "hi" }))).rejects.toBeInstanceOf(SessionBusyError);
+    await expect(collect(continueOrJoin(client, start, { input: async () => "hi" }))).rejects.toBeInstanceOf(SessionBusyError);
     expect(calls.sendRunInput).not.toHaveBeenCalled();
   });
 });

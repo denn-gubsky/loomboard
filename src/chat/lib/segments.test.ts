@@ -25,6 +25,17 @@ describe("runInputOf", () => {
     ]);
   });
 
+  it("names the original's place in the run inbox after the file's text", () => {
+    expect(runInputOf("this is the file", [file()], { a1: "volume:inbox:documents/report.pdf" })).toEqual([
+      { type: "untrusted-block", kind: "untrusted", text: "File: report.pdf\n\npage one" },
+      {
+        type: "trusted-text",
+        text: "The original file report.pdf is in your run inbox as volume:inbox:documents/report.pdf; read it with the File tool.",
+      },
+      { type: "trusted-text", text: "this is the file" },
+    ]);
+  });
+
   it("leaves out a file that is not ready", () => {
     expect(runInputOf("hi", [file({ status: "processing" })])).toBe("hi");
   });

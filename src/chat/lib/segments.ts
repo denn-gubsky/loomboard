@@ -4,7 +4,7 @@ import type { StagedAttachment } from "./attachments";
 // A chat turn from the operator. The operator is the authenticated, first-party
 // caller, so their typed message is trusted-text (same trust level as a steer
 // message), not an untrusted block.
-function trustedText(text: string): PromptContent {
+function trustedText(text: string): RunInputContent {
   return { type: "trusted-text", text };
 }
 
@@ -12,7 +12,7 @@ function trustedText(text: string): PromptContent {
 // untrusted-block which the loop fences (<untrusted>…</untrusted>) against
 // prompt injection. "untrusted" is the generic allowed kind; the filename goes
 // in the body.
-function fileBlock(name: string, text: string): PromptContent {
+function fileBlock(name: string, text: string): RunInputContent {
   return { type: "untrusted-block", kind: "untrusted", text: `File: ${name}\n\n${text}` };
 }
 
@@ -47,22 +47,33 @@ export function buildUserSegments(
 }
 
 /** The turn as input for a run that is still live (`sendRunInput`): the text
- *  alone, or the same blocks a new run would get when files ride with it. Null
- *  when it carries an image, which run input refuses: only a new run takes one.
- *  Assumes a runtime with RFC HE content blocks (1.17x on); an older one refuses
- *  the blocks with a 422, which the caller reports. */
+ *  alone, or the same blocks a new run would get when files ride with it. A
+ *  file whose original was put into the run's inbox (`inboxRefs`, by
+ *  attachment id) is followed by a line naming it there, so the agent can read
+ *  what its text lost (pictures, layout) with the File tool. Null when it
+ *  carries an image, which run input refuses: only a new run takes one.
+ *  Assumes a runtime with RFC HE content blocks (1.17x on); an older one
+ *  refuses the blocks with a 422, which the caller reports. */
 export function runInputOf(
   text: string,
   attachments: StagedAttachment[],
+  inboxRefs: Readonly<Record<string, string>> = {},
 ): string | RunInputContent[] | null {
   const ready = attachments.filter((a) => a.status === "ready");
   if (ready.length === 0) return text.trim();
-  const content = buildUserSegments(text, ready)[0]?.content ?? [];
-  if (content.length === 0) return null;
+  if (ready.some((a) => a.kind === "image")) return null;
   const blocks: RunInputContent[] = [];
-  for (const c of content) {
-    if (c.type === "image") return null;
-    blocks.push(c);
+  for (const a of ready) {
+    if (!a.text) continue;
+    blocks.push(fileBlock(a.name, a.text));
+    const ref = inboxRefs[a.id];
+    if (ref) {
+      blocks.push(
+        trustedText(`The original file ${a.name} is in your run inbox as ${ref}; read it with the File tool.`),
+      );
+    }
   }
-  return blocks;
+  const trimmed = text.trim();
+  if (trimmed) blocks.push(trustedText(trimmed));
+  return blocks.length ? blocks : null;
 }
