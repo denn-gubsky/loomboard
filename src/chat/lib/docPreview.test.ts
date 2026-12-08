@@ -45,7 +45,15 @@ describe("loadDocPreview", () => {
     const res = await loadDocPreview(call, docRef);
     expect(res).toEqual({
       ok: true,
-      preview: { documentId: DOC, title: "Release plan", type: "plan", tags: ["release"], excerpt: "Ships in **March**.", truncated: false },
+      preview: {
+        documentId: DOC,
+        scope: "tenant",
+        title: "Release plan",
+        type: "plan",
+        tags: ["release"],
+        excerpt: "Ships in **March**.",
+        truncated: false,
+      },
     });
     // Both reads in the link's own scope; in the tenant scope the first also
     // asks for the annotation, and with none written the root is read.
@@ -60,6 +68,7 @@ describe("loadDocPreview", () => {
       preview: {
         documentId: DOC,
         chunkId: CHUNK,
+        scope: "user",
         title: "Timeline",
         documentTitle: "Release plan",
         type: "section",
@@ -101,6 +110,49 @@ describe("loadDocPreview", () => {
     const res = await loadDocPreview(call, docRef);
     expect(res.ok && res.preview.title).toBe("Release plan");
     expect(res.ok && res.preview.excerpt).toBe("");
+  });
+});
+
+describe("loadDocPreview — a link that names the wrong scope", () => {
+  // The store holds the document and its section in the tenant scope only,
+  // as after a move from the user scope (a move keeps every id).
+  function tenantStore(): DocumentCall {
+    const inner = store();
+    return vi.fn(async (input) => {
+      if (input.scope !== "tenant") {
+        throw new LoomcycleError("Unprocessable Entity", {
+          status: 422,
+          bodyText: JSON.stringify({ code: "tool_refused", error: `${input.op}: no such document: ${input.id}` }),
+        });
+      }
+      return inner(input);
+    });
+  }
+
+  it("finds a document the link places in the user scope in the tenant's, and says so", async () => {
+    const res = await loadDocPreview(tenantStore(), { kind: "doc", id: DOC, scope: "user" });
+    expect(res.ok && res.preview).toMatchObject({ documentId: DOC, scope: "tenant", title: "Release plan" });
+  });
+
+  it("finds a section the same way, with its document from the scope it was found in", async () => {
+    const res = await loadDocPreview(tenantStore(), chunkRef);
+    expect(res.ok && res.preview).toMatchObject({ documentId: DOC, chunkId: CHUNK, scope: "tenant", documentTitle: "Release plan" });
+  });
+
+  it("reports the link's own scope's answer when the target is in neither", async () => {
+    const call = tenantStore();
+    const res = await loadDocPreview(call, { kind: "doc", id: "missing", scope: "user" });
+    expect(res).toEqual({ ok: false, notFound: true, reason: "get_document: no such document: missing" });
+    // Never the agent scope: that is the agent's own, not the reader's.
+    expect(call).not.toHaveBeenCalledWith(expect.objectContaining({ scope: "agent" }));
+  });
+
+  it("does not look elsewhere when the runtime refuses rather than finds nothing", async () => {
+    const call = vi.fn<DocumentCall>(async () => {
+      throw new LoomcycleError("Forbidden", { status: 403, code: "acl_denied", bodyText: JSON.stringify({ code: "acl_denied" }) });
+    });
+    await loadDocPreview(call, { kind: "doc", id: DOC, scope: "user" });
+    expect(call).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -156,11 +208,12 @@ describe("loadDocPreview — annotations", () => {
     }
   });
 
-  it("reads a missing tenant document once, without the plain retry", async () => {
+  it("reads a missing tenant document once there, without the plain retry", async () => {
     const call = store();
     const res = await loadDocPreview(call, { kind: "doc", id: "missing", scope: "tenant" });
     expect(res).toMatchObject({ ok: false, notFound: true });
-    expect(call).toHaveBeenCalledTimes(1);
+    expect(call).toHaveBeenCalledWith({ op: "get_document", id: "missing", scope: "tenant", with_summary: true });
+    expect(call).not.toHaveBeenCalledWith({ op: "get_document", id: "missing", scope: "tenant" });
   });
 
   it("asks for the annotation in the tenant scope only", async () => {

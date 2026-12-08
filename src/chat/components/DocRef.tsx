@@ -96,15 +96,19 @@ export default function DocRef({ target, children }: { target: DocRefTarget; chi
   const title = nodeText(children).trim() || undefined;
   const go = async () => {
     if (!open) return;
-    if (target.kind === "doc") {
-      open({ documentId: target.id, scope: target.scope, title });
-      return;
-    }
-    // A chunk link names only the chunk; its document comes from the preview.
+    // Through the preview: it says which scope the target was found in (the
+    // link's may be stale or missing), and a chunk link names only the chunk,
+    // so its document comes from there too.
     const res = result ?? (await previews.load(target));
     setResult(res);
-    if (res.ok) open({ documentId: res.preview.documentId, chunkId: target.id, scope: target.scope, title });
-    else show();
+    if (res.ok) {
+      const { documentId, scope } = res.preview;
+      open(target.kind === "doc" ? { documentId, scope, title } : { documentId, chunkId: target.id, scope, title });
+    } else if (target.kind === "doc" && !res.notFound) {
+      // The runtime could not be asked (offline, refused): the host's own
+      // view reports that better than the popover.
+      open({ documentId: target.id, scope: target.scope, title });
+    } else show();
   };
 
   const missing = result && !result.ok;
@@ -197,9 +201,9 @@ function PreviewBody({
         <span className="docref-pop-title">{p.title}</span>
       </span>
       {p.documentTitle && <span className="docref-pop-meta">{t.docs.inDocument(p.documentTitle)}</span>}
-      {(p.type || p.tags.length > 0 || target.scope !== "user") && (
+      {(p.type || p.tags.length > 0 || p.scope !== "user") && (
         <span className="docref-pop-meta">
-          {[p.type, ...p.tags.map((tag) => `#${tag}`), target.scope !== "user" ? t.docs.scope(target.scope) : undefined]
+          {[p.type, ...p.tags.map((tag) => `#${tag}`), p.scope !== "user" ? t.docs.scope(p.scope) : undefined]
             .filter(Boolean)
             .join(" · ")}
         </span>
