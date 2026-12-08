@@ -19,10 +19,10 @@ const call: DocumentCall = async ({ op, id }) => {
   throw new Error(`${op}: no such chunk: ${id}`);
 };
 
-function withLinks(ui: ReactNode, open?: (t: DocumentOpenTarget) => void) {
+function withLinks(ui: ReactNode, open?: (t: DocumentOpenTarget) => void, store: DocumentCall = call) {
   return render(
     <section className="loomchat">
-      <DocLinksContext.Provider value={{ previews: createDocPreviewCache(call), open }}>{ui}</DocLinksContext.Provider>
+      <DocLinksContext.Provider value={{ previews: createDocPreviewCache(store), open }}>{ui}</DocLinksContext.Provider>
     </section>,
   );
 }
@@ -94,11 +94,26 @@ describe("DocRef", () => {
     window.removeEventListener("keydown", onWindowKey);
   });
 
-  it("opens a document link straight away, in its scope", () => {
+  it("opens a document link in its scope", async () => {
     const open = vi.fn();
     withLinks(<Markdown>{`[Release plan](loom:doc/${DOC}?scope=tenant)`}</Markdown>, open);
     fireEvent.click(screen.getByRole("button", { name: "Open document Release plan" }));
-    expect(open).toHaveBeenCalledWith({ documentId: DOC, scope: "tenant", title: "Release plan" });
+    await vi.waitFor(() => expect(open).toHaveBeenCalledWith({ documentId: DOC, scope: "tenant", title: "Release plan" }));
+  });
+
+  it("previews and opens a link with no scope in the tenant scope that holds its document", async () => {
+    const tenantOnly: DocumentCall = async (input) => {
+      if (input.scope !== "tenant") throw new Error(`${input.op}: no such document: ${input.id}`);
+      return call(input);
+    };
+    const open = vi.fn();
+    withLinks(<Markdown>{`[Release plan](loom:doc/${DOC})`}</Markdown>, open, tenantOnly);
+    fireEvent.click(screen.getByRole("button", { name: "Preview document Release plan" }));
+    const pop = await screen.findByRole("dialog");
+    await vi.waitFor(() => expect(pop.textContent).toContain("Release plan"));
+    expect(pop.textContent).not.toContain("Not found");
+    fireEvent.click(screen.getByRole("button", { name: "Open document Release plan" }));
+    await vi.waitFor(() => expect(open).toHaveBeenCalledWith({ documentId: DOC, scope: "tenant", title: "Release plan" }));
   });
 
   it("opens a chunk link at its chunk, in the document the chunk belongs to", async () => {

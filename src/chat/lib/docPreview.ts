@@ -21,6 +21,9 @@ export interface DocPreview {
   documentId: string;
   /** Set for a chunk link. */
   chunkId?: string;
+  /** Where the target was found: the link's own scope, or the other one (see
+   *  loadDocPreview). Open it here. */
+  scope: DocRefScope;
   title: string;
   /** For a chunk: the title of its document. */
   documentTitle?: string;
@@ -104,7 +107,7 @@ function unavailable(e: unknown, t: ChatMessages): DocPreviewResult {
   return { ok: false, notFound: /no such (chunk|document)/i.test(reason), reason };
 }
 
-/** Fetch what the popover shows. Two reads: the target, then its other half —
+/** Fetch what the popover shows, in the scope the ref names. Two reads: the target, then its other half —
  *  a document's root chunk for the excerpt, a chunk's document for its title.
  *  The second read failing still answers with what the first one gave.
  *
@@ -112,7 +115,7 @@ function unavailable(e: unknown, t: ChatMessages): DocPreviewResult {
  *  the popover and its abstract stands in for the excerpt, which stays the
  *  fallback when no annotation has been written (a document with an abstract
  *  needs no second read). */
-export async function loadDocPreview(call: DocumentCall, ref: DocRef, t: ChatMessages = en): Promise<DocPreviewResult> {
+async function loadIn(call: DocumentCall, ref: DocRef, t: ChatMessages): Promise<DocPreviewResult> {
   const { id, scope } = ref;
   const opt = summaryOption(scope);
   // A server older than annotations refuses with_summary as an unknown
@@ -142,6 +145,7 @@ export async function loadDocPreview(call: DocumentCall, ref: DocRef, t: ChatMes
         ok: true,
         preview: {
           documentId: str(doc.document_id) ?? id,
+          scope,
           title: str(doc.title) ?? t.docs.untitledDocument,
           type: str(doc.type),
           tags: tags(doc.tags),
@@ -166,6 +170,7 @@ export async function loadDocPreview(call: DocumentCall, ref: DocRef, t: ChatMes
       preview: {
         documentId,
         chunkId: id,
+        scope,
         title: str(chunk.title) ?? t.docs.untitledSection,
         // A document's root chunk is the document: "in <itself>" says nothing.
         documentTitle: str(doc.root_chunk_id) === id ? undefined : str(doc.title),
@@ -180,6 +185,28 @@ export async function loadDocPreview(call: DocumentCall, ref: DocRef, t: ChatMes
   } catch (e) {
     return unavailable(e, t);
   }
+}
+
+// The scopes a link that names the wrong one is looked for in. An agent's
+// scope is its own, never the reader's, so it is no place to look.
+const FALLBACK_SCOPES: readonly DocRefScope[] = ["user", "tenant"];
+
+/** The preview of a link, read in the scope the link names. A target not found
+ *  there is looked for in the other scope: moving a document between scopes
+ *  keeps its ids, so a link written before the move names the old scope, and
+ *  a link written without `?scope=` is read in the user scope though the
+ *  document may be the tenant's. Ids are unique, and only scopes the reader
+ *  may read are asked, so what is found there is the same document. Still not
+ *  found anywhere, the answer is the link's own scope's. */
+export async function loadDocPreview(call: DocumentCall, ref: DocRef, t: ChatMessages = en): Promise<DocPreviewResult> {
+  const own = await loadIn(call, ref, t);
+  if (own.ok || !own.notFound) return own;
+  for (const scope of FALLBACK_SCOPES) {
+    if (scope === ref.scope) continue;
+    const moved = await loadIn(call, { ...ref, scope }, t);
+    if (moved.ok) return moved;
+  }
+  return own;
 }
 
 export interface DocPreviewCache {
