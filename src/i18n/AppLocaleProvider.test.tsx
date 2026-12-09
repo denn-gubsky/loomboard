@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { useT } from "@loomcycle/i18n";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppLocaleProvider, useAppI18n } from ".";
 
@@ -10,6 +11,20 @@ function Probe() {
       <span data-testid="label">{t.chats.newChat}</span>
       <span data-testid="chat">{chatT.composer.send}</span>
       <button onClick={() => setLocale("uk")}>{locale}</button>
+    </>
+  );
+}
+
+// A string of two embedded loomcycle components, read the way they read it.
+function ComponentsProbe() {
+  const explorer = useT("explorer", { "tree.pathTree": "Path tree" });
+  const memory = useT("memory-view", { "tabs.entries": "Entries" });
+  const { setLocale } = useAppI18n();
+  return (
+    <>
+      <span data-testid="explorer">{explorer("tree.pathTree")}</span>
+      <span data-testid="memory">{memory("tabs.entries")}</span>
+      <button onClick={() => setLocale("en")}>en</button>
     </>
   );
 }
@@ -56,5 +71,18 @@ describe("AppLocaleProvider", () => {
       </AppLocaleProvider>,
     );
     expect(screen.getByRole("button").textContent).toBe("uk");
+  });
+
+  it("puts the embedded loomcycle components in the app's language, and back", async () => {
+    render(
+      <AppLocaleProvider initial="uk">
+        <ComponentsProbe />
+      </AppLocaleProvider>,
+    );
+    await waitFor(() => expect(screen.getByTestId("explorer").textContent).toBe("Дерево шляхів"));
+    expect(screen.getByTestId("memory").textContent).toBe("Записи");
+    act(() => screen.getByRole("button").click());
+    await waitFor(() => expect(screen.getByTestId("explorer").textContent).toBe("Path tree"));
+    expect(screen.getByTestId("memory").textContent).toBe("Entries");
   });
 });

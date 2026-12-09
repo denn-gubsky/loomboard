@@ -6,6 +6,7 @@ import { createContext, createElement, useCallback, useContext, useLayoutEffect,
 import { en, type AppMessages } from "./en";
 import { ru } from "./ru";
 import { uk } from "./uk";
+import { LoomcycleLocale } from "./LoomcycleLocale";
 import { resolveInitialLocale, saveLocale, type AppLocale } from "../state/locale";
 import { en as chatEn, resolveMessages as resolveChatMessages, type ChatMessages } from "../chat/i18n";
 
@@ -58,5 +59,7 @@ export function AppLocaleProvider({ children, initial }: { children?: ReactNode;
     () => ({ locale, t: packs[locale], chatT: resolveChatMessages(locale), setLocale }),
     [locale, setLocale],
   );
-  return createElement(AppI18nContext.Provider, { value }, children);
+  // The embedded loomcycle components (Library, Documents, Memory, Boards, the
+  // def-fields editors) follow the same choice.
+  return createElement(AppI18nContext.Provider, { value }, createElement(LoomcycleLocale, { locale }, children));
 }
