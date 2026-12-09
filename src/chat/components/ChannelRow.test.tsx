@@ -44,6 +44,18 @@ describe("ChannelRow", () => {
     expect(screen.getByText("choose: Yes")).toBeTruthy();
   });
 
+  it("shows what the person typed or picked under the control's label", () => {
+    const person = (ev: object): ChannelDelivery => ({ messageId: JSON.stringify(ev), channel: "@weather/events", preview: "", wake: true, publisherKind: "person", payload: ev });
+    row(
+      person({ fluid: 1, kind: "event", node: "add", name: "add_city", value: "Lviv", label: "Add a city" }),
+      person({ fluid: 1, kind: "event", node: "units", name: "units", value: "c", label: "Units", value_label: "Celsius" }),
+      person({ fluid: 1, kind: "event", node: "red", name: "pick", value: "red", label: "Red" }),
+    );
+    expect(screen.getByText("Add a city: Lviv")).toBeTruthy();
+    expect(screen.getByText("Units: Celsius")).toBeTruthy();
+    expect(screen.getByText("pick: Red")).toBeTruthy();
+  });
+
   it("keeps an event any other publisher sent the app's, never 'You'", () => {
     const ev = { fluid: 1, kind: "event", node: "answer-yes", name: "choose", value: true };
     for (const publisherKind of ["app", "component", "subject", undefined]) {

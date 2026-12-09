@@ -94,9 +94,14 @@ function describeFluid(e: FluidEvent, t: ChatMessages): string {
   }
 }
 
-/** A person's event, under the "You" label: the control's label when the
- *  event carries one, else the event's name and value. */
+/** A person's event, under the "You" label: what they typed or picked,
+ *  under the control's label ("Add a city: Lviv"); else the control's label
+ *  ("choose: Yes"), else the event's name and value. A picked text that only
+ *  repeats the label (a button whose value is its own name) is left out. */
 function describePersonEvent(e: FluidEvent, t: ChatMessages): string {
   if (e.kind !== "event") return describeFluid(e, t);
+  if (e.picked !== undefined && e.picked.toLowerCase() !== e.label?.toLowerCase()) {
+    return t.channel.personEvent(e.label ?? e.name, e.picked);
+  }
   return t.channel.personEvent(e.name, e.label ?? e.value);
 }
