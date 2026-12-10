@@ -64,11 +64,12 @@
     "react-dom": "^18.0.0 || ^19.0.0"
   },
   "dependencies": {
-    "@loomcycle/def-fields": "0.5.2",
-    "@loomcycle/explorer": "0.19.0",
-    "@loomcycle/loomboard": "0.2.0",
-    "@loomcycle/memory-view": "0.1.0",
-    "@loomcycle/universe": "0.3.0",
+    "@loomcycle/def-fields": "0.6.1",
+    "@loomcycle/explorer": "0.21.0",
+    "@loomcycle/i18n": "0.1.2",
+    "@loomcycle/loomboard": "0.3.0",
+    "@loomcycle/memory-view": "0.8.0",
+    "@loomcycle/universe": "0.4.0",
     "highlight.js": "^11.11.1",
     "katex": "^0.19.1",
     "lucide-react": "^1.62.0",
@@ -86,7 +87,7 @@
   "devDependencies": {
     "@crxjs/vite-plugin": "^3.0.0",
     "@loomcycle/client": "1.180.0",
-    "@loomcycle/library": "0.2.0",
+    "@loomcycle/library": "0.9.0",
     "@tauri-apps/api": "^2.11.1",
     "@tauri-apps/cli": "^2.11.4",
     "@tauri-apps/plugin-http": "^2.5.9",
