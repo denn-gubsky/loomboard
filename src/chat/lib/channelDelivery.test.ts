@@ -77,6 +77,7 @@ describe("fluidEvent", () => {
       name: "typed",
       node: "q",
       value: "a cat",
+      picked: "a cat",
     });
     expect(fluidEvent(d("@game/events", '{"fluid":1,"kind":"event","node":"go","name":"press"}'))).toEqual({
       kind: "event",

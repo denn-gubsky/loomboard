@@ -127,7 +127,7 @@ export function startsTurn(ev: ChatEvent): boolean {
  *  the stored tree holds. Null when the delivery is not one, or its preview
  *  is cut JSON (a long value; gap G41). */
 export type FluidEvent =
-  | { kind: "event"; name: string; node: string; value?: string; label?: string }
+  | { kind: "event"; name: string; node: string; value?: string; label?: string; picked?: string }
   | { kind: "ready" }
   | { kind: "error" };
 
@@ -160,7 +160,18 @@ export function fluidEvent(d: ChannelDelivery): FluidEvent | null {
     // The node's display text, if loomcycle sends it (asked for in the
     // FluidUI note, 2026-12-04): what the person saw, e.g. "Yes".
     ...(typeof o.label === "string" && o.label.trim() && { label: oneLine(o.label) }),
+    // What the person typed or picked, as text: the picked options' labels
+    // (loomcycle's value_label, for choices), else a text value (a text
+    // input's). The label alone names the field, not what went in it.
+    ...(picked(o) !== undefined && { picked: picked(o) }),
   };
+}
+
+function picked(o: Record<string, unknown>): string | undefined {
+  for (const v of [o.value_label, o.value]) {
+    if (typeof v === "string" && v.trim()) return oneLine(v);
+  }
+  return undefined;
 }
 
 function oneLine(s: string): string {
