@@ -78,6 +78,15 @@ describe("SurfaceFrame", () => {
     expect(screen.getByText("Made by chat/analyst — interactive content, not loomboard")).toBeTruthy();
   });
 
+  it("says who shared a page and whether this user may act in it, outside the page", () => {
+    const { host } = fakeHost({ frames: [framed("f9")] });
+    render(<SurfaceFrame host={host} exposureId="f9" agent="planner" sharedBy={{ owner: "ann", role: "viewer" }} />);
+    expect(screen.getByText("Shared by ann · view only — made by planner, interactive content, not loomboard")).toBeTruthy();
+    cleanup();
+    render(<SurfaceFrame host={host} exposureId="f9" sharedBy={{ owner: "ann", role: "participant" }} />);
+    expect(screen.getByText(/^Shared by ann · you can act in it — made by the agent/)).toBeTruthy();
+  });
+
   it("loads same-origin when the host reaches loomcycle same-origin", async () => {
     const { host } = fakeHost({ frames: [framed("f2")], frameBase: "" });
     const { container } = render(<SurfaceFrame host={host} exposureId="f2" />);

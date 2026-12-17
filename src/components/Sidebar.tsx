@@ -10,6 +10,7 @@ import {
   Moon,
   PanelLeftClose,
   PanelLeftOpen,
+  PanelsTopLeft,
   Sun,
   Share2,
   ShieldCheck,
@@ -17,7 +18,8 @@ import {
   Workflow,
   type LucideIcon,
 } from "lucide-react";
-import { useConnection } from "../state/connection";
+import { useConnection, useLoomcycle } from "../state/connection";
+import { surfacesApiOf } from "../lib/surfaces";
 import { accessSummary, tokenKindLabel, type GatedView } from "../lib/capabilities";
 import { useTheme } from "../hooks/useTheme";
 import { LOCALE_NAMES, useAppI18n } from "../i18n";
@@ -31,8 +33,8 @@ import logoWhite from "../assets/loomboard-logo-white.svg";
 import logoBlack from "../assets/loomboard-logo-black.svg";
 import brandMark from "../assets/loomboard-favicon.svg";
 
-/** Chats and My access are open to everyone; the rest are gated. */
-export type SidebarView = "chat" | "access" | GatedView;
+/** Chats, Pages and My access are open to everyone; the rest are gated. */
+export type SidebarView = "chat" | "access" | "surfaces" | GatedView;
 
 interface Props {
   view: SidebarView;
@@ -63,6 +65,9 @@ function loadCollapsed(): boolean {
 
 export default function Sidebar({ view, onViewChange }: Props) {
   const { principal, capabilities, disconnect, signIn } = useConnection();
+  // Pages shared with this user, and their kept pages (RFC IH): every
+  // principal may have some, once the client can list them.
+  const surfaces = surfacesApiOf(useLoomcycle()) !== null;
   const { theme, toggle } = useTheme();
   const { t, locale, setLocale } = useAppI18n();
   // Read synchronously on first render so there's no expand→collapse flash.
@@ -180,6 +185,15 @@ export default function Sidebar({ view, onViewChange }: Props) {
             </button>
           );
         })}
+        {surfaces && (
+          <button
+            className={view === "surfaces" ? "side-nav-btn active" : "side-nav-btn"}
+            onClick={() => onViewChange("surfaces")}
+            title={t.nav.surfaces.title}
+          >
+            <PanelsTopLeft size={16} /> <span className="label">{t.nav.surfaces.label}</span>
+          </button>
+        )}
         <button
           className={view === "access" ? "side-nav-btn active" : "side-nav-btn"}
           onClick={() => onViewChange("access")}

@@ -205,6 +205,8 @@ export const en = {
     pageBy: (agent: string | undefined) => (agent ? `Interactive page by ${agent}` : "Interactive page by the agent"),
     madeBy: (agent: string | undefined) =>
       `${agent ? `Made by ${agent}` : "Made by the agent"} — interactive content, not loomboard`,
+    sharedBy: (owner: string, viewer: boolean, agent: string | undefined) =>
+      `Shared by ${owner} · ${viewer ? "view only" : "you can act in it"} — ${agent ? `made by ${agent}` : "made by the agent"}, interactive content, not loomboard`,
     openInPanel: "It is open in the app panel beside the chat.",
     fullSize: "Full size",
     exitFullSize: "Exit full size",
