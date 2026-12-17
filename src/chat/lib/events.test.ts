@@ -149,6 +149,22 @@ describe("transcriptToEvents — channel_input rows (RFC HL)", () => {
     expect(row("u-123")).not.toHaveProperty("publisher_kind");
   });
 
+  it("names a shared surface's person and agent member from their reserved ids, with the role recorded", () => {
+    const row = (m: Record<string, unknown>) =>
+      transcriptToEvents(
+        transcript([{ seq: 1, run_id: "r1", ts_ns: 1, type: "channel_input", payload: { channel: "@plan/events", messages: [{ id: "m", payload: "{}", ...m }] } }]),
+      )[0].channel as unknown as Record<string, unknown>;
+    expect(row({ publisher: "_person:bob", role: "participant" })).toMatchObject({ publisher_kind: "person", publisher: "bob", publisher_role: "participant" });
+    expect(row({ publisher: "_person:ann" })).toMatchObject({ publisher_kind: "person", publisher: "ann" });
+    expect(row({ publisher: "_person:ann" })).not.toHaveProperty("publisher_role");
+    expect(row({ publisher: "_agent:run_9", role: "agent", acting_for: "bob" })).toMatchObject({
+      publisher_kind: "agent",
+      publisher: "_agent:run_9",
+      publisher_role: "agent",
+      acting_for: "bob",
+    });
+  });
+
   it("cuts a long message to the 200-character preview loomcycle sends", () => {
     const body = "é".repeat(250);
     const [e] = transcriptToEvents(

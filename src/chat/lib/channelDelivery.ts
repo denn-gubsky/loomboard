@@ -25,8 +25,50 @@ export interface ChannelDelivery {
    *  the core's FluidUI page), `subject` (anyone else, on an ordinary
    *  channel), and later `component`. Absent from older runtimes. */
   publisherKind?: string;
+  /** Who published it: a person's id for `person` and `component`, the
+   *  acting run for `agent` (from 1.179). */
+  publisher?: string;
+  /** On a shared FluidUI surface (RFC IH §6.6, 1.187): the role the person
+   *  held when the core published the message, `owner` or `participant`,
+   *  or `agent` for an agent member. Absent on an owner-only surface. */
+  publisherRole?: string;
+  /** An agent member's act (RFC IH §6.10): the user it acted for. */
+  actingFor?: string;
   /** The whole message, parsed (up to 16 KiB; from 1.179). Untrusted. */
   payload?: unknown;
+}
+
+/** Who a delivery is from, as the runtime records it: the chat's own person
+ *  (the run's user), another person of a shared surface, or an agent member
+ *  acting for one. Null for a program, the runtime or a channel. Only the
+ *  runtime's fields decide, never the message. */
+export type DeliveryAuthor =
+  | { kind: "you" }
+  | { kind: "member"; who?: string }
+  | { kind: "agent"; actingFor?: string };
+
+export function deliveryAuthor(d: ChannelDelivery): DeliveryAuthor | null {
+  if (d.publisherKind === "agent") return { kind: "agent", ...(d.actingFor && { actingFor: d.actingFor }) };
+  if (d.publisherKind !== "person") return null;
+  // The owner's message carries `owner`, or no role on a surface nobody
+  // else shares. Any other role is someone who is not the run's user.
+  if (d.publisherRole === undefined || d.publisherRole === "owner") return { kind: "you" };
+  return { kind: "member", ...(d.publisher && { who: d.publisher }) };
+}
+
+/** A stored publisher id (`_person:bob`, `_component:bob`, `_agent:<run>`) as
+ *  the delivery event names it: the kind and the id after the prefix. No
+ *  principal may hold these prefixes (loomcycle wsspec), so they are the
+ *  runtime's word. Null for any other id. */
+export function storedPublisher(p: string): { kind: "person" | "component" | "agent"; id: string } | null {
+  for (const [prefix, kind] of [
+    ["_person:", "person"],
+    ["_component:", "component"],
+    ["_agent:", "agent"],
+  ] as const) {
+    if (p.startsWith(prefix) && p.length > prefix.length) return { kind, id: p.slice(prefix.length) };
+  }
+  return null;
 }
 
 /** Where a channel's messages come from, read from its name. Who published
@@ -90,12 +132,17 @@ export function deliveryFrom(ev: ChatEvent): ChannelDelivery | null {
   if (ev.type !== "channel_delivery") return null;
   const c = ev.channel;
   if (!c || !c.listener || !c.channel || !c.message_id) return null;
+  // publisher_role and acting_for are newer than the pinned client's type.
+  const extra = c as { publisher?: unknown; publisher_role?: unknown; acting_for?: unknown };
   return {
     messageId: c.message_id,
     channel: c.channel,
     preview: c.payload_preview ?? "",
     wake: Boolean(c.wake),
     ...(typeof c.publisher_kind === "string" && { publisherKind: c.publisher_kind }),
+    ...(typeof extra.publisher === "string" && extra.publisher && { publisher: extra.publisher }),
+    ...(typeof extra.publisher_role === "string" && extra.publisher_role && { publisherRole: extra.publisher_role }),
+    ...(typeof extra.acting_for === "string" && extra.acting_for && { actingFor: extra.acting_for }),
     ...(c.payload !== undefined && { payload: c.payload }),
   };
 }

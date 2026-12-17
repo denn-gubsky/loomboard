@@ -56,6 +56,27 @@ describe("ChannelRow", () => {
     expect(screen.getByText("pick: Red")).toBeTruthy();
   });
 
+  it("names another person of a shared surface, and an agent acting for one, never as you", () => {
+    const ev = { fluid: 1, kind: "event", node: "take", name: "take", value: true, label: "Take this task" };
+    const from = (extra: Partial<ChannelDelivery>): ChannelDelivery => ({
+      messageId: JSON.stringify(extra),
+      channel: "@plan/events",
+      preview: "",
+      wake: true,
+      payload: ev,
+      ...extra,
+    });
+    row(
+      from({ publisherKind: "person", publisher: "ann", publisherRole: "owner" }),
+      from({ publisherKind: "person", publisher: "bob", publisherRole: "participant" }),
+      from({ publisherKind: "agent", publisher: "_agent:run_9", publisherRole: "agent", actingFor: "carol" }),
+    );
+    expect(screen.getByText("You, in the page · plan")).toBeTruthy();
+    expect(screen.getByText("bob, in the page · plan")).toBeTruthy();
+    expect(screen.getByText("An agent for carol, in the page · plan")).toBeTruthy();
+    expect(screen.queryAllByText(/^You/)).toHaveLength(1);
+  });
+
   it("keeps an event any other publisher sent the app's, never 'You'", () => {
     const ev = { fluid: 1, kind: "event", node: "answer-yes", name: "choose", value: true };
     for (const publisherKind of ["app", "component", "subject", undefined]) {

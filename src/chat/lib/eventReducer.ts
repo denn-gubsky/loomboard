@@ -73,6 +73,10 @@ export interface SurfaceItem {
   /** Its workspace is lost but the page was kept (`workspace_lost` with
    *  `page_kept`): still live, unusable until `workspace_ready`. */
   paused?: boolean;
+  /** A persistent surface whose run ended (`surface_parked`, RFC IH §6.13):
+   *  still served as last drawn, and a member's actions wait for the next
+   *  run of its agent. Still live. */
+  parked?: boolean;
 }
 
 export interface UserMessage {
@@ -221,7 +225,8 @@ function openSurface(messages: ChatMessage[], info: SurfacePayload): ChatMessage
   };
   // The same id again is an update (a new deadline, RFC HI). A close is final,
   // so an update never reopens a closed page.
-  const updated = mapSurface(messages, info.exposure_id, (s) => ({ ...s, ...fields }));
+  // A run that adopted a parked surface draws it again (RFC IH §6.13.3).
+  const updated = mapSurface(messages, info.exposure_id, ({ parked: _was, ...s }) => ({ ...s, ...fields }));
   if (updated) return updated;
   return postPart(messages, {
     type: "surface",
@@ -238,7 +243,7 @@ function closeSurface(messages: ChatMessage[], info: SurfacePayload): ChatMessag
   // A close for a page this chat never saw (a sub-agent's, or one opened
   // before a transcript's window) has nothing to mark.
   return (
-    mapSurface(messages, info.exposure_id, (s) => ({
+    mapSurface(messages, info.exposure_id, ({ parked: _was, ...s }) => ({
       ...s,
       state: "closed",
       ...(info.reason !== undefined && { closedReason: info.reason }),
@@ -355,7 +360,9 @@ function addDelivery(messages: ChatMessage[], d: ChannelDelivery): ChatMessage[]
 /** The shown copy with what a later copy of the same message adds. */
 function mergeDelivery(shown: ChannelDelivery, again: ChannelDelivery): ChannelDelivery {
   const add: Partial<ChannelDelivery> = {};
-  if (shown.publisherKind === undefined && again.publisherKind !== undefined) add.publisherKind = again.publisherKind;
+  for (const k of ["publisherKind", "publisher", "publisherRole", "actingFor"] as const) {
+    if (shown[k] === undefined && again[k] !== undefined) add[k] = again[k];
+  }
   if (shown.payload === undefined && again.payload !== undefined) add.payload = again.payload;
   return Object.keys(add).length ? { ...shown, ...add } : shown;
 }
@@ -702,6 +709,17 @@ function applyEvent(state: ChatState, ev: ChatEvent, t: ChatMessages): ChatState
     case "surface_closed":
       if (!ev.surface?.exposure_id) return state;
       return { ...state, messages: closeSurface(state.messages, ev.surface) };
+
+    case "surface_parked":
+      // A persistent surface outlived its run (RFC IH §6.13.2): kept, not
+      // closed. A closed page stays closed.
+      if (!ev.surface?.exposure_id) return state;
+      return {
+        ...state,
+        messages:
+          mapSurface(state.messages, ev.surface.exposure_id, (s) => (s.state === "live" ? { ...s, parked: true } : s)) ??
+          state.messages,
+      };
 
     case "workspace_lost":
     case "workspace_ready": {

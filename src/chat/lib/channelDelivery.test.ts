@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { channelSource, deliveryFrom, fluidEvent, runtimeNotice, startsTurn } from "./channelDelivery";
+import { channelSource, deliveryAuthor, deliveryFrom, fluidEvent, runtimeNotice, startsTurn, storedPublisher, type ChannelDelivery } from "./channelDelivery";
 import type { ChatEvent } from "./events";
 
 function delivery(channel: Record<string, unknown>): ChatEvent {
@@ -141,5 +141,43 @@ describe("publisher kind and payload (RFC HL Amendment 1, loomcycle 1.179)", () 
   it("takes the control's label when the event carries one, as one plain line", () => {
     const d = { messageId: "m", channel: "@game/events", preview: "", wake: true, payload: { fluid: 1, kind: "event", node: "a-yes", name: "choose", value: true, label: " Yes\n" } };
     expect(fluidEvent(d)).toEqual({ kind: "event", node: "a-yes", name: "choose", value: "true", label: "Yes" });
+  });
+});
+
+describe("shared surfaces (RFC IH, loomcycle 1.187)", () => {
+  const base = { channel: "@plan/events", message_id: "m", listener: true, payload_preview: "{}" };
+
+  it("reads who published, the role they held and who an agent acted for", () => {
+    expect(deliveryFrom(delivery({ ...base, publisher_kind: "person", publisher: "bob", publisher_role: "participant" }))).toMatchObject({
+      publisher: "bob",
+      publisherRole: "participant",
+    });
+    expect(deliveryFrom(delivery({ ...base, publisher_kind: "agent", publisher: "_agent:run_9", publisher_role: "agent", acting_for: "bob" }))).toMatchObject({
+      publisherKind: "agent",
+      actingFor: "bob",
+    });
+  });
+
+  const d = (extra: Partial<ChannelDelivery>): ChannelDelivery => ({ messageId: "m", channel: "@plan/events", preview: "", wake: true, ...extra });
+
+  it("names the run's own person as you, a participant as themselves, and an agent member as an agent", () => {
+    expect(deliveryAuthor(d({ publisherKind: "person", publisher: "ann" }))).toEqual({ kind: "you" });
+    expect(deliveryAuthor(d({ publisherKind: "person", publisher: "ann", publisherRole: "owner" }))).toEqual({ kind: "you" });
+    expect(deliveryAuthor(d({ publisherKind: "person", publisher: "bob", publisherRole: "participant" }))).toEqual({ kind: "member", who: "bob" });
+    expect(deliveryAuthor(d({ publisherKind: "agent", publisherRole: "agent", actingFor: "bob" }))).toEqual({ kind: "agent", actingFor: "bob" });
+  });
+
+  it("names nobody for a program, a component or a subject, whatever the message claims", () => {
+    expect(deliveryAuthor(d({ publisherKind: "app", publisherRole: "owner" }))).toBeNull();
+    expect(deliveryAuthor(d({ publisherKind: "component", publisher: "bob", publisherRole: "participant" }))).toBeNull();
+    expect(deliveryAuthor(d({ payload: { publisher_kind: "person" } }))).toBeNull();
+  });
+
+  it("reads the reserved publisher ids a transcript stores", () => {
+    expect(storedPublisher("_person:bob")).toEqual({ kind: "person", id: "bob" });
+    expect(storedPublisher("_component:bob")).toEqual({ kind: "component", id: "bob" });
+    expect(storedPublisher("_agent:run_9")).toEqual({ kind: "agent", id: "run_9" });
+    expect(storedPublisher("_person:")).toBeNull();
+    expect(storedPublisher("person:bob")).toBeNull();
   });
 });
