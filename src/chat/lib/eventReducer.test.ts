@@ -658,6 +658,19 @@ describe("chatReducer — workspace pages (surface)", () => {
     ev("surface_closed", { surface: { exposure_id: id, reason } });
   const surfaces = (s: ChatState) => surfacesOf(s.messages);
 
+  it("keeps a persistent surface live and parked when its run ends, until a run draws it again or it closes", () => {
+    const parked = ev("surface_parked", { surface: { exposure_id: "e1" } });
+    const s = run([opened("e1"), parked]);
+    expect(surfaces(s)[0]).toMatchObject({ state: "live", parked: true });
+    expect(surfaces(run([opened("e1"), parked, opened("e1")]))[0].parked).toBeUndefined();
+    expect(surfaces(run([opened("e1"), parked, closed("e1", "expired")]))[0]).toEqual(
+      expect.objectContaining({ state: "closed", closedReason: "expired" }),
+    );
+    expect(surfaces(run([opened("e1"), parked, closed("e1", "expired")]))[0].parked).toBeUndefined();
+    // A closed page is not parked again.
+    expect(surfaces(run([opened("e1"), closed("e1", "released"), parked]))[0]).not.toHaveProperty("parked");
+  });
+
   it("marks a FluidUI surface (fluid: 1), and only that", () => {
     expect(surfaces(run([opened("e1", { fluid: 1 })]))[0].fluid).toBe(true);
     expect(surfaces(run([opened("e1")]))[0].fluid).toBeUndefined();

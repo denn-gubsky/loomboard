@@ -28,7 +28,9 @@ export default function SurfaceCard({ surface, agent }: { surface: SurfaceItem; 
       <div className="surface-head">
         <AppWindow size={15} aria-hidden />
         <span className="surface-title">{pageTitle || surface.title || t.surface.untitled}</span>
-        <span className="surface-state">{live ? t.surface.live : t.surface.closedBadge}</span>
+        <span className="surface-state" title={live && surface.parked ? t.surface.keptNote : undefined}>
+          {!live ? t.surface.closedBadge : surface.parked ? t.surface.kept : t.surface.live}
+        </span>
         {canToggle && (
           <button
             type="button"

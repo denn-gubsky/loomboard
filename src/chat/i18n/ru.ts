@@ -173,6 +173,10 @@ export const ru: ChatMessages = {
     lost: "Исполнитель, на котором работала эта рабочая область, пропал.",
     you: "Вы",
     youInPage: (workspace: string) => `Вы, на странице · ${workspace}`,
+    memberInPage: (who: string | undefined, workspace: string | undefined) =>
+      `${who ?? "Кто-то другой"}, на странице${workspace ? ` · ${workspace}` : ""}`,
+    agentInPage: (actingFor: string | undefined, workspace: string | undefined) =>
+      `${actingFor ? `Агент от имени ${actingFor}` : "Агент"}, на странице${workspace ? ` · ${workspace}` : ""}`,
     personEvent: (name: string, value: string | undefined) => (value === undefined ? name : `${name}: ${value}`),
     fluidEvent: (name: string, value: string | undefined) =>
       value === undefined ? `Событие страницы: ${name}` : `Событие страницы: ${name}: ${value}`,
@@ -200,6 +204,8 @@ export const ru: ChatMessages = {
     interactivePage: "Интерактивная страница",
     live: "Работает",
     closedBadge: "Закрыта",
+    kept: "Сохранена",
+    keptNote: "Сохранена для следующего запуска агента: агента сейчас нет, и действия людей на странице ждут его.",
     pin: "Закрепить",
     unpin: "Открепить",
     pinTitle: "Закрепить на панели приложений",
@@ -220,6 +226,11 @@ export const ru: ChatMessages = {
     closedReleased: "Её рабочее пространство освобождено, и страница остановилась вместе с ним.",
     closedIdle: "Она закрылась после простоя.",
     closedLost: "Обработчик её рабочего пространства пропал.",
+    closedForGood: "Её закрыли насовсем.",
+    closedDiscarded: "Её рабочее пространство удалено.",
+    closedOwnerGone: "Её владелец больше не может войти.",
+    closedExpired: "Она закрылась после нескольких дней без использования.",
+    closedPersistOff: "Оператор отключил сохранение страниц.",
     paused: "Пауза: обработчик рабочего пространства пропал. Страница вернётся, когда пространство снова будет готово.",
     workspaceLost: (workspace: string) =>
       `Рабочее пространство ${workspace} потеряно: его обработчик пропал. Команды и страница не работают, пока оно снова не будет готово.`,

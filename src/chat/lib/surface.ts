@@ -1,7 +1,8 @@
 import type { SurfaceItem } from "./eventReducer";
 import { en, type ChatMessages } from "../i18n/en";
 
-/** Why a page closed, in words (`surface_closed.reason`, RFC GW D24). */
+/** Why a page closed, in words (`surface_closed.reason`, RFC GW D24, and a
+ *  persistent surface's `closed_reason`, RFC IH §6.13.5). */
 export function describeSurfaceClosed(reason: string | undefined, t: ChatMessages = en): string {
   switch (reason) {
     case "unexposed":
@@ -12,6 +13,18 @@ export function describeSurfaceClosed(reason: string | undefined, t: ChatMessage
       return t.surface.closedIdle;
     case "lost":
       return t.surface.closedLost;
+    // A persistent surface's reasons (RFC IH §6.13.5).
+    case "closed":
+      return t.surface.closedForGood;
+    case "discarded":
+    case "erased":
+      return t.surface.closedDiscarded;
+    case "owner_gone":
+      return t.surface.closedOwnerGone;
+    case "expired":
+      return t.surface.closedExpired;
+    case "persist_off":
+      return t.surface.closedPersistOff;
     default:
       return t.surface.closed;
   }

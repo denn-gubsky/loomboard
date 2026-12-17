@@ -171,6 +171,10 @@ export const en = {
     lost: "The worker running this workspace went away.",
     you: "You",
     youInPage: (workspace: string) => `You, in the page · ${workspace}`,
+    memberInPage: (who: string | undefined, workspace: string | undefined) =>
+      `${who ?? "Someone else"}, in the page${workspace ? ` · ${workspace}` : ""}`,
+    agentInPage: (actingFor: string | undefined, workspace: string | undefined) =>
+      `${actingFor ? `An agent for ${actingFor}` : "An agent"}, in the page${workspace ? ` · ${workspace}` : ""}`,
     personEvent: (name: string, value: string | undefined) => (value === undefined ? name : `${name}: ${value}`),
     fluidEvent: (name: string, value: string | undefined) =>
       value === undefined ? `Page event: ${name}` : `Page event: ${name}: ${value}`,
@@ -198,6 +202,8 @@ export const en = {
     interactivePage: "Interactive page",
     live: "Live",
     closedBadge: "Closed",
+    kept: "Kept",
+    keptNote: "Kept for the agent's next run: the agent is away, and what people do in the page waits for it.",
     pin: "Pin",
     unpin: "Unpin",
     pinTitle: "Pin to the app panel",
@@ -218,6 +224,11 @@ export const en = {
     closedReleased: "Its workspace was released, so the page stopped with it.",
     closedIdle: "It closed after a while without use.",
     closedLost: "The worker running its workspace went away.",
+    closedForGood: "It was closed for good.",
+    closedDiscarded: "Its workspace was discarded.",
+    closedOwnerGone: "Its owner can no longer sign in.",
+    closedExpired: "It closed after days without use.",
+    closedPersistOff: "The operator turned kept pages off.",
     paused: "Paused: the worker running its workspace went away. The page comes back when the workspace is ready again.",
     workspaceLost: (workspace: string) =>
       `Workspace ${workspace} was lost: its worker went away. Its commands and its page fail until it is ready again.`,

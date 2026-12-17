@@ -1,5 +1,6 @@
 import type { AgentEvent, TranscriptEvent, TranscriptResponse } from "@loomcycle/client";
 import { formatCount } from "./metrics";
+import { storedPublisher } from "./channelDelivery";
 import { en, type ChatMessages } from "../i18n/en";
 
 // These wire shapes were hand-declared here for as long as the SDK did not
@@ -294,12 +295,21 @@ function channelInputToEvents(payload: unknown): ChatEvent[] {
   const out: ChatEvent[] = [];
   for (const m of row.messages) {
     if (!m || typeof m !== "object") continue;
-    const { id, payload: body, publisher } = m as { id?: unknown; payload?: unknown; publisher?: unknown };
+    const { id, payload: body, publisher, role, acting_for } = m as {
+      id?: unknown;
+      payload?: unknown;
+      publisher?: unknown;
+      role?: unknown;
+      acting_for?: unknown;
+    };
     if (typeof id !== "string" || typeof body !== "string") continue;
-    // The row names the publisher, not its kind. The runtime's own two are
-    // sentinels; anyone else (a person or a subject) is told apart only by
-    // the channel_delivery event, which the reducer merges in.
-    const kind = publisher === "_workspace_app" ? "app" : publisher === "_system" ? "runtime" : undefined;
+    // The row names the publisher as stored, not its kind. The runtime's own
+    // two are sentinels, and a FluidUI page's person, component and agent
+    // member carry prefixes no principal may hold (RFC IH §7); anyone else
+    // (a subject) is told apart only by the channel_delivery event, which
+    // the reducer merges in.
+    const stored = typeof publisher === "string" ? storedPublisher(publisher) : null;
+    const kind = publisher === "_workspace_app" ? "app" : publisher === "_system" ? "runtime" : stored?.kind;
     let parsed: unknown;
     try {
       parsed = JSON.parse(body);
@@ -317,6 +327,11 @@ function channelInputToEvents(payload: unknown): ChatEvent[] {
         listener: true,
         wake: row.wake === true,
         ...(kind && { publisher_kind: kind }),
+        // As the live event names them: a person by their id, an agent
+        // member by its stored id.
+        ...(stored && { publisher: stored.kind === "agent" ? publisher : stored.id }),
+        ...(typeof role === "string" && role && { publisher_role: role }),
+        ...(typeof acting_for === "string" && acting_for && { acting_for }),
         ...(parsed !== undefined && { payload: parsed }),
       },
     } as ChatEvent);
