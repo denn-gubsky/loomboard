@@ -1,7 +1,15 @@
 import { useState } from "react";
 import { BellRing, Cable, MousePointerClick, ServerCog } from "lucide-react";
 import type { ChannelMessage } from "../lib/eventReducer";
-import { channelSource, fluidEvent, runtimeNotice, type ChannelDelivery, type FluidEvent } from "../lib/channelDelivery";
+import {
+  channelSource,
+  deliveryAuthor,
+  fluidEvent,
+  runtimeNotice,
+  type ChannelDelivery,
+  type DeliveryAuthor,
+  type FluidEvent,
+} from "../lib/channelDelivery";
 import { useI18n } from "../i18n";
 import type { ChatMessages } from "../i18n/en";
 
@@ -26,12 +34,13 @@ function DeliveryLine({ delivery, t }: { delivery: ChannelDelivery; t: ChatMessa
   // the core for an event from its own FluidUI page, which no program in the
   // workspace can publish as (RFC HM Amendment 1). A message's shape or its
   // channel's name proves nothing, so anything else keeps its source's label.
-  const person = delivery.publisherKind === "person";
+  // On a shared surface (RFC IH) the person may be someone else, or an agent
+  // acting for them: the role the runtime recorded says which.
+  const author = deliveryAuthor(delivery);
+  const person = author !== null;
   const fluid = fluidEvent(delivery);
-  const label = person
-    ? source.kind === "app"
-      ? t.channel.youInPage(source.workspace)
-      : t.channel.you
+  const label = author
+    ? authorLabel(author, source.kind === "app" ? source.workspace : undefined, t)
     : source.kind === "app"
       ? t.channel.fromApp(source.workspace, source.name)
       : source.kind === "runtime"
@@ -72,6 +81,17 @@ function DeliveryLine({ delivery, t }: { delivery: ChannelDelivery; t: ChatMessa
   );
 }
 
+function authorLabel(author: DeliveryAuthor, workspace: string | undefined, t: ChatMessages): string {
+  switch (author.kind) {
+    case "you":
+      return workspace === undefined ? t.channel.you : t.channel.youInPage(workspace);
+    case "member":
+      return t.channel.memberInPage(author.who, workspace);
+    case "agent":
+      return t.channel.agentInPage(author.actingFor, workspace);
+  }
+}
+
 function describeNotice(n: NonNullable<ReturnType<typeof runtimeNotice>>, t: ChatMessages): string {
   switch (n.notice) {
     case "exited":
@@ -94,7 +114,7 @@ function describeFluid(e: FluidEvent, t: ChatMessages): string {
   }
 }
 
-/** A person's event, under the "You" label: what they typed or picked,
+/** A person's event, under the label naming them: what they typed or picked,
  *  under the control's label ("Add a city: Lviv"); else the control's label
  *  ("choose: Yes"), else the event's name and value. A picked text that only
  *  repeats the label (a button whose value is its own name) is left out. */

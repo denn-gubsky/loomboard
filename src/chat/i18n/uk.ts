@@ -173,6 +173,10 @@ export const uk: ChatMessages = {
     lost: "Виконавець, на якому працював цей робочий простір, зник.",
     you: "Ви",
     youInPage: (workspace: string) => `Ви, на сторінці · ${workspace}`,
+    memberInPage: (who: string | undefined, workspace: string | undefined) =>
+      `${who ?? "Хтось інший"}, на сторінці${workspace ? ` · ${workspace}` : ""}`,
+    agentInPage: (actingFor: string | undefined, workspace: string | undefined) =>
+      `${actingFor ? `Агент від імені ${actingFor}` : "Агент"}, на сторінці${workspace ? ` · ${workspace}` : ""}`,
     personEvent: (name: string, value: string | undefined) => (value === undefined ? name : `${name}: ${value}`),
     fluidEvent: (name: string, value: string | undefined) =>
       value === undefined ? `Подія сторінки: ${name}` : `Подія сторінки: ${name}: ${value}`,
@@ -200,6 +204,8 @@ export const uk: ChatMessages = {
     interactivePage: "Інтерактивна сторінка",
     live: "Працює",
     closedBadge: "Закрита",
+    kept: "Збережена",
+    keptNote: "Збережена для наступного запуску агента: агента зараз немає, і дії людей на сторінці чекають на нього.",
     pin: "Закріпити",
     unpin: "Відкріпити",
     pinTitle: "Закріпити на панелі застосунків",
@@ -222,6 +228,11 @@ export const uk: ChatMessages = {
     closedReleased: "Її робочий простір звільнено, і сторінка зупинилася разом із ним.",
     closedIdle: "Вона закрилася після простою.",
     closedLost: "Обробник її робочого простору зник.",
+    closedForGood: "Її закрили назавжди.",
+    closedDiscarded: "Її робочий простір видалено.",
+    closedOwnerGone: "Її власник більше не може увійти.",
+    closedExpired: "Вона закрилася після кількох днів без використання.",
+    closedPersistOff: "Оператор вимкнув збереження сторінок.",
     paused: "Пауза: обробник робочого простору зник. Сторінка повернеться, коли простір знову буде готовий.",
     workspaceLost: (workspace: string) =>
       `Робочий простір ${workspace} втрачено: його обробник зник. Команди й сторінка не працюють, доки він знову не буде готовий.`,

@@ -27,6 +27,14 @@ describe("SurfaceCard", () => {
     expect(container.querySelector(".surface-card.closed")).toBeTruthy();
   });
 
+  it("says a parked persistent page is kept, not live, and why a kept page closed", () => {
+    render(<SurfaceCard surface={{ exposureId: "e3", kind: "page", state: "live", parked: true }} />);
+    expect(screen.getByText("Kept").getAttribute("title")).toMatch(/agent is away/);
+    cleanup();
+    render(<SurfaceCard surface={{ exposureId: "e3", kind: "page", state: "closed", closedReason: "expired" }} />);
+    expect(screen.getByText("It closed after days without use.")).toBeTruthy();
+  });
+
   describe("pinning", () => {
     const live: SurfaceItem = { exposureId: "e1", kind: "page", state: "live", title: "Chart" };
     const withPins = (surface: SurfaceItem, pinned: string[]) => {
