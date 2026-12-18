@@ -67,6 +67,28 @@ describe("SurfacesPane", () => {
     await waitFor(() => expect(api.updateExposurePersist).toHaveBeenCalledWith("k1", { on_event: "start" }));
   });
 
+  it("warns that a member's action would not start the agent, and saves the start again with the current sign-in", async () => {
+    const stale = row({ ...keptRow, on_event: "start", starter_state: "stale", starter_reason: "owner_token_gone" });
+    const api = fakeApi({ persistent: [stale] });
+    render(<SurfacesPane api={api} host={null} />);
+    fireEvent.click(await screen.findByRole("tab", { name: /Kept/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Team dashboard/ }));
+    expect(
+      screen.getByText("Right now someone's action would not start the agent: the sign-in recorded for starting it was rotated or retired."),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Use my current sign-in" }));
+    await waitFor(() => expect(api.updateExposurePersist).toHaveBeenCalledWith("k1", { on_event: "start" }));
+  });
+
+  it("warns about a start it cannot mend without offering to save it again", async () => {
+    const inactive = row({ ...keptRow, on_event: "start", starter_state: "stale", starter_reason: "owner_inactive" });
+    render(<SurfacesPane api={fakeApi({ persistent: [inactive] })} host={null} />);
+    fireEvent.click(await screen.findByRole("tab", { name: /Kept/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Team dashboard/ }));
+    expect(screen.getByText(/your account is not active/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Use my current sign-in" })).toBeNull();
+  });
+
   it("puts the old choice back when the change is refused", async () => {
     const api = fakeApi(
       { persistent: [keptRow] },

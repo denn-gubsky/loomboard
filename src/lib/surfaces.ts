@@ -59,6 +59,11 @@ export interface KeptSurface {
   parkedSince?: string;
   queuedEvents?: number;
   expiresAt?: string;
+  /** With `onEvent` start: set when a member's event would NOT start the
+   *  agent now (`stale`), or could not be checked (`unknown`). */
+  starterState?: "stale" | "unknown";
+  /** Why, as the server names it (`no_starter`, `owner_token_gone`, …). */
+  starterReason?: string;
 }
 
 /** The persistent listing's rows. A row without `owner_state` comes from a
@@ -75,9 +80,18 @@ export function keptSurfaces(rows: readonly ExposureState[]): KeptSurface[] {
       ...(r.parked_since && { parkedSince: r.parked_since }),
       ...(typeof r.queued_events === "number" && { queuedEvents: r.queued_events }),
       ...(r.expires_at && { expiresAt: r.expires_at }),
+      ...((r.starter_state === "stale" || r.starter_state === "unknown") && { starterState: r.starter_state }),
+      ...(r.starter_reason && { starterReason: r.starter_reason }),
     });
   }
   return out;
+}
+
+/** A start the owner can mend by saving `on_event: start` again, which
+ *  records their current credential for starts (RFC IH P4b). The other
+ *  reasons need more than that (an active account, an agent that may adopt). */
+export function renewableStarter(k: KeptSurface): boolean {
+  return k.starterState === "stale" && (k.starterReason === "no_starter" || k.starterReason === "owner_token_gone");
 }
 
 /** A member id as typed, trimmed; null when it cannot name a user or a group

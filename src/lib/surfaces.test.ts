@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ExposureState } from "@loomcycle/client";
-import { keptSurfaces, memberId, sharedSurfaces } from "./surfaces";
+import { keptSurfaces, memberId, renewableStarter, sharedSurfaces } from "./surfaces";
 
 /** A listing row as the server writes it: the fields every row carries, then
  *  the ones the test is about. */
@@ -43,8 +43,29 @@ describe("keptSurfaces", () => {
     ]);
   });
 
+  it("carries a start that would not happen now, and drops an ok one", () => {
+    const [stale, ok] = keptSurfaces([
+      row({ exposure_id: "k1", owner_state: "parked", on_event: "start", starter_state: "stale", starter_reason: "owner_token_gone" }),
+      row({ exposure_id: "k2", owner_state: "parked", on_event: "start", starter_state: "ok" }),
+    ]);
+    expect(stale).toMatchObject({ starterState: "stale", starterReason: "owner_token_gone" });
+    expect(ok.starterState).toBeUndefined();
+  });
+
   it("leaves out a row with no owner_state, from a server that ignored the query", () => {
     expect(keptSurfaces([row({ exposure_id: "own", state: "live", title: "Mine" })])).toEqual([]);
+  });
+});
+
+describe("renewableStarter", () => {
+  const kept = { exposureId: "k", ownerState: "parked" as const, onEvent: "start" as const };
+
+  it("offers saving the start again only where a fresh credential mends it", () => {
+    expect(renewableStarter({ ...kept, starterState: "stale", starterReason: "no_starter" })).toBe(true);
+    expect(renewableStarter({ ...kept, starterState: "stale", starterReason: "owner_token_gone" })).toBe(true);
+    expect(renewableStarter({ ...kept, starterState: "stale", starterReason: "owner_inactive" })).toBe(false);
+    expect(renewableStarter({ ...kept, starterState: "unknown", starterReason: "unavailable" })).toBe(false);
+    expect(renewableStarter(kept)).toBe(false);
   });
 });
 

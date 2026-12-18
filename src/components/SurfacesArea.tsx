@@ -15,6 +15,7 @@ import { useAppI18n, useI18nRef, type AppI18n } from "../i18n";
 import {
   keptSurfaces,
   memberId,
+  renewableStarter,
   sharedSurfaces,
   type KeptSurface,
   type SharedSurface,
@@ -346,6 +347,9 @@ function KeptDetail({
             {v === "queue" ? s.onEventQueue : s.onEventStart}
           </label>
         ))}
+        {onEvent === "start" && surface.starterState && (
+          <StarterWarning surface={surface} onRenew={() => changeOnEvent("start")} />
+        )}
         {error && (
           <p className="apps-pane__error" role="alert">
             {error}
@@ -372,6 +376,36 @@ function KeptDetail({
           }}
         />
       </div>
+    </div>
+  );
+}
+
+/** Why a member's action would not start the agent now, and, when saving
+ *  the choice again mends it, the button that does. */
+function StarterWarning({ surface, onRenew }: { surface: KeptSurface; onRenew: () => Promise<void> }) {
+  const s = useAppI18n().t.surfaces;
+  const [busy, setBusy] = useState(false);
+  if (surface.starterState === "unknown") return <p className="apps-pane__note">{s.starterUnknown}</p>;
+  const why = surface.starterReason && s.starterWhy[surface.starterReason];
+  return (
+    <div className="apps-pane__error" role="status">
+      <p>
+        {s.starterStale}
+        {why ? `: ${why}.` : "."}
+      </p>
+      {renewableStarter(surface) && (
+        <button
+          type="button"
+          className="btn-ghost sm"
+          disabled={busy}
+          onClick={() => {
+            setBusy(true);
+            void onRenew().finally(() => setBusy(false));
+          }}
+        >
+          {s.starterRenew}
+        </button>
+      )}
     </div>
   );
 }
