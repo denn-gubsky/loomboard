@@ -175,7 +175,6 @@ export const en = {
   surfaces: {
     sharedTab: "Shared with me",
     keptTab: "Kept",
-    needsClient: "This loomboard's client cannot list shared pages yet: it needs @loomcycle/client 1.188.0.",
     sharedNote:
       "Pages other people of your tenant shared with you, while they are open. Each is content an agent made for them; what you do in it reaches their agent as yours.",
     keptNote:

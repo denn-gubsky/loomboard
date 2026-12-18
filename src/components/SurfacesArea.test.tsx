@@ -3,36 +3,38 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LoomcycleError } from "@loomcycle/client";
 import { SurfacesPane } from "./SurfacesArea";
-import type { ExposureRow, SurfacesApi } from "../lib/surfaces";
+import type { ExposureState } from "@loomcycle/client";
+import type { SurfacesApi } from "../lib/surfaces";
 
 afterEach(cleanup);
 
+/** A listing row as the server writes it: the fields every row carries, then
+ *  the ones the test is about. */
+function row(p: Partial<ExposureState> & { exposure_id: string }): ExposureState {
+  return { state: "live", title: "", kind: "page", workspace: "", run_id: "", ...p };
+}
+
 /** A fake client: the shared and persistent listings, and every RFC IH call. */
-function fakeApi(lists: { shared?: ExposureRow[]; persistent?: ExposureRow[] }, over: Partial<SurfacesApi> = {}) {
+function fakeApi(lists: { shared?: ExposureState[]; persistent?: ExposureState[] }, over: Partial<SurfacesApi> = {}) {
   const api: SurfacesApi = {
     listExposures: vi.fn(async (opts: { shared?: boolean; persistent?: boolean }) =>
       opts.shared ? (lists.shared ?? []) : opts.persistent ? (lists.persistent ?? []) : [],
     ),
     exposureMembers: vi.fn(async (id: string) => ({ exposure_id: id, members: [] })),
     setExposureMembers: vi.fn(async (id: string) => ({ exposure_id: id, members: [] })),
-    removeExposureMembers: vi.fn(async () => ({})),
-    leaveExposure: vi.fn(async () => ({})),
-    closeExposure: vi.fn(async () => ({})),
-    updateExposurePersist: vi.fn(async (id: string) => ({ exposure_id: id, persist: true, state: "live" })),
+    removeExposureMembers: vi.fn(async (id: string) => ({ exposure_id: id, removed: [] })),
+    leaveExposure: vi.fn(async (id: string) => ({ exposure_id: id, left: true as const })),
+    closeExposure: vi.fn(async (id: string) => ({ exposure_id: id, closed: true as const })),
+    updateExposurePersist: vi.fn(async (id: string) => ({ exposure_id: id, persist: true, state: "live" as const })),
     ...over,
   };
   return api;
 }
 
-const sharedRow: ExposureRow = { exposure_id: "s1", state: "live", title: "Sprint board", owner: "ann", role: "viewer", agent: "planner" };
-const keptRow: ExposureRow = { exposure_id: "k1", state: "live", title: "Team dashboard", owner_state: "parked", on_event: "queue", queued_events: 2 };
+const sharedRow: ExposureState = row({ exposure_id: "s1", state: "live", title: "Sprint board", owner: "ann", role: "viewer", agent: "planner" });
+const keptRow: ExposureState = row({ exposure_id: "k1", state: "live", title: "Team dashboard", owner_state: "parked", on_event: "queue", queued_events: 2 });
 
 describe("SurfacesPane", () => {
-  it("says the client cannot list shared pages yet, rather than listing the user's own", () => {
-    render(<SurfacesPane api={null} host={null} />);
-    expect(screen.getByText(/needs @loomcycle\/client 1\.188\.0/)).toBeTruthy();
-  });
-
   it("lists the pages shared with me with who shared them, and leaves one after a confirm", async () => {
     const api = fakeApi({ shared: [sharedRow] });
     render(<SurfacesPane api={api} host={null} />);
@@ -47,7 +49,7 @@ describe("SurfacesPane", () => {
   });
 
   it("never shows the user's own page as shared, from a server that ignored the query", async () => {
-    const own: ExposureRow = { exposure_id: "own", state: "live", title: "My page" };
+    const own: ExposureState = row({ exposure_id: "own", state: "live", title: "My page" });
     render(<SurfacesPane api={fakeApi({ shared: [own], persistent: [own] })} host={null} />);
     expect(await screen.findByText("No one has shared a page with you.")).toBeTruthy();
     expect(screen.queryByText("My page")).toBeNull();

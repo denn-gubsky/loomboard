@@ -1,6 +1,12 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { AppWindow, Loader2, LogOut, RefreshCw } from "lucide-react";
-import { LoomcycleError } from "@loomcycle/client";
+import {
+  LoomcycleError,
+  type ExposureMemberEntry,
+  type ExposureMemberOutcome,
+  type ExposureMemberRole,
+  type ExposurePersistOnEvent,
+} from "@loomcycle/client";
 import { canFrame, ChatLocaleProvider, SurfaceFrame, type SurfaceHost } from "../chat";
 import { describeError } from "../chat/lib/errors";
 import { useLoomcycle } from "../state/connection";
@@ -10,12 +16,7 @@ import {
   keptSurfaces,
   memberId,
   sharedSurfaces,
-  surfacesApiOf,
   type KeptSurface,
-  type MemberEntry,
-  type MemberOutcome,
-  type MemberRole,
-  type OnEvent,
   type SharedSurface,
   type SurfacesApi,
 } from "../lib/surfaces";
@@ -30,7 +31,7 @@ import {
 export default function SurfacesArea() {
   const client = useLoomcycle();
   const { host } = usePinnedAppsContext();
-  return <SurfacesPane api={surfacesApiOf(client)} host={host} />;
+  return <SurfacesPane api={client} host={host} />;
 }
 
 type Tab = "shared" | "kept";
@@ -40,7 +41,7 @@ interface Lists {
   kept: KeptSurface[];
 }
 
-export function SurfacesPane({ api, host }: { api: SurfacesApi | null; host: SurfaceHost | null }) {
+export function SurfacesPane({ api, host }: { api: SurfacesApi; host: SurfaceHost | null }) {
   const { t, locale } = useAppI18n();
   const i18n = useI18nRef();
   const s = t.surfaces;
@@ -52,7 +53,6 @@ export function SurfacesPane({ api, host }: { api: SurfacesApi | null; host: Sur
   const reload = () => setReloadKey((k) => k + 1);
 
   useEffect(() => {
-    if (!api) return;
     let live = true;
     Promise.all([api.listExposures({ shared: true }), api.listExposures({ persistent: true })]).then(
       ([shared, persistent]) => {
@@ -70,22 +70,11 @@ export function SurfacesPane({ api, host }: { api: SurfacesApi | null; host: Sur
   const heading = (
     <header className="apps-pane__bar">
       <h2>{t.nav.surfaces.label}</h2>
-      {api && (
-        <button type="button" className="btn-ghost sm" onClick={reload} title={t.common.refresh}>
-          <RefreshCw size={14} /> {t.common.refresh}
-        </button>
-      )}
+      <button type="button" className="btn-ghost sm" onClick={reload} title={t.common.refresh}>
+        <RefreshCw size={14} /> {t.common.refresh}
+      </button>
     </header>
   );
-  if (!api) {
-    return (
-      <section className="apps-pane">
-        {heading}
-        <p className="apps-pane__note">{s.needsClient}</p>
-      </section>
-    );
-  }
-
   const pick = (next: Tab) => {
     setTab(next);
     setOpenId(undefined);
@@ -187,7 +176,7 @@ function keptLine(r: KeptSurface, t: AppI18n["t"], locale: string): string {
   return r.queuedEvents ? `${state} · ${s.queued(r.queuedEvents)}` : state;
 }
 
-function roleWord(role: MemberRole | undefined, t: AppI18n["t"]): string {
+function roleWord(role: ExposureMemberRole | undefined, t: AppI18n["t"]): string {
   return role === "viewer" ? t.surfaces.viewer : t.surfaces.participant;
 }
 
@@ -321,10 +310,10 @@ function KeptDetail({
   const { t } = useAppI18n();
   const i18n = useI18nRef();
   const s = t.surfaces;
-  const [onEvent, setOnEvent] = useState<OnEvent>(surface.onEvent);
+  const [onEvent, setOnEvent] = useState<ExposurePersistOnEvent>(surface.onEvent);
   const [error, setError] = useState<string>();
 
-  async function changeOnEvent(next: OnEvent) {
+  async function changeOnEvent(next: ExposurePersistOnEvent) {
     const was = onEvent;
     setOnEvent(next);
     setError(undefined);
@@ -393,13 +382,13 @@ function MembersEditor({ exposureId, api }: { exposureId: string; api: SurfacesA
   const { t, locale } = useAppI18n();
   const i18n = useI18nRef();
   const s = t.surfaces;
-  const [entries, setEntries] = useState<MemberEntry[] | null>(null);
+  const [entries, setEntries] = useState<ExposureMemberEntry[] | null>(null);
   const [error, setError] = useState<string>();
   const [refused, setRefused] = useState<string[]>([]);
   const [reloadKey, setReloadKey] = useState(0);
   const [kind, setKind] = useState<"user" | "group">("user");
   const [raw, setRaw] = useState("");
-  const [role, setRole] = useState<MemberRole>("viewer");
+  const [role, setRole] = useState<ExposureMemberRole>("viewer");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -446,7 +435,7 @@ function MembersEditor({ exposureId, api }: { exposureId: string; api: SurfacesA
     });
   }
 
-  const kindWord = (k: MemberEntry["kind"]) => (k === "group" ? s.kindGroup : k === "run" ? s.kindRun : s.kindUser);
+  const kindWord = (k: ExposureMemberEntry["kind"]) => (k === "group" ? s.kindGroup : k === "run" ? s.kindRun : s.kindUser);
 
   return (
     <section className="surfaces-members" aria-label={s.members}>
@@ -487,7 +476,7 @@ function MembersEditor({ exposureId, api }: { exposureId: string; api: SurfacesA
           <option value="group">{s.kindGroup}</option>
         </select>
         <input aria-label={s.memberId} placeholder={s.memberId} value={raw} onChange={(e) => setRaw(e.target.value)} />
-        <select aria-label={s.role} value={role} onChange={(e) => setRole(e.target.value as MemberRole)}>
+        <select aria-label={s.role} value={role} onChange={(e) => setRole(e.target.value as ExposureMemberRole)}>
           <option value="viewer">{s.viewer}</option>
           <option value="participant">{s.participant}</option>
         </select>
@@ -504,7 +493,7 @@ function MembersEditor({ exposureId, api }: { exposureId: string; api: SurfacesA
   );
 }
 
-function refusalWord(m: MemberOutcome, t: AppI18n["t"]): string {
+function refusalWord(m: ExposureMemberOutcome, t: AppI18n["t"]): string {
   if (m.error === "member_not_found") return t.surfaces.notFound;
   if (m.error === "acl_denied") return t.surfaces.aclDenied;
   return m.error ?? "";
