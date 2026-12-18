@@ -899,6 +899,131 @@ button {
   border-radius: 6px;
   padding: 0.35em 0.8em;
 }
+/* Pages: shared with me, and kept (RFC IH; SurfacesArea). */
+.surfaces-pane {
+  display: flex;
+  flex-direction: column;
+}
+.surfaces-tabs {
+  display: flex;
+  gap: 0.3rem;
+  margin-top: 0.8rem;
+  border-bottom: 1px solid var(--border);
+}
+.surfaces-tab {
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  padding: 0.4rem 0.7rem;
+  color: var(--text-dim);
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.surfaces-tab[aria-selected="true"] {
+  color: var(--text);
+  border-bottom-color: var(--accent);
+}
+.surfaces-tab__count {
+  font-size: 0.75rem;
+  padding: 0 0.4em;
+  border-radius: 999px;
+  background: var(--border);
+}
+.surfaces-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(14rem, 20rem) 1fr;
+  gap: 1rem;
+}
+.surfaces-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+.surfaces-row {
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  text-align: left;
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.5rem 0.6rem;
+  color: inherit;
+}
+.surfaces-row.open {
+  border-color: var(--accent);
+}
+.surfaces-row__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.surfaces-row__text span {
+  color: var(--text-dim);
+  font-size: 0.8rem;
+}
+.surfaces-detail {
+  min-width: 0;
+}
+.surfaces-open {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+}
+.surfaces-open__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: flex-start;
+}
+.surfaces-field {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.5rem 0.8rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+.surfaces-members h3 {
+  margin: 0 0 0.4rem;
+  font-size: 0.95rem;
+}
+.surfaces-members__list {
+  list-style: none;
+  margin: 0 0 0.5rem;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+.surfaces-members__list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  overflow-wrap: anywhere;
+}
+.surfaces-members__add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.surfaces-members__add input {
+  flex: 1 1 10rem;
+}
+@media (max-width: 760px) {
+  .surfaces-body {
+    grid-template-columns: 1fr;
+  }
+}
 .apps-form {
   display: flex;
   flex-direction: column;

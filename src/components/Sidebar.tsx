@@ -10,6 +10,7 @@ import {
   Moon,
   PanelLeftClose,
   PanelLeftOpen,
+  PanelsTopLeft,
   Sun,
   Share2,
   ShieldCheck,
@@ -31,8 +32,8 @@ import logoWhite from "../assets/loomboard-logo-white.svg";
 import logoBlack from "../assets/loomboard-logo-black.svg";
 import brandMark from "../assets/loomboard-favicon.svg";
 
-/** Chats and My access are open to everyone; the rest are gated. */
-export type SidebarView = "chat" | "access" | GatedView;
+/** Chats, Pages and My access are open to everyone; the rest are gated. */
+export type SidebarView = "chat" | "access" | "surfaces" | GatedView;
 
 interface Props {
   view: SidebarView;
@@ -180,6 +181,15 @@ export default function Sidebar({ view, onViewChange }: Props) {
             </button>
           );
         })}
+        {/* Pages shared with this user, and their kept pages (RFC IH): every
+            principal may have some. */}
+        <button
+          className={view === "surfaces" ? "side-nav-btn active" : "side-nav-btn"}
+          onClick={() => onViewChange("surfaces")}
+          title={t.nav.surfaces.title}
+        >
+          <PanelsTopLeft size={16} /> <span className="label">{t.nav.surfaces.label}</span>
+        </button>
         <button
           className={view === "access" ? "side-nav-btn active" : "side-nav-btn"}
           onClick={() => onViewChange("access")}

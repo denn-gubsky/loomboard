@@ -28,6 +28,7 @@ export default function SurfaceFrame({
   onTitle,
   onAttention,
   paused,
+  sharedBy,
 }: {
   host: SurfaceHost;
   exposureId: string;
@@ -49,6 +50,10 @@ export default function SurfaceFrame({
   /** Its workspace is lost and the page kept: kept mounted, dimmed, with a
    *  line saying why, until the workspace is ready again. */
   paused?: boolean;
+  /** A page another person shared with this user (loomcycle RFC IH): who,
+   *  and whether this user may act in it. The strip says so, outside the
+   *  page's reach. It labels, never permits: the page and the server decide. */
+  sharedBy?: { owner: string; role: "participant" | "viewer" };
 }) {
   const { t, locale } = useI18n();
   const { view, reload } = useSurfaceFrame(host, exposureId, onClosed);
@@ -82,7 +87,7 @@ export default function SurfaceFrame({
     <div className={`surface-frame${fill ? " fill" : ""}${full ? " full" : ""}`}>
       <div className="surface-strip">
         <span className="surface-strip__who">
-          {t.surface.madeBy(agent)}
+          {sharedBy ? t.surface.sharedBy(sharedBy.owner, sharedBy.role === "viewer", agent) : t.surface.madeBy(agent)}
         </span>
         {actions}
         {ready && (
