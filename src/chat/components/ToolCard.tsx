@@ -57,11 +57,13 @@ export default function ToolCard({
 }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
-  const pending = call.result === undefined;
+  const result = call.result ?? (call.stopped ? t.notices.stopped : undefined);
+  const pending = result === undefined;
+  const failed = call.isError || call.stopped;
   const input = formatInput(call.input);
 
   return (
-    <div className={call.isError ? "tool err" : "tool"}>
+    <div className={failed ? "tool err" : "tool"}>
       <button
         className="tool-head"
         onClick={() => {
@@ -76,7 +78,7 @@ export default function ToolCard({
         <span className="tool-name">{call.name}</span>
         {pending ? (
           <Loader2 size={14} className="spin status" />
-        ) : call.isError ? (
+        ) : failed ? (
           <XCircle size={14} className="status x" />
         ) : (
           <CheckCircle2 size={14} className="status ok" />
@@ -93,8 +95,8 @@ export default function ToolCard({
           {!pending && (
             <>
               <div className="tool-label">{t.tool.result}</div>
-              <pre className={call.isError ? "tool-pre error" : "tool-pre"}>
-                <ResultText call={call} result={call.result ?? ""} />
+              <pre className={failed ? "tool-pre error" : "tool-pre"}>
+                <ResultText call={call} result={result} />
               </pre>
             </>
           )}

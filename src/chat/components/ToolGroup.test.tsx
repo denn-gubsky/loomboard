@@ -31,6 +31,15 @@ describe("ToolGroup", () => {
     ]);
   });
 
+  it("shows a call that was stopped without a result as failed, not running", () => {
+    render(reply(call("a", { result: undefined, stopped: true }), call("b")));
+    expect(screen.getAllByRole("img").map((i) => i.getAttribute("aria-label"))).toEqual(["1 succeeded", "1 failed"]);
+    fireEvent.click(screen.getByRole("button"));
+    expect(document.querySelectorAll(".spin")).toHaveLength(0);
+    fireEvent.click(screen.getAllByRole("button", { name: "Document" })[0]);
+    expect(screen.getByText("Stopped.")).toBeTruthy();
+  });
+
   it("unfolds to a card per call, each of which unfolds to its result", () => {
     render(reply(call("a"), call("b")));
     fireEvent.click(screen.getByRole("button"));

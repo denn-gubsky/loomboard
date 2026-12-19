@@ -39,8 +39,8 @@ export interface ToolCounts {
 export function countByStatus(calls: readonly ToolCall[]): ToolCounts {
   const counts: ToolCounts = { running: 0, succeeded: 0, failed: 0 };
   for (const call of calls) {
-    if (call.result === undefined) counts.running++;
-    else if (call.isError) counts.failed++;
+    if (call.isError || call.stopped) counts.failed++;
+    else if (call.result === undefined) counts.running++;
     else counts.succeeded++;
   }
   return counts;
