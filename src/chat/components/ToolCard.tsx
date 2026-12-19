@@ -47,7 +47,14 @@ function ResultText({ call, result }: { call: ToolCall; result: string }) {
 
 // Collapsible tool invocation: name + status badge in the header, input and
 // result revealed on expand. Pending while the result hasn't arrived.
-export default function ToolCard({ call }: { call: ToolCall }) {
+export default function ToolCard({
+  call,
+  onToggle,
+}: {
+  call: ToolCall;
+  /** Told the new state when the reader opens or closes the card. */
+  onToggle?: (open: boolean) => void;
+}) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const pending = call.result === undefined;
@@ -57,8 +64,12 @@ export default function ToolCard({ call }: { call: ToolCall }) {
     <div className={call.isError ? "tool err" : "tool"}>
       <button
         className="tool-head"
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => {
+          setOpen(!open);
+          onToggle?.(!open);
+        }}
         type="button"
+        aria-expanded={open}
       >
         <ChevronRight size={14} className="caret" />
         <Wrench size={14} />

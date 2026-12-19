@@ -27,6 +27,9 @@ export const ru: ChatMessages = {
   tool: {
     input: "вход",
     result: "результат",
+    running: (n) => `Выполняется: ${n}`,
+    succeeded: (n) => `Успешно: ${n}`,
+    failed: (n) => `С ошибкой: ${n}`,
   },
   graphic: {
     viewSource: "Показать исходный код",

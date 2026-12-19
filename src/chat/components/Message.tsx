@@ -2,13 +2,14 @@ import { FileText } from "lucide-react";
 import type { ChatMessage } from "../lib/eventReducer";
 import Markdown from "./Markdown";
 import ThinkingBlock from "./ThinkingBlock";
-import ToolCard from "./ToolCard";
+import ToolGroup from "./ToolGroup";
 import SurfaceCard from "./SurfaceCard";
 import InboxFileCard from "./InboxFileCard";
 import ChannelRow from "./ChannelRow";
 import CopyButton from "./CopyButton";
 import SpeakButton from "./SpeakButton";
 import { answerText } from "../lib/speech";
+import { groupToolCalls } from "../lib/toolGroups";
 import { useReadAloudContext } from "../hooks/useReadAloud";
 import { useI18n } from "../i18n";
 
@@ -62,7 +63,10 @@ export default function Message({
   return (
     <div className="msg assistant">
       <div className="bubble">
-        {message.parts.map((part, i) => {
+        {groupToolCalls(message.parts).map((item) => {
+          const i = item.index;
+          if (item.type === "tools") return <ToolGroup key={i} calls={item.calls} />;
+          const { part } = item;
           if (part.type === "text") {
             return (
               <Markdown key={i} streaming={streaming}>
@@ -90,10 +94,7 @@ export default function Message({
           if (part.type === "surface") {
             return <SurfaceCard key={i} surface={part.surface} agent={agent} />;
           }
-          if (part.type === "file") {
-            return <InboxFileCard key={i} file={part.file} />;
-          }
-          return <ToolCard key={i} call={part.call} />;
+          return <InboxFileCard key={i} file={part.file} />;
         })}
 
         {streaming && <span className="cursor">▋</span>}

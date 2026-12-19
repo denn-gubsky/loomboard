@@ -27,6 +27,9 @@ export const uk: ChatMessages = {
   tool: {
     input: "вхід",
     result: "результат",
+    running: (n) => `Виконується: ${n}`,
+    succeeded: (n) => `Успішно: ${n}`,
+    failed: (n) => `З помилкою: ${n}`,
   },
   graphic: {
     viewSource: "Показати вихідний код",
