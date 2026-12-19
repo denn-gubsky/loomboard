@@ -130,6 +130,16 @@ describe("AppPanel — a FluidUI page asking for attention (RFC HM §7)", () => 
       if (f.length < 2) throw new Error("frames not ready");
       return f;
     });
+    // A frame is in the DOM before the effect that listens to it has run, and
+    // a message sent in between is lost. So greet the host as a real page
+    // does, with `ready`, until it answers.
+    for (const { contentWindow } of Array.from(frames)) {
+      const answer = vi.spyOn(contentWindow!, "postMessage").mockImplementation(() => {});
+      await waitFor(() => {
+        window.dispatchEvent(new MessageEvent("message", { data: { fluidHost: 1, type: "ready" }, source: contentWindow }));
+        expect(answer).toHaveBeenCalled();
+      });
+    }
     const attention = (i: number) =>
       act(() => {
         window.dispatchEvent(new MessageEvent("message", { data: { fluidHost: 1, type: "attention" }, source: frames[i].contentWindow }));

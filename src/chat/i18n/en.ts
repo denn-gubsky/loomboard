@@ -25,6 +25,9 @@ export const en = {
   tool: {
     input: "input",
     result: "result",
+    running: (n: number) => `${n} running`,
+    succeeded: (n: number) => `${n} succeeded`,
+    failed: (n: number) => `${n} failed`,
   },
   graphic: {
     viewSource: "View source",

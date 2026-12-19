@@ -32,6 +32,8 @@ export interface ToolCall {
   /** Tool output, once the matching tool_result arrives. */
   result?: string;
   isError?: boolean;
+  /** The turn ended with no result for this call: it is not running. */
+  stopped?: boolean;
 }
 
 // An assistant turn is an ordered list of parts so text, thinking, and tool
@@ -395,22 +397,48 @@ function addNotice(
   return { ...m, parts: [...m.parts, { type: "notice", level, text }] };
 }
 
-/** Attach a tool_result to the FIRST tool call still awaiting one — results
- *  arrive in call order, so FIFO matching is correct. */
+/** Attach a tool_result to its call, wherever that call is: stopping a turn
+ *  closes the reply on screen before the runtime sends the stopped call's
+ *  result. Matched by the call's id, newest reply first because a provider may
+ *  reuse ids across turns. A result without an id goes to the first call still
+ *  awaiting one (results arrive in call order). Unmatched, it changes nothing. */
 function attachToolResult(
-  m: AssistantMessage,
+  messages: ChatMessage[],
+  id: string | undefined,
   result: string,
   isError: boolean | undefined,
-): AssistantMessage {
-  const parts = m.parts.slice();
-  for (let i = 0; i < parts.length; i++) {
-    const p = parts[i];
-    if (p.type === "tool" && p.call.result === undefined) {
-      parts[i] = { type: "tool", call: { ...p.call, result, isError } };
-      return { ...m, parts };
-    }
+): ChatMessage[] {
+  for (let mi = messages.length - 1; mi >= 0; mi--) {
+    const m = messages[mi];
+    if (m.role !== "assistant") continue;
+    const pi = m.parts.findIndex(
+      (p) => p.type === "tool" && p.call.result === undefined && (!id || p.call.id === id),
+    );
+    const part = m.parts[pi];
+    if (part?.type !== "tool") continue;
+    const { stopped: _, ...call } = part.call;
+    const parts = m.parts.slice();
+    parts[pi] = { type: "tool", call: { ...call, result, isError } };
+    const next = messages.slice();
+    next[mi] = { ...m, parts };
+    return next;
   }
-  return m;
+  return messages;
+}
+
+/** The turn is over, so a call still without a result is not running. The
+ *  runtime sends none for a call it had not started when the turn was stopped.
+ *  A result that does come later replaces the mark. */
+function stopUnfinishedCalls(messages: ChatMessage[]): ChatMessage[] {
+  const unfinished = (p: MessagePart) => p.type === "tool" && p.call.result === undefined && !p.call.stopped;
+  return messages.map((m) =>
+    m.role === "assistant" && m.parts.some(unfinished)
+      ? {
+          ...m,
+          parts: m.parts.map((p) => (p.type === "tool" && unfinished(p) ? { ...p, call: { ...p.call, stopped: true } } : p)),
+        }
+      : m,
+  );
 }
 
 function pushUser(
@@ -460,7 +488,7 @@ export function chatReducer(state: ChatState, action: ChatAction, t: ChatMessage
         pendingInterrupt: null,
         awaitingInput: true,
         messages: [
-          ...closeOpen(state.messages),
+          ...stopUnfinishedCalls(closeOpen(state.messages)),
           {
             role: "assistant",
             status: "done",
@@ -552,9 +580,7 @@ function applyEvent(state: ChatState, ev: ChatEvent, t: ChatMessages): ChatState
     case "tool_result":
       return {
         ...state,
-        messages: updateOpenAssistant(state.messages, (m) =>
-          attachToolResult(m, ev.text ?? "", ev.is_error),
-        ),
+        messages: attachToolResult(state.messages, ev.tool_use?.id, ev.text ?? "", ev.is_error),
       };
 
     case "usage":
@@ -748,8 +774,11 @@ function applyEvent(state: ChatState, ev: ChatEvent, t: ChatMessages): ChatState
       return { ...state, awaitingInput: false, messages: addDelivery(state.messages, d) };
     }
 
+    case "turn_cancelled":
+      return { ...state, messages: stopUnfinishedCalls(state.messages) };
+
     case "awaiting_input":
-      return { ...state, awaitingInput: true, messages: closeOpen(state.messages) };
+      return { ...state, awaitingInput: true, messages: stopUnfinishedCalls(closeOpen(state.messages)) };
 
     case "user_input":
       return {
@@ -767,10 +796,10 @@ function applyEvent(state: ChatState, ev: ChatEvent, t: ChatMessages): ChatState
       return state;
 
     case "done":
-      return { ...state, messages: finalize(state.messages, "done", ev.stop_reason, ev.reasoning) };
+      return { ...state, messages: stopUnfinishedCalls(finalize(state.messages, "done", ev.stop_reason, ev.reasoning)) };
 
     case "error":
-      return { ...state, messages: finalizeError(state.messages, ev.error ?? "error") };
+      return { ...state, messages: stopUnfinishedCalls(finalizeError(state.messages, ev.error ?? "error")) };
 
     // started, retry, host_widened, channel_*, spawn_*, _meta — not rendered
     // as messages.

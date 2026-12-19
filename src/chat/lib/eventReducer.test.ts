@@ -113,6 +113,38 @@ describe("chatReducer — tools", () => {
   });
 });
 
+describe("chatReducer — tool calls a stop left without a result", () => {
+  const call = (id: string, name = "Interruption") => ev("tool_call", { tool_use: { id, name, input: {} } });
+  const result = (id: string, text: string, is_error = true) =>
+    ev("tool_result", { tool_use: { id, name: "Interruption", input: {} }, text, is_error });
+  const calls = (s: ChatState) =>
+    s.messages.flatMap((m) => (m.role === "assistant" ? m.parts.flatMap((p) => (p.type === "tool" ? [p.call] : [])) : []));
+
+  it("gives a cancelled question its result though the reply was closed before it came", () => {
+    let s = run([call("q1")]);
+    s = chatReducer(s, { kind: "turnStopped" });
+    const shown = s.messages.length;
+    for (const e of [result("q1", "interruption cancelled"), ev("turn_cancelled"), ev("awaiting_input")]) {
+      s = chatReducer(s, { kind: "event", event: e });
+    }
+    expect(calls(s)).toEqual([{ id: "q1", name: "Interruption", input: {}, result: "interruption cancelled", isError: true }]);
+    // The late result opens no empty reply of its own.
+    expect(s.messages).toHaveLength(shown);
+  });
+
+  it.each(["turn_cancelled", "awaiting_input", "done", "error"])(
+    "marks a call that never got a result as stopped at %s",
+    (type) => {
+      expect(calls(run([call("a"), ev(type as ChatEvent["type"])]))[0].stopped).toBe(true);
+    },
+  );
+
+  it("matches a result by its call's id, the newest when a provider reuses ids", () => {
+    const s = run([call("0"), ev("done"), call("0"), call("1"), result("1", "one", false), result("0", "zero", false)]);
+    expect(calls(s).map((c) => c.result)).toEqual([undefined, "zero", "one"]);
+  });
+});
+
 describe("chatReducer — usage metrics", () => {
   it("folds usage events into metrics", () => {
     const s = run([

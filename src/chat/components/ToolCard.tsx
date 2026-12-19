@@ -47,25 +47,38 @@ function ResultText({ call, result }: { call: ToolCall; result: string }) {
 
 // Collapsible tool invocation: name + status badge in the header, input and
 // result revealed on expand. Pending while the result hasn't arrived.
-export default function ToolCard({ call }: { call: ToolCall }) {
+export default function ToolCard({
+  call,
+  onToggle,
+}: {
+  call: ToolCall;
+  /** Told the new state when the reader opens or closes the card. */
+  onToggle?: (open: boolean) => void;
+}) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
-  const pending = call.result === undefined;
+  const result = call.result ?? (call.stopped ? t.notices.stopped : undefined);
+  const pending = result === undefined;
+  const failed = call.isError || call.stopped;
   const input = formatInput(call.input);
 
   return (
-    <div className={call.isError ? "tool err" : "tool"}>
+    <div className={failed ? "tool err" : "tool"}>
       <button
         className="tool-head"
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => {
+          setOpen(!open);
+          onToggle?.(!open);
+        }}
         type="button"
+        aria-expanded={open}
       >
         <ChevronRight size={14} className="caret" />
         <Wrench size={14} />
         <span className="tool-name">{call.name}</span>
         {pending ? (
           <Loader2 size={14} className="spin status" />
-        ) : call.isError ? (
+        ) : failed ? (
           <XCircle size={14} className="status x" />
         ) : (
           <CheckCircle2 size={14} className="status ok" />
@@ -82,8 +95,8 @@ export default function ToolCard({ call }: { call: ToolCall }) {
           {!pending && (
             <>
               <div className="tool-label">{t.tool.result}</div>
-              <pre className={call.isError ? "tool-pre error" : "tool-pre"}>
-                <ResultText call={call} result={call.result ?? ""} />
+              <pre className={failed ? "tool-pre error" : "tool-pre"}>
+                <ResultText call={call} result={result} />
               </pre>
             </>
           )}

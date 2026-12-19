@@ -969,6 +969,9 @@
   transition: transform 0.15s;
   flex-shrink: 0;
 }
+.loomchat .tool-head[aria-expanded="true"] .caret {
+  transform: rotate(90deg);
+}
 .loomchat .tool-body {
   padding: 0.5em 0.6em;
 }
@@ -986,6 +989,12 @@
 }
 .loomchat .tool .status.x {
   color: var(--danger);
+}
+.loomchat .tool-group .status {
+  display: inline-flex;
+}
+.loomchat .tool-group-body {
+  padding: 0 0.5em;
 }
 .loomchat .tool-label {
   font-size: 0.7rem;

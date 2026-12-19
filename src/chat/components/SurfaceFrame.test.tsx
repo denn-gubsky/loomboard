@@ -168,12 +168,17 @@ describe("SurfaceFrame", () => {
 describe("SurfaceFrame — FluidUI host channel (RFC HM §7)", () => {
   async function mounted(props: Partial<Parameters<typeof SurfaceFrame>[0]> = {}) {
     const { host } = fakeHost({ frames: [framed("f1")] });
+    const listen = vi.spyOn(window, "addEventListener");
     const view = render(<SurfaceFrame host={host} exposureId="f1" title="Game" {...props} />);
     const iframe = await waitFor(() => {
       const f = view.container.querySelector("iframe");
       if (!f) throw new Error("no frame yet");
       return f;
     });
+    // The frame is in the DOM before the effect that listens to it has run;
+    // a message sent in between is lost.
+    if (props.fluid) await waitFor(() => expect(listen.mock.calls.some(([type]) => type === "message")).toBe(true));
+    listen.mockRestore();
     const win = iframe.contentWindow!;
     const posted = vi.spyOn(win, "postMessage").mockImplementation(() => {});
     return { ...view, iframe, win, posted };
