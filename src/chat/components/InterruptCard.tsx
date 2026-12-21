@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { HelpCircle, Send, Loader2, XCircle } from "lucide-react";
 import { optionsToArray, type InterruptionInfo } from "../lib/events";
+import { recommendedBand } from "../lib/recommended";
 import { describeError } from "../lib/errors";
 import { useI18n } from "../i18n";
 
@@ -71,16 +72,24 @@ export default function InterruptCard({ interrupt, onResolve, onCancel }: Props)
 
       {options.length > 0 ? (
         <div className="interrupt-opts">
-          {options.map((o) => (
-            <button
-              key={o}
-              className="opt"
-              disabled={busy}
-              onClick={() => answer(o)}
-            >
-              {o}
-            </button>
-          ))}
+          {options.map((o) => {
+            // The agent's recommendation (RFC IQ) only changes how an option is
+            // drawn; the label says it in words for those who cannot see colour.
+            const band = recommendedBand(interrupt.recommended, o);
+            return (
+              <button
+                key={o}
+                className={band ? `opt rec-${band}` : "opt"}
+                disabled={busy}
+                onClick={() => answer(o)}
+                title={band ? t.interrupt.recommendedLevel(String(interrupt.recommended?.[o])) : undefined}
+              >
+                {o}
+                {band === "strong" && <span className="rec-label">{t.interrupt.recommended}</span>}
+                {band === "good" && <span className="rec-label">{t.interrupt.acceptable}</span>}
+              </button>
+            );
+          })}
         </div>
       ) : (
         <form className="interrupt-form" onSubmit={onSubmit}>

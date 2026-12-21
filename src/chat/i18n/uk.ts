@@ -134,6 +134,9 @@ export const uk: ChatMessages = {
     awaiting: "Агент чекає на вашу відповідь.",
     answerPlaceholder: "Ваша відповідь…",
     answer: "Відповісти",
+    recommended: "Рекомендовано",
+    acceptable: "Прийнятно",
+    recommendedLevel: (level) => `Рекомендація агента: ${level} з 1`,
   },
   agents: {
     select: "Оберіть агента",

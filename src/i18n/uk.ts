@@ -342,6 +342,9 @@ export const uk: AppMessages = {
     runs: (count) => `${count} ${plural("uk", count, { one: "запуск", few: "запуски", many: "запусків", other: "запуску" })}`,
     answerPlaceholder: "Введіть відповідь…",
     send: "Надіслати",
+    recommended: "Рекомендовано",
+    acceptable: "Прийнятно",
+    recommendedLevel: (level) => `Рекомендація агента: ${level} з 1`,
     chatWith: (agent) => `Чат з ${agent}`,
   },
   canvas: {

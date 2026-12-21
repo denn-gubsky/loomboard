@@ -132,6 +132,9 @@ export const en = {
     awaiting: "The agent is awaiting your input.",
     answerPlaceholder: "Your answer…",
     answer: "Answer",
+    recommended: "Recommended",
+    acceptable: "Acceptable",
+    recommendedLevel: (level: string) => `Recommended by the agent: ${level} of 1`,
   },
   agents: {
     select: "Select an agent",

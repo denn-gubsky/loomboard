@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 import { HelpCircle } from "lucide-react";
 import type { InterruptRow, LoomcycleClient } from "@loomcycle/client";
 import { useAppI18n } from "../../i18n";
+import { recommendedBand } from "../../chat/lib/recommended";
 
 // The answer bar for a run parked on an agent Question. Sits atop the run's chat
 // (overlay or workflow dock) so the interruption the tile advertised is
@@ -47,11 +48,22 @@ export default function PendingQuestionBar({
       </div>
       {options.length > 0 ? (
         <div className="aco-question-opts">
-          {options.map((o) => (
-            <button key={o} disabled={busy} onClick={() => void answer(o)}>
-              {o}
-            </button>
-          ))}
+          {options.map((o) => {
+            const band = recommendedBand(row.recommended, o);
+            return (
+              <button
+                key={o}
+                className={band ? `rec-${band}` : undefined}
+                disabled={busy}
+                onClick={() => void answer(o)}
+                title={band ? t.board.recommendedLevel(String(row.recommended?.[o])) : undefined}
+              >
+                {o}
+                {band === "strong" && <span className="rec-label">{t.board.recommended}</span>}
+                {band === "good" && <span className="rec-label">{t.board.acceptable}</span>}
+              </button>
+            );
+          })}
         </div>
       ) : (
         <form

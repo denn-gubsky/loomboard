@@ -2080,6 +2080,12 @@ button {
 }
 .aco-question-opts button:disabled,
 .aco-question-form button:disabled { opacity: 0.5; cursor: default; }
+/* The agent's recommendation (loomcycle RFC IQ). These buttons are filled with
+   the accent, so a band is drawn as a ring around the button instead. */
+.aco-question-opts button.rec-strong { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent); }
+.aco-question-opts button.rec-good { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3px color-mix(in srgb, var(--accent) 60%, transparent); }
+.aco-question-opts button.rec-slight { box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent); }
+.aco-question-opts .rec-label { margin-left: 0.4em; font-size: 0.8em; font-weight: 400; opacity: 0.85; }
 .aco-question-form { display: flex; gap: 0.5em; }
 .aco-question-form input {
   flex: 1;
