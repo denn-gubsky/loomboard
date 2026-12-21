@@ -352,6 +352,9 @@ export const en = {
     runs: (count: number) => `${count} run${count === 1 ? "" : "s"}`,
     answerPlaceholder: "Type an answer…",
     send: "Send",
+    recommended: "Recommended",
+    acceptable: "Acceptable",
+    recommendedLevel: (level: string) => `Recommended by the agent: ${level} of 1`,
     chatWith: (agent: string) => `${agent} chat`,
   },
   canvas: {

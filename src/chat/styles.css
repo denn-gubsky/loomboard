@@ -420,6 +420,24 @@
 .loomchat .opt:disabled {
   opacity: 0.6;
 }
+/* How much the agent recommends an option (loomcycle RFC IQ): the edges and
+   look of the loomcycle Web UI, so one question looks alike everywhere. */
+.loomchat .opt.rec-strong {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 22%, var(--bg-input));
+}
+.loomchat .opt.rec-good {
+  border-color: color-mix(in srgb, var(--accent) 60%, var(--border));
+  background: color-mix(in srgb, var(--accent) 9%, var(--bg-input));
+}
+.loomchat .opt.rec-slight {
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--border));
+}
+.loomchat .opt .rec-label {
+  margin-left: 0.5em;
+  font-size: 0.8em;
+  opacity: 0.8;
+}
 .loomchat .interrupt-form {
   display: flex;
   gap: 0.5em;
