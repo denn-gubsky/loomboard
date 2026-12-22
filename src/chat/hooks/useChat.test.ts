@@ -491,9 +491,9 @@ describe("useChat — suggested next message (RFC IS)", () => {
     withFile.close();
   });
 
-  it("asks for none while they are turned off", async () => {
+  it("asks a live run for none while they are turned off, and starts a run without a setting a locked token refuses", async () => {
     const { calls, send, close } = await suggested(false);
-    expect(calls.runStreaming.mock.calls[0][0]).toMatchObject({ suggestions: { enabled: false } });
+    expect("suggestions" in (calls.runStreaming.mock.calls[0][0] as object)).toBe(false);
     await send("next");
     expect(calls.sendRunInput).toHaveBeenCalledWith("r1", "next", { skipSuggestion: true });
     close();

@@ -52,8 +52,10 @@ export function useChat(
   conversation: Conversation | null,
   onChange: (patch: Partial<Conversation>) => void,
   t: ChatMessages = en,
-  /** False: ask the runtime for no suggested next messages (RFC IS), which
-   *  are paid model calls nobody would see. */
+  /** False: ask the runtime, with every message to a live run, for no
+   *  suggested next message (RFC IS): a paid model call nobody would see.
+   *  Not said when a run starts: there it is a per-run setting, and a token or
+   *  agent locked to its own settings refuses the whole run over one. */
   suggestions = true,
 ): UseChat {
   // Read where a message is written, so a language change needs no new callbacks.
@@ -280,9 +282,6 @@ export function useChat(
         const overrides = {
           ...toRunOverrides(convo.config),
           ...toStartOnlyOptions(convo.config),
-          // Only ever turned off: turning them on is the agent's choice, and
-          // loomcycle refuses it for an agent that has not made it.
-          ...(!suggestions && { suggestions: { enabled: false } }),
         };
         let stream: AsyncIterable<AgentEvent>;
         if (convo.sessionId) {

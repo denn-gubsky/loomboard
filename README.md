@@ -92,7 +92,7 @@ The `voice` prop tunes this per host. `false` turns voice off. `{ output: false 
 
 When an agent has `suggestions` turned on in loomcycle, the runtime predicts what the user will type next after each reply. The chat shows it as grey text in the empty input. **Tab**, **→** or the Tab button beside the input puts it in the input, where it can be edited; Enter then sends it. Typing or Esc removes it. Nothing is ever sent without the user pressing send.
 
-Each suggestion is a paid model call, so `suggestions={false}` does more than hide them: it asks loomcycle to make none. A run started that way makes none until the conversation's next run. Needs a loomcycle and a `@loomcycle/client` later than 1.190.
+Each suggestion is a paid model call, so `suggestions={false}` does more than hide them: each message to a live run also asks loomcycle not to make the next one. A new run still makes one, after its first reply. Needs a loomcycle and a `@loomcycle/client` later than 1.190.
 
 ## Styling & theming
 

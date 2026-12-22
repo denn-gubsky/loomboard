@@ -130,10 +130,10 @@ export interface ChatProps {
   workspaceStatus?: boolean;
   /** Show the next message the runtime expects from the user as grey text in
    *  the empty input: Tab or → takes it, Enter then sends it (RFC IS). Only
-   *  for agents that turn `suggestions` on. `false` hides them and asks
-   *  loomcycle to make none, since each is a paid model call. A run started
-   *  while this is false makes none until the conversation's next run.
-   *  Default true. */
+   *  for agents that turn `suggestions` on. `false` hides them and, with
+   *  each message to a live run, asks loomcycle not to make the next one,
+   *  since each is a paid model call. A new run still makes one, after its
+   *  first reply. Default true. */
   suggestions?: boolean;
 }
 
