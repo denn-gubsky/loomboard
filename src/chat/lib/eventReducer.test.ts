@@ -963,3 +963,36 @@ describe("chatReducer — the same message twice in a transcript", () => {
     expect(row.role === "channel" && row.deliveries[0].publisherKind).toBe("app");
   });
 });
+
+describe("eventReducer — suggested next message (RFC IS)", () => {
+  const suggest = (text: string) => ev("prompt_suggestion", { prompt_suggestion: { text, since_turn: 1 } });
+  const parked = [ev("text", { text: "Done." }), ev("done"), ev("awaiting_input")];
+
+  it("keeps the suggestion of a parked run, and adds nothing to the transcript", () => {
+    const before = run(parked);
+    const s = run([...parked, suggest("run the tests")]);
+    expect(s.suggestion).toEqual({ text: "run the tests" });
+    expect(s.awaitingInput).toBe(true);
+    expect(s.messages).toEqual(before.messages);
+  });
+
+  it.each(["text", "awaiting_input", "channel_delivery", "error"])("drops it on a later %s event", (type) => {
+    expect(run([...parked, suggest("run the tests"), ev(type as ChatEvent["type"])]).suggestion).toBeNull();
+  });
+
+  it("keeps it through an admission report, which is no activity", () => {
+    expect(run([...parked, suggest("run the tests"), ev("queued")]).suggestion).toEqual({ text: "run the tests" });
+  });
+
+  it("drops it when the user sends, and ignores one that arrives after", () => {
+    let s = run([...parked, suggest("run the tests")]);
+    s = chatReducer(s, { kind: "user", text: "something else" });
+    expect(s.suggestion).toBeNull();
+    s = chatReducer(s, { kind: "event", event: suggest("run the tests") });
+    expect(s.suggestion).toBeNull();
+  });
+
+  it("ignores an empty one", () => {
+    expect(run([...parked, suggest("")]).suggestion).toBeNull();
+  });
+});

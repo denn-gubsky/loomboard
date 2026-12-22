@@ -84,6 +84,7 @@ export const en = {
     pickAgent: "Pick an agent to start",
     noAgent: "No agent is set for this chat",
     messageAgent: (agent: string) => `Message ${agent}…`,
+    useSuggestion: "Use the suggested message",
   },
   voice: {
     input: "Voice input",

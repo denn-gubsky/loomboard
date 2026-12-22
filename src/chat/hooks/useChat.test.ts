@@ -185,7 +185,7 @@ describe("useChat — Stop, then the next message", () => {
     expect(calls.cancelTurn).toHaveBeenCalledWith("r1", expect.anything());
 
     await d.send("second");
-    await waitFor(() => expect(calls.sendRunInput).toHaveBeenCalledWith("r1", "second"));
+    await waitFor(() => expect(calls.sendRunInput).toHaveBeenCalledWith("r1", "second", {}));
     expect(calls.continueSession).toHaveBeenCalledTimes(1);
     closeAll();
   });
@@ -212,7 +212,7 @@ describe("useChat — a file sent to a live run", () => {
     expect(calls.sendRunInput).toHaveBeenCalledWith("r1", [
       { type: "untrusted-block", kind: "untrusted", text: "File: report.pdf\n\npage one" },
       { type: "trusted-text", text: "this is the file" },
-    ]);
+    ], {});
     expect(calls.continueSession).toHaveBeenCalledTimes(1);
     closeAll();
   });
@@ -297,7 +297,7 @@ describe("useChat — a session that already has a run in flight", () => {
     expect(d.conversation.runId).toBe("r-live");
 
     await d.send("second");
-    await waitFor(() => expect(calls.sendRunInput).toHaveBeenLastCalledWith("r-live", "second"));
+    await waitFor(() => expect(calls.sendRunInput).toHaveBeenLastCalledWith("r-live", "second", {}));
     expect(calls.continueSession).toHaveBeenCalledTimes(1);
     open.splice(0).forEach((r) => r());
   });
@@ -434,5 +434,68 @@ describe("useChat — a chat the host pins", () => {
     expect(d.conversation.baseAgent).toBe("");
     expect(d.conversation.config).toEqual({});
     closeAll();
+  });
+});
+
+describe("useChat — suggested next message (RFC IS)", () => {
+  /** A chat whose first turn parked and brought a suggestion. */
+  async function suggested(suggestions = true) {
+    const calls = { runStreaming: vi.fn(), sendRunInput: vi.fn(async () => ({ run_id: "r1", delivered: true })) };
+    let close = () => {};
+    async function* stream() {
+      yield { type: "agent", run_id: "r1", session_id: "s1" };
+      yield { type: "awaiting_input" };
+      yield { type: "prompt_suggestion", prompt_suggestion: { text: "run the tests", since_turn: 1 } };
+      await new Promise<void>((resolve) => (close = resolve));
+    }
+    const client = {
+      runStreaming: (o: unknown) => (calls.runStreaming(o), stream()),
+      sendRunInput: calls.sendRunInput,
+    } as unknown as LoomcycleClient;
+    const c = convo();
+    const { result } = renderHook(() => useChat(client, c, () => {}, undefined, suggestions));
+    const send = (t: string, files: Parameters<typeof result.current.send>[1] = []) =>
+      act(async () => {
+        await result.current.send(t, files);
+      });
+    await send("first");
+    await waitFor(() => expect(result.current.state.suggestion).toEqual({ text: "run the tests" }));
+    return { result, calls, send, close: () => close() };
+  }
+
+  it("shows it without marking the chat as running", async () => {
+    const { result, calls, close } = await suggested();
+    expect(result.current.running).toBe(false);
+    expect("suggestions" in (calls.runStreaming.mock.calls[0][0] as object)).toBe(false);
+    close();
+  });
+
+  it("tells the runtime when the message sent is the suggestion", async () => {
+    const { result, calls, send, close } = await suggested();
+    await send("run the tests");
+    expect(calls.sendRunInput).toHaveBeenCalledWith("r1", "run the tests", { suggestionUsed: true });
+    expect(result.current.state.suggestion).toBeNull();
+    close();
+  });
+
+  it("does not say so for an edited one, or one with a file", async () => {
+    const edited = await suggested();
+    await edited.send("run the tests twice");
+    expect(edited.calls.sendRunInput).toHaveBeenCalledWith("r1", "run the tests twice", {});
+    edited.close();
+    const withFile = await suggested();
+    await withFile.send("run the tests", [
+      { id: "a1", name: "a.txt", size: 1, kind: "text", status: "ready", text: "x", estTokens: 1 },
+    ]);
+    expect(withFile.calls.sendRunInput).toHaveBeenCalledWith("r1", expect.any(Array), {});
+    withFile.close();
+  });
+
+  it("asks for none while they are turned off", async () => {
+    const { calls, send, close } = await suggested(false);
+    expect(calls.runStreaming.mock.calls[0][0]).toMatchObject({ suggestions: { enabled: false } });
+    await send("next");
+    expect(calls.sendRunInput).toHaveBeenCalledWith("r1", "next", { skipSuggestion: true });
+    close();
   });
 });

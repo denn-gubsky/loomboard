@@ -52,6 +52,9 @@ export function useChat(
   conversation: Conversation | null,
   onChange: (patch: Partial<Conversation>) => void,
   t: ChatMessages = en,
+  /** False: ask the runtime for no suggested next messages (RFC IS), which
+   *  are paid model calls nobody would see. */
+  suggestions = true,
 ): UseChat {
   // Read where a message is written, so a language change needs no new callbacks.
   const messages = useRef(t);
@@ -199,6 +202,9 @@ export function useChat(
       const ready = attachments.filter((a) => a.status === "ready");
       if (!trimmed && ready.length === 0) return;
 
+      // Read before the user's message clears it. Files make it another message.
+      const suggestionUsed = ready.length === 0 && trimmed === state.suggestion?.text;
+
       const sent: SentAttachment[] = ready.map((a) => ({
         name: a.name,
         kind: a.kind,
@@ -246,7 +252,10 @@ export function useChat(
         if (!configMoved && asInput && liveRef.current && runIdRef.current) {
           try {
             const runId = runIdRef.current;
-            await client.sendRunInput(runId, await inputFor(runId));
+            await client.sendRunInput(runId, await inputFor(runId), {
+              ...(suggestionUsed && { suggestionUsed }),
+              ...(!suggestions && { skipSuggestion: true }),
+            });
             return;
           } catch (e) {
             if (isAbortError(e)) return;
@@ -271,6 +280,9 @@ export function useChat(
         const overrides = {
           ...toRunOverrides(convo.config),
           ...toStartOnlyOptions(convo.config),
+          // Only ever turned off: turning them on is the agent's choice, and
+          // loomcycle refuses it for an agent that has not made it.
+          ...(!suggestions && { suggestions: { enabled: false } }),
         };
         let stream: AsyncIterable<AgentEvent>;
         if (convo.sessionId) {
@@ -289,6 +301,7 @@ export function useChat(
               ? {
                   input: (runId) => inputFor(runId, ac.signal),
                   ...(configMoved && { overrides: toRunOverrides(convo.config) }),
+                  ...(!suggestions && { skipSuggestion: true }),
                 }
               : null,
           );
@@ -313,7 +326,7 @@ export function useChat(
         }
       }
     },
-    [conversation, client, onChange, consume, beginTurnTiming],
+    [conversation, client, onChange, consume, beginTurnTiming, state.suggestion, suggestions],
   );
 
   const cancel = useCallback(async () => {

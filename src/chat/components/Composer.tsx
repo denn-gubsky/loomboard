@@ -52,6 +52,9 @@ interface Props {
   onSend: (text: string, attachments: StagedAttachment[], origin: { voice: boolean }) => void;
   onStop: () => void;
   placeholder?: string;
+  /** The user's likely next message (RFC IS), shown in the empty input until
+   *  they take it, type, or press Esc. A new object is a new suggestion. */
+  suggestion?: { text: string } | null;
   /** Voice input (RFC FX), null where loomcycle does not offer it. */
   voice?: VoiceInput | null;
   /** Voice conversation mode's toggle: replies to voice messages are read
@@ -114,6 +117,7 @@ export default forwardRef<ComposerHandle, Props>(function Composer({
   onSend,
   onStop,
   placeholder,
+  suggestion,
   voice,
   voiceReplies,
 }, ref) {
@@ -131,6 +135,10 @@ export default forwardRef<ComposerHandle, Props>(function Composer({
   // When a held take's transcript is sent, or null when nothing is pending.
   const [sendAt, setSendAt] = useState<number | null>(null);
   const cancelSend = () => setSendAt(null);
+  // The suggestion the user typed over or closed: it does not come back.
+  const [dismissed, setDismissed] = useState<Props["suggestion"]>(null);
+  const offered =
+    suggestion && suggestion !== dismissed && !disabled && text === "" && atts.length === 0 ? suggestion.text : null;
 
   useImperativeHandle(ref, () => ({
     insert(transcript, opts) {
@@ -304,10 +312,38 @@ export default forwardRef<ComposerHandle, Props>(function Composer({
     });
   }
 
+  // Put the suggestion in the input. Sending it stays a separate step.
+  function takeSuggestion(value: string) {
+    setText(value);
+    fromVoice.current = false;
+    histRef.current = noHistoryNav;
+    requestAnimationFrame(() => {
+      const ta = taRef.current;
+      if (!ta) return;
+      ta.focus();
+      ta.selectionStart = ta.selectionEnd = ta.value.length;
+    });
+  }
+
   function onKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
     // Any key in the input means the user is working on the text: the timed
     // send stops (Enter still sends, at once).
     cancelSend();
+    if (offered && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) {
+      if (e.key === "Tab" || e.key === "ArrowRight") {
+        e.preventDefault();
+        takeSuggestion(offered);
+        return;
+      }
+      if (e.key === "Escape") {
+        // This Escape is spent: a host's window listener (the board's chat
+        // overlay) would close the chat with it.
+        e.preventDefault();
+        e.stopPropagation();
+        setDismissed(suggestion);
+        return;
+      }
+    }
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       submit();
@@ -419,15 +455,28 @@ export default forwardRef<ComposerHandle, Props>(function Composer({
             cancelSend();
             if (!e.target.value.trim()) fromVoice.current = false;
             setText(e.target.value);
+            if (e.target.value) setDismissed(suggestion);
             histRef.current = noHistoryNav; // typing exits recall
           }}
           onKeyDown={onKeyDown}
           onPointerDown={cancelSend}
           onPaste={onPaste}
-          placeholder={placeholder ?? t.composer.placeholder}
+          placeholder={offered ?? placeholder ?? t.composer.placeholder}
           rows={1}
           disabled={disabled}
         />
+        {offered && (
+          // Says which key takes it, and is the way to take it by touch.
+          <button
+            type="button"
+            className="composer-suggest"
+            onClick={() => takeSuggestion(offered)}
+            title={t.composer.useSuggestion}
+            aria-label={`${t.composer.useSuggestion}: ${offered}`}
+          >
+            Tab
+          </button>
+        )}
         {running ? (
           <button className="composer-btn stop" onClick={onStop} title={t.composer.stop} type="button">
             <Square size={16} />

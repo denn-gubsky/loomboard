@@ -86,6 +86,7 @@ export const ru: ChatMessages = {
     pickAgent: "Выберите агента, чтобы начать",
     noAgent: "Для этого чата не задан агент",
     messageAgent: (agent) => `Сообщение для ${agent}…`,
+    useSuggestion: "Использовать предложенное сообщение",
   },
   voice: {
     input: "Голосовой ввод",

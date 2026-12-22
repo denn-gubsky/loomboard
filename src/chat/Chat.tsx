@@ -128,6 +128,13 @@ export interface ChatProps {
    *  chat is on screen, only once the conversation has used a workspace.
    *  Default true. */
   workspaceStatus?: boolean;
+  /** Show the next message the runtime expects from the user as grey text in
+   *  the empty input: Tab or → takes it, Enter then sends it (RFC IS). Only
+   *  for agents that turn `suggestions` on. `false` hides them and asks
+   *  loomcycle to make none, since each is a paid model call. A run started
+   *  while this is false makes none until the conversation's next run.
+   *  Default true. */
+  suggestions?: boolean;
 }
 
 // The embeddable chat surface for a single conversation: agent picker, model /
@@ -157,6 +164,7 @@ export default function Chat({
   overrides,
   locale,
   workspaceStatus = true,
+  suggestions = true,
   messages,
 }: ChatProps) {
   const i18n = useMemo<ChatI18n>(
@@ -209,7 +217,7 @@ export default function Chat({
   const baseDef = agents.find(
     (a) => a.name === pinned.baseAgent,
   )?.static_definition;
-  const chat = useChat(client, pinned, onConversationChange, t);
+  const chat = useChat(client, pinned, onConversationChange, t, suggestions);
   const surfaces = useMemo(() => surfacesOf(chat.state.messages), [chat.state.messages]);
   const hasWorkspace = useMemo(() => usesWorkspace(chat.state.messages), [chat.state.messages]);
   const jobStatuses = useWorkspaceStatus(client, chat.state.runId, workspaceStatus && hasWorkspace);
@@ -418,6 +426,7 @@ export default function Chat({
         history={userInputs}
         historyKey={conversation.id}
         initialText={initialInput}
+        suggestion={suggestions && !chat.running && !chat.state.pendingInterrupt ? chat.state.suggestion : null}
         onSend={send}
         onStop={stop}
         voiceReplies={
