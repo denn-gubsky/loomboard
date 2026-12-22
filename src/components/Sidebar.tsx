@@ -5,6 +5,8 @@ import {
   FolderTree,
   LayoutGrid,
   Library as LibraryIcon,
+  Lightbulb,
+  LightbulbOff,
   LogOut,
   MessageSquare,
   Moon,
@@ -21,6 +23,7 @@ import {
 import { useConnection } from "../state/connection";
 import { accessSummary, tokenKindLabel, type GatedView } from "../lib/capabilities";
 import { useTheme } from "../hooks/useTheme";
+import { setSuggestions, useSuggestions } from "../state/suggestions";
 import { LOCALE_NAMES, useAppI18n } from "../i18n";
 import { APP_LOCALES, type AppLocale } from "../state/locale";
 import { NAV_HEIGHT_STEP, clampNavHeight, loadNavHeight, saveNavHeight } from "../lib/sidebarSplit";
@@ -65,6 +68,7 @@ function loadCollapsed(): boolean {
 export default function Sidebar({ view, onViewChange }: Props) {
   const { principal, capabilities, disconnect, signIn } = useConnection();
   const { theme, toggle } = useTheme();
+  const suggestions = useSuggestions();
   const { t, locale, setLocale } = useAppI18n();
   // Read synchronously on first render so there's no expand→collapse flash.
   const [collapsed, setCollapsed] = useState(loadCollapsed);
@@ -251,6 +255,15 @@ export default function Sidebar({ view, onViewChange }: Props) {
             ))}
           </select>
         </label>
+        <button
+          className="btn-ghost sm"
+          onClick={() => setSuggestions(!suggestions)}
+          title={suggestions ? t.sidebar.suggestionsOn : t.sidebar.suggestionsOff}
+          aria-label={t.sidebar.suggestions}
+          aria-pressed={suggestions}
+        >
+          {suggestions ? <Lightbulb size={15} /> : <LightbulbOff size={15} />}
+        </button>
         <button
           className="btn-ghost sm"
           onClick={toggle}

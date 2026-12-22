@@ -5,6 +5,7 @@ import { Chat, type ChatConversation, type Connection } from "../../chat";
 import { agentIdentity } from "../../lib/agentIdentity";
 import PendingQuestionBar from "../agentchat/PendingQuestionBar";
 import { appVoice } from "../../lib/voice";
+import { useSuggestions } from "../../state/suggestions";
 import { useAppI18n } from "../../i18n";
 
 // One chat pane in the dock. A run pane attaches to an existing run (runId +
@@ -88,6 +89,7 @@ function DockPane({
   onClose: () => void;
 }) {
   const { t, locale } = useAppI18n();
+  const suggestions = useSuggestions();
   const identity = agentIdentity(pane.agent);
   const { Icon } = identity;
 
@@ -149,6 +151,7 @@ function DockPane({
         <Chat
           locale={locale}
           voice={appVoice}
+          suggestions={suggestions}
           connection={connection}
           conversation={conv}
           onConversationChange={onConversationChange}
