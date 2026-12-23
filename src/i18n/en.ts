@@ -383,6 +383,8 @@ export const en = {
     miniTitle: (agent: string, needsInput: boolean) => `${agent} — ${needsInput ? "needs input" : "working"} · open chat`,
     needsAnswerTitle: "An agent needs your answer — open chat",
     needsAnswer: "needs answer",
+    boardLabel: "Workflow board",
+    moveTo: "Move to",
     orchestrator: "Orchestrator",
     orchestratorTitle: "Open a team orchestrator chat to drive this board",
     // The orchestrator's first message, which the person reviews and sends as

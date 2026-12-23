@@ -372,6 +372,8 @@ export const uk: AppMessages = {
     miniTitle: (agent, needsInput) => `${agent} — ${needsInput ? "чекає на відповідь" : "працює"} · відкрити чат`,
     needsAnswerTitle: "Агентові потрібна ваша відповідь — відкрити чат",
     needsAnswer: "потрібна відповідь",
+    boardLabel: "Дошка процесу",
+    moveTo: "Перемістити до",
     orchestrator: "Оркестратор",
     orchestratorTitle: "Відкрити чат оркестратора команди, щоб вести цю дошку",
     prompt: {
