@@ -1,0 +1,280 @@
+/* @loomboard/board — opt-in styles.
+ *
+ * Every rule is scoped under .lb-board, and every colour and size comes from
+ * the variables below. The defaults sit in :where(), so they have no
+ * specificity: a host overrides them with one class, whatever the import order:
+ *
+ *   <KanbanBoard className="my-board" … />
+ *   .my-board { --lb-board-accent: var(--brand); }
+ *
+ * Set them on the board itself, not on an ancestor: these defaults would win
+ * over an inherited value.
+ */
+:where(.lb-board) {
+  --lb-board-bg: transparent;
+  --lb-board-col-bg: #f4f5f7;
+  --lb-board-card-bg: #ffffff;
+  --lb-board-border: #d7dbe2;
+  --lb-board-text: #1a1d24;
+  --lb-board-text-dim: #5b6572;
+  --lb-board-accent: #2563eb; /* selection, focus, a column that takes the card */
+  --lb-board-warn: #b45309;
+  --lb-board-danger: #dc2626;
+  --lb-board-info: #0369a1;
+  --lb-board-shadow: 0 1px 2px rgb(15 23 42 / 0.1);
+
+  --lb-board-radius: 8px;
+  --lb-board-radius-pill: 999px;
+  --lb-board-gap: 12px; /* between columns; cards sit at two thirds of it */
+  --lb-board-pad: 10px; /* inside columns and cards */
+  --lb-board-col-width: 260px;
+  --lb-board-col-min-width: 220px; /* columns shrink to this, then the strip scrolls */
+  --lb-board-mini-size: 18px;
+  --lb-board-font: inherit;
+  --lb-board-font-size: 14px;
+}
+
+/* Dark: asked for with theme="dark", or inherited from an ancestor. */
+:where(.lb-board[data-theme="dark"], [data-theme="dark"] .lb-board:not([data-theme])) {
+  --lb-board-col-bg: #171a21;
+  --lb-board-card-bg: #1d2129;
+  --lb-board-border: #2a2f3a;
+  --lb-board-text: #e6e8ec;
+  --lb-board-text-dim: #9aa3b2;
+  --lb-board-accent: #6ea8fe;
+  --lb-board-warn: #e6b873;
+  --lb-board-danger: #f0726b;
+  --lb-board-info: #7cc4e8;
+  --lb-board-shadow: 0 1px 2px rgb(0 0 0 / 0.35);
+}
+
+.lb-board,
+.lb-board [class*="lb-board-"] { box-sizing: border-box; }
+.lb-board {
+  display: flex;
+  gap: var(--lb-board-gap);
+  height: 100%;
+  min-height: 0;
+  overflow-x: auto;
+  background: var(--lb-board-bg);
+  color: var(--lb-board-text);
+  font-family: var(--lb-board-font);
+  font-size: var(--lb-board-font-size);
+  line-height: 1.4;
+}
+
+/* ---- columns ---- */
+/* The body scrolls, not the column, so the header stays in place. */
+.lb-board .lb-board-col {
+  flex: 0 1 var(--lb-board-col-width);
+  min-width: min(var(--lb-board-col-min-width), var(--lb-board-col-width));
+  display: flex;
+  flex-direction: column;
+  background: var(--lb-board-col-bg);
+  border: 1px solid var(--lb-board-border);
+  border-radius: var(--lb-board-radius);
+}
+.lb-board .lb-board-col-target,
+.lb-board .lb-board-col-target .lb-board-empty { border-color: var(--lb-board-accent); }
+.lb-board .lb-board-col-target {
+  box-shadow: inset 0 0 0 1px var(--lb-board-accent);
+  background: color-mix(in srgb, var(--lb-board-accent) 8%, var(--lb-board-col-bg));
+}
+.lb-board .lb-board-col-blocked { opacity: 0.5; }
+.lb-board .lb-board-col-blocked,
+.lb-board .lb-board-col-blocked .lb-board-card { cursor: not-allowed; }
+.lb-board .lb-board-col-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(var(--lb-board-gap) / 2);
+  padding: var(--lb-board-pad);
+  font-weight: 600;
+}
+.lb-board .lb-board-col-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lb-board .lb-board-col-count {
+  flex: none;
+  min-width: 1.8em;
+  padding: 0 0.5em;
+  border-radius: var(--lb-board-radius-pill);
+  background: color-mix(in srgb, var(--lb-board-text-dim) 16%, transparent);
+  color: var(--lb-board-text-dim);
+  font-size: 0.8em;
+  line-height: 1.6;
+  text-align: center;
+}
+.lb-board .lb-board-col-extra {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--lb-board-gap) / 3);
+  padding: 0 var(--lb-board-pad) var(--lb-board-pad);
+}
+/* The top padding keeps the first card's focus ring inside the scroller. */
+.lb-board .lb-board-col-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--lb-board-gap) * 2 / 3);
+  padding: 4px var(--lb-board-pad) var(--lb-board-pad);
+  overflow-y: auto;
+}
+.lb-board .lb-board-empty {
+  display: grid;
+  place-items: center;
+  min-height: 3.5em;
+  margin: 0 var(--lb-board-pad) var(--lb-board-pad);
+  padding: var(--lb-board-pad);
+  border: 1px dashed var(--lb-board-border);
+  border-radius: var(--lb-board-radius);
+  color: var(--lb-board-text-dim);
+  font-size: 0.85em;
+  text-align: center;
+}
+.lb-board .lb-board-col-target .lb-board-empty { min-height: 8em; }
+
+/* ---- cards ---- */
+.lb-board .lb-board-card {
+  position: relative;
+  flex: none;
+  padding: var(--lb-board-pad);
+  background: var(--lb-board-card-bg);
+  border: 1px solid var(--lb-board-border);
+  border-radius: var(--lb-board-radius);
+  box-shadow: var(--lb-board-shadow);
+  cursor: grab;
+}
+.lb-board .lb-board-card:active:not(.lb-board-card-fixed) { cursor: grabbing; }
+.lb-board .lb-board-card-fixed:not(.lb-board-col-blocked *) { cursor: default; }
+.lb-board .lb-board-card:hover { border-color: color-mix(in srgb, var(--lb-board-accent) 45%, var(--lb-board-border)); }
+.lb-board .lb-board-card-selected,
+.lb-board .lb-board-card-selected:hover {
+  border-color: var(--lb-board-accent);
+  box-shadow: 0 0 0 1px var(--lb-board-accent);
+}
+.lb-board .lb-board-card-dragging { opacity: 0.45; }
+.lb-board .lb-board-card:focus-visible,
+.lb-board button:focus-visible {
+  outline: 2px solid var(--lb-board-accent);
+  outline-offset: 1px;
+}
+.lb-board .lb-board-card-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.lb-board .lb-board-card-slot,
+.lb-board .lb-board-card-foot,
+.lb-board .lb-board-mark { margin-top: calc(var(--lb-board-pad) * 0.7); }
+.lb-board .lb-board-card-foot,
+.lb-board .lb-board-card-foot-end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(var(--lb-board-gap) / 3);
+}
+.lb-board .lb-board-card-foot-end { margin-left: auto; }
+.lb-board .lb-board-mark {
+  --tone: var(--lb-board-info);
+  padding: 0.15em 0.6em;
+  border-left: 3px solid var(--tone);
+  background: color-mix(in srgb, var(--tone) 12%, transparent);
+  color: var(--tone);
+  font-size: 0.8em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lb-board .lb-board-mark-warn { --tone: var(--lb-board-warn); }
+.lb-board .lb-board-mark-danger { --tone: var(--lb-board-danger); }
+.lb-board .lb-board-pill,
+.lb-board .lb-board-action {
+  padding: 0 0.6em;
+  border: 1px solid var(--lb-board-border);
+  border-radius: var(--lb-board-radius-pill);
+  color: var(--lb-board-text-dim);
+  font-size: 0.78em;
+  line-height: 1.6;
+}
+
+/* ---- buttons ---- */
+.lb-board :is(.lb-board-mini, .lb-board-action, .lb-board-move-toggle, .lb-board-move-target) {
+  border: 1px solid var(--lb-board-border);
+  background: none;
+  color: var(--lb-board-text-dim);
+  font-family: inherit;
+  cursor: pointer;
+}
+.lb-board .lb-board-action {
+  border-color: currentColor;
+  color: var(--lb-board-warn);
+}
+.lb-board .lb-board-action:hover,
+.lb-board .lb-board-mini:hover { background: color-mix(in srgb, currentColor 16%, transparent); }
+.lb-board .lb-board-mini {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--lb-board-mini-size);
+  height: var(--lb-board-mini-size);
+  padding: 0;
+  border-color: currentColor;
+  border-radius: 50%;
+}
+.lb-board .lb-board-mini-attention { box-shadow: 0 0 0 2px var(--lb-board-warn); }
+@media (prefers-reduced-motion: no-preference) {
+  .lb-board .lb-board-mini-running { animation: lb-board-pulse 1.4s ease-in-out infinite; }
+}
+@keyframes lb-board-pulse {
+  50% { opacity: 0.45; }
+}
+
+/* ---- "Move to" ---- */
+.lb-board .lb-board-move-toggle {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  padding: 0 0.4em;
+  border-radius: var(--lb-board-radius);
+  background: var(--lb-board-card-bg);
+  line-height: 1.4;
+  opacity: 0;
+}
+.lb-board .lb-board-card:hover .lb-board-move-toggle,
+.lb-board .lb-board-card:focus-within .lb-board-move-toggle { opacity: 1; }
+.lb-board .lb-board-move-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--lb-board-gap) / 3);
+  margin-top: var(--lb-board-pad);
+  font-size: 0.85em;
+}
+.lb-board .lb-board-move-label { flex-basis: 100%; }
+.lb-board .lb-board-move-target {
+  padding: 0.15em 0.6em;
+  border-radius: var(--lb-board-radius);
+  color: inherit;
+  font-size: inherit;
+}
+.lb-board .lb-board-move-target:hover { border-color: var(--lb-board-accent); }
+
+/* No hover to reveal the button on a touch screen, so it takes its own room. */
+@media (hover: none) {
+  .lb-board .lb-board-move-toggle { opacity: 1; }
+  .lb-board .lb-board-card:not(.lb-board-card-fixed) .lb-board-card-title { margin-right: 2em; }
+}
+@media (max-width: 640px) {
+  .lb-board { scroll-snap-type: x proximity; }
+  .lb-board .lb-board-col {
+    flex: none;
+    width: 85vw;
+    scroll-snap-align: start;
+  }
+}

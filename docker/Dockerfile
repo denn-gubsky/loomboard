@@ -12,6 +12,7 @@ FROM --platform=$BUILDPLATFORM node:22-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY packages/workflow/package.json packages/workflow/
+COPY packages/board/package.json packages/board/
 RUN npm ci
 COPY . .
 # Without .env.standalone the build still succeeds, but the app then calls the

@@ -3,9 +3,9 @@ name: CI
 # Green-gate on every PR and every push to main: typecheck, unit tests, and every
 # build a dependency update can break (the @loomboard/chat library, the
 # @loomboard/app standalone SPA and its CLI, the @loomboard/workflow canvas, the
-# Chrome extension and the desktop app's frontend). Dependabot's weekly PRs
-# (.github/dependabot.yml) land only through this gate; the desktop app's Rust
-# side is desktop.yml.
+# @loomboard/board Kanban board, the Chrome extension and the desktop app's
+# frontend). Dependabot's weekly PRs (.github/dependabot.yml) land only through
+# this gate; the desktop app's Rust side is desktop.yml.
 on:
   pull_request:
   push:
@@ -46,11 +46,14 @@ jobs:
       - run: npm run build:tauri
 
       # The app's vitest excludes packages/** (it has its own config and jsdom
-      # environment), so without these the package's tests would never run in
+      # environment), so without these the packages' tests would never run in
       # CI while the app build stayed green.
       - run: npm -w @loomboard/workflow run typecheck
       - run: npm -w @loomboard/workflow run test
       - run: npm -w @loomboard/workflow run build:lib
+      - run: npm -w @loomboard/board run typecheck
+      - run: npm -w @loomboard/board run test
+      - run: npm -w @loomboard/board run build:lib
 
       # Both packages are built by Vite, which accepts what other bundlers
       # refuse: chat 0.11.0 shipped a Vite-only `?url` import, and the def-fields

@@ -1511,113 +1511,22 @@ button {
   border: 1px dashed var(--border);
   border-radius: 8px;
 }
-.wf-board {
+/* The board itself is @loomboard/board; this gives it the app's palette. */
+.wf-board-host {
   flex: 1;
-  min-height: 0;
-  display: flex;
-  gap: 0.7rem;
-  align-items: flex-start;
-  overflow-x: auto;
-}
-.wf-col {
-  flex: 0 0 240px;
-  max-height: 100%;
-  display: flex;
-  flex-direction: column;
-  background: var(--bg-elevated);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-}
-.wf-col-target {
-  border-color: var(--accent);
-}
-.wf-col-blocked {
-  opacity: 0.5;
-}
-.wf-col-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0.5rem 0.7rem;
-  border-bottom: 1px solid var(--border);
-  font-weight: 600;
-}
-.wf-col-count {
-  color: var(--text-dim);
-  font-size: 0.85em;
-}
-.wf-col-agents {
-  display: flex;
-  gap: 0.3em;
-  padding: 0.3rem 0.7rem 0;
+  --lb-board-col-bg: var(--bg-elevated);
+  --lb-board-card-bg: var(--bg-input);
+  --lb-board-border: var(--border);
+  --lb-board-text: var(--text);
+  --lb-board-text-dim: var(--text-dim);
+  --lb-board-accent: var(--accent);
+  --lb-board-warn: var(--warn);
+  --lb-board-danger: var(--danger);
+  --lb-board-info: var(--accent);
+  --lb-board-shadow: 0 1px 2px var(--shadow);
 }
 .wf-col-agent {
   display: inline-flex;
-}
-.wf-col-body {
-  padding: 0.5rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  overflow-y: auto;
-}
-.wf-card {
-  background: var(--bg-input);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 0.55rem 0.65rem;
-  cursor: grab;
-}
-.wf-card:active {
-  cursor: grabbing;
-}
-.wf-card.selected {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 1px var(--accent);
-}
-.wf-card-title {
-  font-size: 0.9rem;
-}
-.wf-card-type {
-  font-size: 0.72rem;
-  color: var(--text-dim);
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  padding: 0.05em 0.5em;
-}
-.wf-card-foot {
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-  margin-top: 0.45rem;
-  flex-wrap: wrap;
-}
-/* live agent miniatures pinned to the card (loomcycle ≥1.54 run→chunk key) */
-.wf-card-minis {
-  display: inline-flex;
-  gap: 0.2rem;
-  margin-left: auto;
-}
-.wf-mini {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 18px;
-  height: 18px;
-  padding: 0;
-  border-radius: 50%;
-  border: 1px solid currentColor;
-  background: none;
-  cursor: pointer;
-}
-.wf-mini:hover {
-  background: color-mix(in srgb, currentColor 18%, transparent);
-}
-.wf-mini.running {
-  animation: wf-pulse 1.4s ease-in-out infinite;
-}
-.wf-mini.needs-input {
-  box-shadow: 0 0 0 2px var(--warn);
 }
 @keyframes wf-pulse {
   0%,
@@ -1627,19 +1536,6 @@ button {
   50% {
     opacity: 0.45;
   }
-}
-.wf-card-needs {
-  font-size: 0.66rem;
-  color: var(--warn);
-  border: 1px solid var(--warn);
-  border-radius: 999px;
-  padding: 0 0.4em;
-  background: none;
-  cursor: pointer;
-  line-height: 1.6;
-}
-.wf-card-needs:hover {
-  background: color-mix(in srgb, var(--warn) 16%, transparent);
 }
 
 /* Right-panel chat dock (M3): on-demand interactive agent chats. */

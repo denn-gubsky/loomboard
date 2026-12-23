@@ -372,6 +372,8 @@ export const ru: AppMessages = {
     miniTitle: (agent, needsInput) => `${agent} — ${needsInput ? "ждёт ответа" : "работает"} · открыть чат`,
     needsAnswerTitle: "Агенту нужен ваш ответ — открыть чат",
     needsAnswer: "нужен ответ",
+    boardLabel: "Доска процесса",
+    moveTo: "Переместить в",
     orchestrator: "Оркестратор",
     orchestratorTitle: "Открыть чат оркестратора команды, чтобы вести эту доску",
     prompt: {
