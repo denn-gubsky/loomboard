@@ -19,11 +19,12 @@ It is an npm **workspace** that holds the app and the packages published from it
 | `src/chat/` | The chat component: self-contained, no app imports | `@loomboard/chat` (the repo root's `package.json`) |
 | `src/` outside `chat/` | The app: `App.tsx`, `components/`, `hooks/`, `lib/`, `state/` | not published |
 | `packages/workflow/` | The TeamDef canvas: presentational, plus one injected `WorkflowDataLayer` | `@loomboard/workflow` |
+| `packages/board/` | The Kanban board: presentational, columns and cards with drag rules supplied by the host | `@loomboard/board` |
 | `cli/` | Serves the built app | `@loomboard/app` |
 | `extension/` | The Chrome extension | released as a zip |
 | `src-tauri/` | The desktop app (Tauri v2) | released as installers |
 
-The app consumes `@loomboard/workflow` from source through a Vite alias, so a change in `packages/workflow/` shows up in `npm run dev` without a build.
+The app consumes `@loomboard/workflow` and `@loomboard/board` from source through Vite aliases, so a change in `packages/workflow/` or `packages/board/` shows up in `npm run dev` without a build.
 
 ## Development workflow
 
@@ -44,9 +45,12 @@ This is the chain for every non-trivial change. The discipline is what keeps the
    npm -w @loomboard/workflow run typecheck   # the package — SEPARATE tsconfig
    npm -w @loomboard/workflow run test
    npm -w @loomboard/workflow run build:lib
+   npm -w @loomboard/board run typecheck      # same for the board
+   npm -w @loomboard/board run test
+   npm -w @loomboard/board run build:lib
    ```
 
-   The package's typecheck compiles its **test files** and the root one does not, so a type error in `packages/*/src/**/*.test.tsx` passes locally at the root and fails in CI. Must pass clean. Don't commit "with one known failure."
+   A package's typecheck compiles its **test files** and the root one does not, so a type error in `packages/*/src/**/*.test.tsx` passes locally at the root and fails in CI. Must pass clean. Don't commit "with one known failure."
 8. **Manual test** — `npm run dev`, point the connection settings at a local loomcycle (`../loomcycle`, default `http://127.0.0.1:8787`), and exercise the affected surface in the browser. For a production check, `npm run build` (runs `tsc --noEmit && vite build`) then `npm run preview`. Plain `tsc --noEmit` is only a typecheck — it produces no deployable bundle.
 9. **PR** — one branch, one PR. Title says what the change does in one line. Body explains *why* (the user-visible problem), *what* (the technical change), and *what was tested* (test names + manual steps).
 10. **Human review** — wait for the user. Do not self-merge. Address comments in additional commits on the same branch (don't force-push unless asked).
@@ -82,7 +86,7 @@ These apply to every interaction with this repo. Violations are bugs even withou
 - **TypeScript:** `strict` on. No `any` that hides a real type — prefer `unknown` + narrowing. Type from the SDK (`@loomcycle/client`) rather than re-declaring wire shapes.
 - **React:** function components + hooks. Keep side-effecting orchestration in hooks (`useChat`) and rendering logic in components; keep wire-event folding in **pure functions** (`lib/eventReducer.ts`, `lib/metrics.ts`) so it's unit-testable.
 - **State:** React context + `useReducer` + hooks. No Redux/Zustand/etc. unless a concrete need is demonstrated.
-- **Files:** the same layout in each of the three source trees (`src/` for the app, `src/chat/` for the chat package, `packages/workflow/src/` for the canvas): components as `*.tsx` (PascalCase), hooks as `useX.ts`, pure libs in `lib/*.ts`. The app keeps its components in `src/components/` and its persisted state in `src/state/`. A package never imports from the app.
+- **Files:** the same layout in each of the four source trees (`src/` for the app, `src/chat/` for the chat package, `packages/workflow/src/` for the canvas, `packages/board/src/` for the board): components as `*.tsx` (PascalCase), hooks as `useX.ts`, pure libs in `lib/*.ts`. The app keeps its components in `src/components/` and its persisted state in `src/state/`. A package never imports from the app.
 - **Test naming:** `describe("eventReducer")` / `it("accumulates streamed text into one assistant message")` — the behavior describes the postcondition asserted, not the input.
 - **Formatting:** keep it consistent (2-space indent, double quotes, semicolons — match existing files). If a formatter/linter is added later, run it before commit.
 - **Comments explain WHY, not WHAT.** The constraint, the surprising-but-correct invariant, the wire quirk (e.g. "compactRun 409s mid-turn, so the button is gated on awaiting_input"). Don't narrate the next line.
@@ -90,15 +94,16 @@ These apply to every interaction with this repo. Violations are bugs even withou
 
 ## Releases
 
-Three npm packages are published from this repo by `.github/workflows/publish.yml`. Each is published at the version in its own `package.json`, and skipped when that version is already on npm.
+Four npm packages are published from this repo by `.github/workflows/publish.yml`. Each is published at the version in its own `package.json`, and skipped when that version is already on npm.
 
 | Package | Version lives in | Tag that publishes it |
 |---|---|---|
 | `@loomboard/chat` | `package.json` | `v<version>` |
 | `@loomboard/app` | `cli/package.json` | `v<version>` |
 | `@loomboard/workflow` | `packages/workflow/package.json` | `workflow-v<version>` |
+| `@loomboard/board` | `packages/board/package.json` | `board-v<version>` |
 
-- **A `v*` tag does more than publish:** it also runs `release.yml`, which builds the desktop installers and the extension zip and cuts a GitHub release. A `workflow-v*` tag publishes the canvas package and nothing else.
+- **A `v*` tag does more than publish:** it also runs `release.yml`, which builds the desktop installers and the extension zip and cuts a GitHub release. A `workflow-v*` or `board-v*` tag publishes that one package (the canvas or the board) and nothing else.
 - **To release a package:** bump its version in a PR, merge, then push the matching tag on `main`. The workflow fails if the tag does not match the package's version.
 - **Publishing cannot be taken back.** Never push a release tag or run the Publish workflow without the user asking for that release.
 
