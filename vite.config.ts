@@ -11,9 +11,12 @@ import { createProxyMiddleware } from "http-proxy-middleware";
 // instant while the package is being built; once it is published, a consumer
 // outside this repo installs it normally. Its classes are scoped
 // (.loomboard-workflow / lb-wf-*), so nothing leaks into the app's styles.
+// @loomboard/board (packages/board), the Kanban board, is consumed the same way.
 const repoRoot = path.dirname(fileURLToPath(import.meta.url));
 const workflowSrc = path.resolve(repoRoot, "packages/workflow/src/index.ts");
 const workflowStyles = path.resolve(repoRoot, "packages/workflow/src/styles.css");
+const boardSrc = path.resolve(repoRoot, "packages/board/src/index.ts");
+const boardStyles = path.resolve(repoRoot, "packages/board/src/styles.css");
 
 // Fallback proxy target when the client doesn't name one (blank Base URL).
 const defaultTarget = process.env.LOOMBOARD_PROXY_TARGET ?? "http://127.0.0.1:8787";
@@ -58,6 +61,8 @@ export default defineConfig(({ mode }) => ({
       // Longest specifier first — Vite matches in order.
       "@loomboard/workflow/styles.css": workflowStyles,
       "@loomboard/workflow": workflowSrc,
+      "@loomboard/board/styles.css": boardStyles,
+      "@loomboard/board": boardSrc,
     },
     // packages/workflow has its OWN node_modules (it needs react + react-dom
     // to build and test standalone). Consuming it from source therefore lets
