@@ -20,6 +20,9 @@ export interface InspectorProps {
   findings: Finding[];
   agentNames?: string[];
   disabled?: boolean;
+  /** A walk is being watched: nothing here can be edited, so the empty pane
+   *  says what selecting a node shows, and leaves the team's settings out. */
+  watching?: boolean;
   onPatch: (fields: Record<string, Json | undefined>) => void;
   onRename: (id: string) => void;
   /** The team's channel ACL, shown when no state is selected. */
@@ -76,6 +79,7 @@ export function Inspector({
   findings,
   agentNames,
   disabled,
+  watching,
   onPatch,
   onRename,
   channels,
@@ -140,16 +144,16 @@ export function Inspector({
     // neither of which is a property of any one state.
     return (
       <aside className="lb-wf-inspector lb-wf-inspector--team">
-        <p className="lb-wf-inspector__hint">{t.inspector.selectNode}</p>
+        <p className="lb-wf-inspector__hint">{watching ? t.inspector.selectNodeRun : t.inspector.selectNode}</p>
         {teamOwnEdit ? (
           <TeamOwnEditor entries={teamOwn ?? []} disabled={disabled} {...teamOwnEdit} />
         ) : (
           teamOwn && teamOwn.length > 0 && <TeamOwnPanel entries={teamOwn} />
         )}
-        {channels && onChannelsChange && (
+        {!watching && channels && onChannelsChange && (
           <TeamChannelPanel value={channels} disabled={disabled} onChange={onChannelsChange} />
         )}
-        {onWalkHooksChange && (
+        {!watching && onWalkHooksChange && (
           <section className="lb-wf-team">
             <h3 className="lb-wf-team__title">{t.inspector.walkHooks}</h3>
             <p className="lb-wf-team__hint">{rich(t.inspector.walkHooksHint, { event: <code>run_end</code> })}</p>

@@ -20,6 +20,7 @@ import { useRunLines } from "./useRunLines";
 import { useStops } from "./useStops";
 import { useRunUsage } from "./useRunUsage";
 import { useTraceOpen, WalkTracePanel } from "./WalkTracePanel";
+import { RunHeader } from "./RunHeader";
 import { useWalkPause } from "./useWalkPause";
 import { PauseBar } from "./PauseBar";
 import { armablePhases, isArmed, pruneArmed, type BreakPhase } from "./lib/breakpoints";
@@ -97,7 +98,6 @@ import {
   canStart,
   isLive,
   reduce as reduceSession,
-  statusLabel,
 } from "./lib/session";
 import { StateNode } from "./nodes/StateNode";
 import { contentKey, handlerChannels, handlerOf } from "./lib/model";
@@ -416,6 +416,10 @@ function WorkflowCanvasInner({
   const pulses = useMemo(() => (walk ? statePulses(walk) : undefined), [walk]);
   // Where a RUNNING walk is; none once it has ended (lib/progress.ts).
   const progress = useMemo(() => (model ? walkProgress(model, walk, decided) : undefined), [model, walk, decided]);
+  const activeStates = useMemo(
+    () => (model && progress ? model.nodes.filter((n) => progress.active.has(n.id)).map((n) => n.id) : undefined),
+    [model, progress],
+  );
   // The run going in each state, followed live on its node. Empty once the
   // walk has ended, which closes every follow and clears the lines.
   const liveRuns = useMemo(() => (walk ? liveRunByState(walk) : new Map<string, WalkRunRow>()), [walk]);
@@ -1382,14 +1386,7 @@ function WorkflowCanvasInner({
         </div>
 
         <span className="lb-wf-toolbar__spacer" />
-        <span className={`lb-wf-phase lb-wf-phase--${session.phase}`}>{statusLabel(session, t)}</span>
-        {/* The walk's id follows the session, not a one-shot notice: a notice
-            set at start said "Running" long after the walk had failed. */}
-        {session.runId && (
-          <code className="lb-wf-walk-id" data-testid="walk-id">
-            {session.runId}
-          </code>
-        )}
+        <RunHeader session={session} walk={walk} active={activeStates} />
         {errorCount > 0 && (
           <span className="lb-wf-badge lb-wf-badge--error">
             {t.canvas.problems(errorCount)}
@@ -1574,6 +1571,7 @@ function WorkflowCanvasInner({
             teamOwnEdit={editable ? teamOwnEdit : undefined}
             onEditOwnAgent={editable ? editOwnAgent : undefined}
             disabled={busy || !editable}
+            watching={session.runId !== undefined && !editable}
             onPatch={onPatch}
             onRename={onRename}
             channels={model ? teamChannels(model) : undefined}
