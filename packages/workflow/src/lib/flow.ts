@@ -124,6 +124,8 @@ export interface FlowEdge {
   sourceHandle: string;
   targetHandle: string;
   label: string;
+  /** The whole step, for a reader who cannot see where the edge runs. */
+  ariaLabel?: string;
   data: FlowEdgeData;
   className: string;
   /** `smoothstep` for a backward edge so it arcs cleanly below the row;
@@ -366,6 +368,16 @@ export function transitionLabel(e: CanvasEdge): string {
   return e.on === "success" ? step : `${step} · ${e.on}`;
 }
 
+/** What is written on a transition. A short forward hop between neighbours
+ *  already shows its two states, and their names do not fit the gap between
+ *  them: it carries its route alone, and nothing for plain `success`. An edge
+ *  that cannot be read off its ends keeps the whole step: one that arcs under
+ *  the row, and one that runs beside a data edge. */
+export function drawnLabel(e: CanvasEdge, plainHop: boolean): string {
+  if (!plainHop) return transitionLabel(e);
+  return e.on === "success" ? "" : e.on;
+}
+
 /** The edges to draw: everything, or — with transitions switched off — only
  *  the derived ones (data, dispatch, bindings), so the data row reads alone. */
 export function visibleEdges(edges: readonly FlowEdge[], showTransitions: boolean): FlowEdge[] {
@@ -393,7 +405,8 @@ export function toFlowEdges(model: CanvasModel, findings: Finding[]): FlowEdge[]
       sourceHandle: fromAgent ? AGENT_HANDLE.control : fromBottom ? HANDLE.sourceBottom : HANDLE.sourceRight,
       targetHandle: toBottom ? HANDLE.targetBottom : HANDLE.targetLeft,
       ...(fromBottom || toBottom ? { type: "smoothstep" as const } : {}),
-      label: transitionLabel(e),
+      label: drawnLabel(e, !fromBottom && !toBottom && !follows),
+      ariaLabel: transitionLabel(e),
       className: edgeClass(e.on) + (follows ? " lb-wf-edge--follows" : ""),
       markerEnd: { type: ARROW, width: 18, height: 18, color: ARROW_COLOR },
       data: {
