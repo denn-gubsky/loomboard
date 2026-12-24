@@ -325,6 +325,38 @@
 .loomboard-workflow .lb-wf-handle--loop:hover {
   opacity: 1;
 }
+/* A dot says "drag from here". One that cannot be dragged — every handle while
+ * a walk runs, and the derived ones always — is an anchor for its edge and
+ * nothing to look at. The handles under a node (loop, binding) are for the
+ * node in hand: they show when it is pointed at, selected, or while an edge is
+ * being dragged to it. */
+.loomboard-workflow .lb-wf-handle:not(.connectable) {
+  opacity: 0;
+  pointer-events: none;
+}
+.loomboard-workflow .lb-wf-handle--loop.connectable,
+.loomboard-workflow .lb-wf-handle--binding.connectable {
+  opacity: 0;
+  transition: opacity 120ms;
+}
+.loomboard-workflow .react-flow__node:hover .lb-wf-handle--loop.connectable,
+.loomboard-workflow .react-flow__node.selected .lb-wf-handle--loop.connectable,
+.loomboard-workflow .lb-wf-node.is-selected .lb-wf-handle--loop.connectable,
+.loomboard-workflow .lb-wf-handle--loop.connectingto,
+.loomboard-workflow .react-flow__node:hover .lb-wf-handle--binding.connectable,
+.loomboard-workflow .react-flow__node.selected .lb-wf-handle--binding.connectable,
+.loomboard-workflow .lb-wf-node.is-selected .lb-wf-handle--binding.connectable,
+.loomboard-workflow .lb-wf-handle--binding.connectingto {
+  opacity: 0.6;
+}
+.loomboard-workflow:has(.react-flow__handle.connectingfrom) .lb-wf-handle.connectable {
+  opacity: 0.6;
+}
+@media (prefers-reduced-motion: reduce) {
+  .loomboard-workflow .lb-wf-handle {
+    transition: none;
+  }
+}
 .loomboard-workflow .react-flow__handle-bottom[data-handleid="t-bottom"] {
   left: 35%;
 }
