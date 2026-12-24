@@ -425,9 +425,9 @@
  * rather than through MiniMap's nodeColor prop so they follow the theme
  * tokens like everything else.
  */
+/* Its size is the MiniMap's `style` prop (WorkflowCanvas.tsx), not set here. */
 .loomboard-workflow .react-flow__minimap {
-  width: 168px;
-  height: 116px;
+  overflow: hidden;
   background: var(--lb-wf-surface);
   border: 1px solid var(--lb-wf-border);
   border-radius: 6px;
@@ -1112,8 +1112,9 @@
  * Active: a light, saturated blue that moves (a wave) and pulses (a flash).
  * Passed: a light, saturated green. Taken transitions: bolder, green. All of
  * it disappears when the walk ends — the progress is computed only while it
- * runs. The fills are bright in both themes, so a coloured node switches to
- * dark text and lets its inner panels show through.
+ * runs. In the light theme the fills are light and a coloured node switches
+ * to dark text; in the dark theme they are deep and the text stays light, so
+ * a running graph does not glare out of a dark page.
  */
 .loomboard-workflow {
   --lb-wf-run-active: #38bdf8;
@@ -1122,17 +1123,45 @@
   --lb-wf-run-passed: #6ee7a0;
   --lb-wf-run-passed-edge: #16a34a;
   --lb-wf-run-taken: #22e06b;
+  /* What a coloured node writes with, and the flash inside an active one. */
+  --lb-wf-run-fg: #0b1a2a;
+  --lb-wf-run-muted: #23384a;
+  --lb-wf-run-surface: rgb(255 255 255 / 45%);
+  --lb-wf-run-accent: #0b4f8a;
+  --lb-wf-run-conditional: #9a3412;
+  --lb-wf-run-glow: 255 255 255;
+  /* Text on the marker and on a coloured node's ENTRY badge. */
+  --lb-wf-run-on-accent: #fff;
+}
+.loomboard-workflow[data-theme="dark"],
+[data-theme="dark"] .loomboard-workflow:not([data-theme="light"]) {
+  --lb-wf-run-active: #0c4a6e;
+  --lb-wf-run-active-hi: #0369a1;
+  --lb-wf-run-active-edge: #38bdf8;
+  --lb-wf-run-passed: #14532d;
+  --lb-wf-run-passed-edge: #22c55e;
+  --lb-wf-run-taken: #22c55e;
+  --lb-wf-run-fg: #f1f5f9;
+  --lb-wf-run-muted: #cbd5e1;
+  --lb-wf-run-surface: rgb(0 0 0 / 28%);
+  --lb-wf-run-accent: #bae6fd;
+  --lb-wf-run-conditional: #fdba74;
+  --lb-wf-run-glow: 125 211 252;
+  --lb-wf-run-on-accent: #0b1a2a;
 }
 .loomboard-workflow .lb-wf-node.is-active,
 .loomboard-workflow .lb-wf-node.is-passed {
-  --lb-wf-fg: #0b1a2a;
-  --lb-wf-muted: #23384a;
-  --lb-wf-surface: rgb(255 255 255 / 45%);
-  /* The run count, ENTRY badge and handles are accent-coloured: dark enough
-     to read on either fill. */
-  --lb-wf-accent: #0b4f8a;
-  --lb-wf-conditional: #9a3412;
-  color: #0b1a2a;
+  --lb-wf-fg: var(--lb-wf-run-fg);
+  --lb-wf-muted: var(--lb-wf-run-muted);
+  --lb-wf-surface: var(--lb-wf-run-surface);
+  /* The run count, ENTRY badge and handles are accent-coloured. */
+  --lb-wf-accent: var(--lb-wf-run-accent);
+  --lb-wf-conditional: var(--lb-wf-run-conditional);
+  color: var(--lb-wf-run-fg);
+}
+.loomboard-workflow .lb-wf-node.is-active .lb-wf-node__entry,
+.loomboard-workflow .lb-wf-node.is-passed .lb-wf-node__entry {
+  color: var(--lb-wf-run-on-accent);
 }
 .loomboard-workflow .lb-wf-node.is-active {
   border-color: var(--lb-wf-run-active-edge);
@@ -1172,12 +1201,12 @@
   100% {
     box-shadow:
       0 0 0 2px var(--lb-wf-run-active-edge),
-      inset 0 0 6px 1px rgb(255 255 255 / 45%);
+      inset 0 0 6px 1px rgb(var(--lb-wf-run-glow) / 45%);
   }
   50% {
     box-shadow:
       0 0 0 3px var(--lb-wf-run-active-edge),
-      inset 0 0 18px 6px rgb(255 255 255 / 90%);
+      inset 0 0 18px 6px rgb(var(--lb-wf-run-glow) / 90%);
   }
 }
 /* The walk's position: above the node, outside its box. Positioned against
@@ -1190,7 +1219,7 @@
   padding: 2px 8px;
   border-radius: 999px;
   background: var(--lb-wf-run-active-edge);
-  color: #fff;
+  color: var(--lb-wf-run-on-accent);
   font-size: 11px;
   font-weight: 600;
   white-space: nowrap;
