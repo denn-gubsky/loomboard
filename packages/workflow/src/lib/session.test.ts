@@ -84,6 +84,16 @@ describe("the session machine — the read-only invariant", () => {
     expect(back.runId).toBeUndefined();
     expect(back.ended).toBeUndefined();
   });
+
+  it("keeps the armed stops when it goes back to Edit, for the next walk", () => {
+    const back = run(
+      { t: "armed", armed: ["wave:before_dispatch"] },
+      { t: "start", runId: "r", debug: true },
+      { t: "ended", status: "completed" },
+      { t: "toEdit" },
+    );
+    expect(back).toEqual({ mode: "edit", phase: "idle", armed: ["wave:before_dispatch"] });
+  });
 });
 
 describe("the session machine — Run ⇄ Debug", () => {

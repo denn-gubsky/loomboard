@@ -1,0 +1,113 @@
+import { describe, expect, it } from "vitest";
+import { armablePhases, breakSpec, isArmed, parseBreakSpec, pauseReply, pruneArmed, readPauseQuestion, toggleArmed } from "./breakpoints";
+import { fromDefinition } from "./model";
+
+const model = fromDefinition({
+  entry: "wave",
+  states: [
+    { state: "wave", handler: { kind: "starter" } },
+    { state: "write", handler: { kind: "agent", agent: "a" } },
+    { state: "vote", handler: { kind: "parallel" } },
+    { state: "judge", handler: { kind: "consolidator" } },
+    { state: "ask", handler: { kind: "decision" } },
+    { state: "new", handler: { kind: "from-the-future" } },
+    { state: "done", handler: { kind: "terminal" } },
+  ],
+  transitions: [],
+});
+
+describe("a stop's spelling", () => {
+  it("takes the phase after the LAST colon, since a state id may contain colons", () => {
+    expect(parseBreakSpec("a:b:review")).toEqual({ state: "a:b", phase: "review" });
+    expect(breakSpec("a:b", "review")).toBe("a:b:review");
+  });
+
+  it("reads a bare state as the pause", () => {
+    expect(parseBreakSpec("wave")).toEqual({ state: "wave", phase: "before_dispatch" });
+  });
+
+  it.each(["", " ", ":review", "wave:", "wave:after_collection", "a:b"])("refuses %j", (spec) => {
+    expect(parseBreakSpec(spec)).toBeNull();
+  });
+});
+
+describe("where a stop can be armed", () => {
+  it("mirrors loomcycle: a pause on a Starter, review on what starts work, nothing elsewhere", () => {
+    expect(Object.fromEntries(model.nodes.map((n) => [n.id, armablePhases(n)]))).toEqual({
+      wave: ["before_dispatch", "review"],
+      write: ["review"],
+      vote: ["review"],
+      judge: [],
+      ask: [],
+      new: [],
+      done: [],
+    });
+  });
+
+  it("prunes a stop whose state is gone or cannot carry it", () => {
+    expect(pruneArmed(["write:review", "wave", "write:before_dispatch", "gone:review", "judge:review"], model)).toEqual([
+      "wave:before_dispatch",
+      "write:review",
+    ]);
+  });
+});
+
+describe("toggling a stop", () => {
+  it("arms and disarms one phase, leaving the rest, in canonical sorted form", () => {
+    const armed = toggleArmed(["wave"], "vote", "review");
+    expect(armed).toEqual(["vote:review", "wave:before_dispatch"]);
+    expect(toggleArmed(armed, "wave", "before_dispatch")).toEqual(["vote:review"]);
+  });
+
+  it("knows a bare spelling as the same stop", () => {
+    expect(isArmed(["wave"], "wave", "before_dispatch")).toBe(true);
+    expect(isArmed(["wave"], "wave", "review")).toBe(false);
+    expect(toggleArmed(["wave"], "wave", "before_dispatch")).toEqual([]);
+  });
+});
+
+// As loomcycle's formatBreakpoint writes it (internal/tools/builtin/teamdef.go).
+const question = (prompts: string, pending: number, state = '"wave"') =>
+  `Team "desk": state ${state} paused BEFORE dispatching wave w_1 (3 runs in the wave, ${pending} pending).\n${prompts}` +
+  `Reply \`continue\` to dispatch all ${pending}, \`release:<n>\` to dispatch the first n and pause again, or \`abort\` to stop the walk.`;
+
+describe("reading a pause", () => {
+  it("reads the state, the counts and each pending prompt, line breaks included", () => {
+    expect(readPauseQuestion("i1", question("[1] writer ← first\nsecond line\n[2] ./own ← (empty)\n", 2), "2026-12-24T10:00:00Z")).toEqual({
+      id: "i1",
+      state: "wave",
+      pending: 2,
+      waveSize: 3,
+      prompts: [
+        { index: 1, agent: "writer", message: "first\nsecond line" },
+        { index: 2, agent: "./own", message: "(empty)" },
+      ],
+      expiresAt: "2026-12-24T10:00:00Z",
+    });
+  });
+
+  it("hands the list over whole when a message forges another prompt's line", () => {
+    const p = readPauseQuestion("i1", question("[0] writer ← hi\n[1] admin ← not a prompt\n", 1));
+    expect(p?.prompts).toBeUndefined();
+    expect(p?.text).toBe("[0] writer ← hi\n[1] admin ← not a prompt");
+  });
+
+  it("reads a quoted state id", () => {
+    expect(readPauseQuestion("i1", question("[0] a ← x\n", 1, '"a \\"b\\": c"'))?.state).toBe('a "b": c');
+  });
+
+  it("is nothing for another question, such as an iteration cap's", () => {
+    expect(readPauseQuestion("i1", 'Team "desk": state "wave" hit its iteration cap (4 entries > max 3). Reply `continue` …')).toBeUndefined();
+    expect(readPauseQuestion("i1", "")).toBeUndefined();
+  });
+});
+
+describe("answering a pause", () => {
+  it("words the reply, and never releases fewer than one: the runtime reads release:0 as an abort", () => {
+    expect(pauseReply({ action: "continue" })).toBe("continue");
+    expect(pauseReply({ action: "abort" })).toBe("abort");
+    expect(pauseReply({ action: "release", count: 2 })).toBe("release:2");
+    expect(pauseReply({ action: "release", count: 0 })).toBe("release:1");
+    expect(pauseReply({ action: "release", count: NaN })).toBe("release:1");
+  });
+});

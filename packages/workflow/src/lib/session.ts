@@ -31,7 +31,8 @@ export interface SessionState {
    *  Absent until a run starts, because a synchronous walk never had one. */
   runId?: string;
   ended?: { status: EndStatus; detail?: string };
-  /** Canonical armed set, as the server echoes it back. */
+  /** The armed stops. While a walk is live, the canonical set as the server
+   *  echoes it back; otherwise what the next walk will start with. */
   armed: string[];
 }
 
@@ -96,7 +97,10 @@ export function reduce(s: SessionState, e: SessionEvent): SessionState {
       // this is a no-op rather than a forced stop — the operator must end the
       // walk first, deliberately.
       if (isLive(s)) return s;
-      return { ...INITIAL, armed: [] };
+      // The stops stay: they belong to the operator, not to the trace being
+      // discarded, and the next walk is usually started to stop in the same
+      // places.
+      return { ...INITIAL, armed: s.armed };
   }
 }
 

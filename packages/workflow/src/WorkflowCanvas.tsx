@@ -17,6 +17,10 @@ import { fieldsPatch, inputFields, placeInput, startPlan, type FormResult } from
 import { InputDialog } from "./InputDialog";
 import { walkProgress, type WalkProgress } from "./lib/progress";
 import { useRunLines } from "./useRunLines";
+import { useStops } from "./useStops";
+import { useWalkPause } from "./useWalkPause";
+import { PauseBar } from "./PauseBar";
+import { armablePhases, isArmed, pruneArmed, type BreakPhase } from "./lib/breakpoints";
 import { useTeamDocument } from "./useTeamDocument";
 import { useJsonDraft } from "./useJsonDraft";
 import { TeamJsonView, type TeamJsonViewHandle } from "./TeamJsonView";
@@ -194,6 +198,20 @@ function WorkflowCanvasInner({
     lastWalkRow.current = next;
     if (signal) dispatchSession(signal);
   }, [walk?.walk]);
+
+  // Stops (RFC CZ C6): armed per walk, never part of the definition, so none
+  // of this goes near `setModel`.
+  const onStopsError = useCallback((e: unknown) => setError(e === undefined ? undefined : t.stops.notChanged(msg(e))), [t]);
+  const stops = useStops(dataLayer, session, dispatchSession, onStopsError);
+  const canArm = !!dataLayer.setBreakpoints;
+  const live = isLive(session);
+  // On a live walk, what the runtime holds. Otherwise only what a start would
+  // send: a stop on a state since deleted is not one.
+  const armed = useMemo(
+    () => (!canArm ? [] : live || !model ? session.armed : pruneArmed(session.armed, model)),
+    [canArm, live, model, session.armed],
+  );
+  const parked = useWalkPause(dataLayer, session.runId, session.phase === "parked", walk?.walk);
 
   // What a COMPLETED walk produced, for its End node: read from the walk's
   // own run (RFC DI — the run holds the output), once it has finished.
@@ -506,6 +524,23 @@ function WorkflowCanvasInner({
                     ? { ...n, data: { ...n.data, ...(canRun ? { start: openStart } : {}) } }
                     : n,
             ).map((n) => {
+              const phases = canArm ? armablePhases(n.data.node) : [];
+              return phases.length
+                ? {
+                    ...n,
+                    data: {
+                      ...n.data,
+                      stops: {
+                        phases: phases.map((phase) => ({ phase, armed: isArmed(armed, n.id, phase) })),
+                        // `busy` too: a start in flight has already taken the set.
+                        disabled: busy || stops.saving,
+                        live,
+                        onToggle: (phase: BreakPhase) => stops.toggle(n.id, phase),
+                      },
+                    },
+                  }
+                : n;
+            }).map((n) => {
               const p = progressOf(progress, n.id);
               // A Starter's lines show on its agent node, where the run is.
               const lines = dispatchesAgent(n.data.node) ? undefined : runLines.get(n.id);
@@ -546,7 +581,7 @@ function WorkflowCanvasInner({
             ...toVariableFlowNodes(variableViews, selectedId, measured),
           ]
         : [],
-    [model, findings, selectedId, measured, channelViews, bindingViews, variableViews, agentViews, pulses, progress, runLines, decided, endedAt, result, plan, canRun, openStart],
+    [model, findings, selectedId, measured, channelViews, bindingViews, variableViews, agentViews, pulses, progress, runLines, decided, endedAt, result, plan, canRun, openStart, canArm, armed, live, busy, stops.saving, stops.toggle],
   );
   // Control edges and the DERIVED data edges, in one array because xyflow takes
   // one. Data edges come second so a control edge wins the z-order where they
@@ -1076,12 +1111,16 @@ function WorkflowCanvasInner({
     setError(undefined);
     setStatus(undefined);
     try {
+      // Pruned here rather than as the graph is edited: an undone delete keeps
+      // its stop, and one stale stop would have the whole start refused.
+      const breakpoints = canArm ? pruneArmed(session.armed, model) : [];
       // By def_id, never by name: Save-then-Run would otherwise execute the
       // PREVIOUS version, and the difference is invisible on screen.
       const target = {
         defId: doc.parentDefId ?? undefined,
         ...(form ? { input: form.input } : {}),
         ...(vars ? { vars } : {}),
+        ...(breakpoints.length ? { breakpoints } : {}),
       };
       const attempt = startAttempt(pendingStart.current, startPrint(target), newStartKey);
       pendingStart.current = attempt;
@@ -1097,7 +1136,8 @@ function WorkflowCanvasInner({
       }
       // It came back with a walk: the next press is a new start.
       pendingStart.current = undefined;
-      dispatchSession({ t: "start", runId: started.run_id, debug: false });
+      dispatchSession({ t: "armed", armed: breakpoints });
+      dispatchSession({ t: "start", runId: started.run_id, debug: breakpoints.length > 0 });
       setStartOpen(false);
       if (started.deduplicated) {
         setStatus(t.canvas.alreadyStarted);
@@ -1108,7 +1148,7 @@ function WorkflowCanvasInner({
     } finally {
       setBusy(false);
     }
-  }, [dataLayer, model, session, doc.name, doc.parentDefId]);
+  }, [dataLayer, model, session, canArm, doc.name, doc.parentDefId]);
 
   const backToEdit = useCallback(() => {
     // Explicit, and it DISCARDS the trace — never automatic on finish, because
@@ -1268,6 +1308,23 @@ function WorkflowCanvasInner({
             </button>
           ))}
 
+        {armed.length > 0 && (
+          <>
+            <span className="lb-wf-badge lb-wf-badge--stops" data-testid="stops-count">
+              {t.stops.count(armed.length)}
+            </span>
+            <button
+              type="button"
+              className="lb-wf-btn"
+              onClick={stops.clear}
+              disabled={busy || stops.saving}
+              title={live ? `${t.stops.clearTitle} ${t.stops.releasesHeld}` : t.stops.clearTitle}
+            >
+              {t.stops.clear}
+            </button>
+          </>
+        )}
+
         {entryChannel && dataLayer.publishChannel && (
           <button
             className="lb-wf-btn"
@@ -1323,6 +1380,18 @@ function WorkflowCanvasInner({
       </div>
 
       {(error ?? doc.loadError) && <div className="lb-wf-error">{error ?? doc.loadError}</div>}
+
+      {parked.pause && (
+        <PauseBar
+          // Per pause, so the count starts again at 1.
+          key={parked.pause.id}
+          pause={parked.pause}
+          sent={parked.sent}
+          busy={parked.busy}
+          error={parked.error}
+          onAnswer={parked.answer}
+        />
+      )}
 
       {dialog === "saveAs" && (
         <SaveAsDialog
@@ -1463,6 +1532,7 @@ function WorkflowCanvasInner({
             rows={withDescendants(walk, rowsForState(walk, selected.id))}
             renderRunChat={renderRunChat}
             onDetails={() => setSideTab("details")}
+            reviewRun={dataLayer.reviewRun}
           />
         ) : !readonly && (
           <Inspector
@@ -1500,6 +1570,7 @@ function WorkflowCanvasInner({
                     readRun={dataLayer.readRun}
                     readRunPrompt={dataLayer.readRunPrompt}
                     childrenOf={(runId) => childRows(walk, runId)}
+                    reviewRun={dataLayer.reviewRun}
                     noRuns={selected.kind === "decision" ? <DecisionWalkNote visits={decisionsOf(decided, selected.id)} taken={decisionWent(selected.id)} /> : undefined}
                   />
                 </>

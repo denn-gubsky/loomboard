@@ -8,6 +8,7 @@ It is the canvas of the [loomboard](https://github.com/denn-gubsky/loomboard) ap
 - **JSON view** of the same team, kept in sync with the graph (Canvas, JSON or Split).
 - **Check** asks the runtime what a save would meet, without saving.
 - **Run** a team and follow the walk: which state is active, each run's prompt and result, the sub-agents a run started, and the output.
+- **Stops:** pause a walk before a wave and see what each run would be sent, or hold answers for review and rule on them.
 - **Decision nodes:** a state that asks a decision model typed questions and routes on the answer, with a questions editor, a lab to try the questions against a model, and the model's answer with its probabilities once a walk has passed through.
 - **Held channels:** release held messages from a channel's panel, for any channel and for a team's own.
 - **A team's own definitions:** its agents, skills, channels, schedules and webhooks, edited with the team.
@@ -77,6 +78,9 @@ Five methods are required. Each of the others turns on one part of the canvas, a
 | `verifyTeam` | The Check button (loomcycle 1.105 or later). |
 | `listAgents` | Agent pickers. |
 | `runTeamDetached`, `watchWalk`, `cancelWalk` | Run mode: start a walk, follow it, stop it. |
+| `setBreakpoints`, `getBreakpoints` | Stops: pause before a Starter's wave, or hold a node's answers for review. Without `setBreakpoints` the canvas shows no stop controls. |
+| `readPause`, `answerPause` | Answering a paused walk: continue, release some, abort. Without both, a paused walk can only be aborted. |
+| `reviewRun` | Ruling on a run held for review: approve, send back, reject. |
 | `readRun`, `readRunPrompt`, `watchRunLines` | A run's result, its prompt, and its last lines on the node. |
 | `watchWalkDecisions` | What a walk's Decision nodes answered (loomcycle 1.110 or later). Without it a Decision node says only which way the walk went. |
 | `listDecisionModels`, `decide` | The Decision lab, and the decision model names shown for a team's own agents (loomcycle 1.107 or later). |
@@ -91,6 +95,8 @@ What the canvas relies on:
 - **`getActiveTeamDef(name)` returns the team's active version.** A save first checks that it is still the one the canvas last saw, and refuses if someone else moved it.
 - **`createTeam` under a name that already exists is not refused by loomcycle**; it becomes that team's next active version. The canvas checks `listTeams` first and refuses a taken name itself.
 - **`runTeamDetached` is given an `idempotencyKey`**, one per press of Start and the same one on a retry of that press. Pass it to the runtime (loomcycle 1.109 or later), so a start whose answer was lost does not start a second walk.
+- **Stops are an argument of one walk.** They never reach the definition, its JSON or a save. A start carries them as `breakpoints` on `runTeamDetached`: pass it on. On a live walk `setBreakpoints` is given the whole set and must resolve with the set the runtime then holds; let a refusal reject. Turning review off releases the answers held at that moment as approved.
+- **A pause is a question in text.** loomcycle asks it as an ordinary question on the walk's run. `readPauseQuestion` reads it and `pauseReply` words the answer, so a host does not have to.
 - **`watchWalk` hands over every run of the walk as a row**, sub-agents included. A row's `parentRunId` is what tells them apart: a member's is the walk's own run, a sub-agent's is the run that started it. The canvas lists a sub-agent under its run and does not count it towards its state.
 - **`decide` is a real call.** The Decision lab says so before the operator presses Ask: the runtime charges it to the caller.
 
@@ -132,6 +138,7 @@ Built against loomcycle 1.111. Saving needs 1.104 or later (a team's own definit
 
 ### Unreleased
 
+- Stops: arm a pause before a Starter's wave, or hold a node's answers for review, before a start or on a live walk. A paused walk is answered above the graph, and a held run is ruled on in its row and above its conversation. New optional data-layer methods: `getBreakpoints`, `setBreakpoints`, `readPause`, `answerPause`, `reviewRun`; `runTeamDetached` may be given `breakpoints`.
 - The JSON view runs on `@loomcycle/code-editor`: long lines wrap (a Wrap toggle, remembered per browser), and keys and values are coloured in light and dark. Hosts add `import "@loomcycle/code-editor/styles.css"`.
 - `codemirror` and `@codemirror/*` are no longer direct dependencies.
 
