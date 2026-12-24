@@ -60,8 +60,8 @@ export function StateNode({ data, selected }: NodeProps) {
       {/* Where a running walk is: a marker above the node, outside its box so
           it never covers the face. */}
       {current && (
-        <div className="lb-wf-node__marker" data-testid={`current-${node.id}`} aria-label="the walk is here">
-          ▼ now – {node.id}
+        <div className="lb-wf-node__marker" data-testid={`current-${node.id}`} aria-label={t.node.walkHere}>
+          ▼ {t.node.now(node.id)}
         </div>
       )}
       {/* Three handle pairs, one per relation. A forward CONTROL edge runs

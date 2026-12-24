@@ -43,7 +43,7 @@ export function BindingNode({ data, selected }: NodeProps) {
         <span className="lb-wf-node__title" title={view.ref}>
           {view.ref}
         </span>
-        <span className="lb-wf-node__kind">{view.kind}</span>
+        <span className="lb-wf-node__kind">{t.node.binding.kinds[view.kind]}</span>
       </div>
       <div className="lb-wf-node__body">
         <div className="lb-wf-node__meta">{delivered}</div>

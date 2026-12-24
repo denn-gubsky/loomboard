@@ -103,7 +103,7 @@ export function ImportDialog({ onImport, onClose }: ImportDialogProps) {
     if (!file) return;
     file.text().then(
       edit,
-      (e) => setError(`Could not read ${file.name}: ${e instanceof Error ? e.message : String(e)}`),
+      (e) => setError(t.teamFile.readFailed(file.name, e instanceof Error ? e.message : String(e))),
     );
   };
 

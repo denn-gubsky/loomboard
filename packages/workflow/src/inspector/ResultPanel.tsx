@@ -71,7 +71,7 @@ function ResultEntry({ item, readChunk, onOpenDocument }: { item: ResultItem } &
             )}
           </div>
           <pre className="lb-wf-result__body">{chunk.body}</pre>
-          <code className="lb-wf-result__id">chunk {chunk.id}</code>
+          <code className="lb-wf-result__id">{t.runs.chunkRef(chunk.id)}</code>
         </>
       ) : (
         <pre className="lb-wf-result__body">{loading ? t.runs.readingChunk : item.text}</pre>

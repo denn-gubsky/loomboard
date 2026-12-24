@@ -6,6 +6,7 @@ import type { JsonObject } from "./lib/model";
 import { parseDefinition } from "./lib/teamJson";
 import type { DecisionCallAnswer, DecisionModelInfo, WorkflowDataLayer } from "./types";
 import { useWorkflowI18n } from "./i18n";
+import type { WorkflowMessages } from "./i18n/en";
 
 // The Decision lab (RFC EE item 1): try a decision's questions against a
 // decision model before they go into a team.
@@ -36,20 +37,22 @@ export interface DecisionLabProps {
   onClose: () => void;
 }
 
-const START_QUESTIONS: JsonObject = {
-  route: { type: "choice", instructions: "Which team should handle this ticket?", criteria: { billing: "invoices, refunds, charges", support: "bugs, outages, login problems" } },
-};
-const START_STATE = '{\n  "ticket": "My invoice for March was charged twice and I want my money back."\n}';
+// What the lab starts from on no node. The keys are wire names; the text is
+// sample data in the canvas's language.
+const startQuestions = (s: WorkflowMessages["lab"]["sample"]): JsonObject => ({
+  route: { type: "choice", instructions: s.instructions, criteria: { billing: s.billing, support: s.support } },
+});
+const startState = (s: WorkflowMessages["lab"]["sample"]) => JSON.stringify({ ticket: s.ticket }, null, 2);
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export function DecisionLab({ decide, listDecisionModels, seed, onApply, onClose }: DecisionLabProps) {
   const { t } = useWorkflowI18n();
-  const [questions, setQuestions] = useState<JsonObject>(() => (seed?.questions && Object.keys(seed.questions).length ? seed.questions : START_QUESTIONS));
+  const [questions, setQuestions] = useState<JsonObject>(() => (seed?.questions && Object.keys(seed.questions).length ? seed.questions : startQuestions(t.lab.sample)));
   // A node's `about` holds placeholders the walk fills ({{thread.output}},
   // ${var.*}); here they are literal text, for the operator to replace with a
   // sample.
-  const [stateText, setStateText] = useState(() => (seed?.about ? JSON.stringify(seed.about, null, 2) : START_STATE));
+  const [stateText, setStateText] = useState(() => (seed?.about ? JSON.stringify(seed.about, null, 2) : startState(t.lab.sample)));
   const [models, setModels] = useState<DecisionModelInfo[]>();
   const [model, setModel] = useState("");
   const [busy, setBusy] = useState(false);
@@ -245,7 +248,7 @@ export function AnswerView({ row }: { row: AnswerRow }) {
       )}
       {row.type === "score" && (
         <>
-          <span> → {scoreText(row)}</span>
+          <span> → {scoreText(row, t)}</span>
           <ul>
             {row.levels.map((l) => (
               <li key={l.position}>

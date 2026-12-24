@@ -13,6 +13,7 @@
 // Pure: no React, no network.
 
 import type { Json, JsonObject } from "./model";
+import { en, type WorkflowMessages } from "../i18n/en";
 
 export const QUESTION_TYPES = ["choice", "noul", "score"] as const;
 export type QuestionType = (typeof QUESTION_TYPES)[number];
@@ -37,67 +38,64 @@ function isObj(v: unknown): v is JsonObject {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 
-const CHOICE_SHAPE = "choice criteria must be an object mapping each option to a description or null";
-const NOUL_SHAPE = 'noul criteria must be an object describing "true" and "false"';
-const SCORE_SHAPE = "score criteria must be an array of descriptions, lowest level first";
-
-function questionFault(name: string, q: Json | undefined, lim: DecisionLimits): string | undefined {
-  if (name === "") return "a question needs a name";
+function questionFault(name: string, q: Json | undefined, lim: DecisionLimits, t: WorkflowMessages): string | undefined {
+  const say = t.decisionFaults;
+  if (name === "") return say.needsName;
   // Go decodes a question into {type, instructions string; criteria raw}: any
   // other shape fails the decode of the whole definition.
-  if (!isObj(q)) return "must be an object of type, instructions and criteria";
-  if (q.type !== undefined && typeof q.type !== "string") return "`type` must be a string";
-  if (q.instructions !== undefined && typeof q.instructions !== "string") return "`instructions` must be a string";
+  if (!isObj(q)) return say.notObject;
+  if (q.type !== undefined && typeof q.type !== "string") return say.typeNotString;
+  if (q.instructions !== undefined && typeof q.instructions !== "string") return say.instructionsNotString;
   const type = typeof q.type === "string" ? q.type : "";
-  if (!(typeof q.instructions === "string" && q.instructions.trim())) return "instructions are required";
+  if (!(typeof q.instructions === "string" && q.instructions.trim())) return say.needsInstructions;
   const criteria = q.criteria;
   const absent = criteria === undefined || criteria === null;
-  const options = (n: number, what: string) => {
+  const options = (n: number, count: typeof say.optionCount) => {
     if (n >= lim.minOptions && (!lim.maxOptions || n <= lim.maxOptions)) return undefined;
-    const takes = lim.maxOptions ? `${lim.minOptions} to ${lim.maxOptions}` : `at least ${lim.minOptions}`;
-    return `${n} ${what}; a ${type} takes ${takes}`;
+    return count(n, type, lim.minOptions, lim.maxOptions ?? 0);
   };
   switch (type) {
     case "choice": {
-      if (absent || !isObj(criteria)) return CHOICE_SHAPE;
+      if (absent || !isObj(criteria)) return say.choiceShape;
       for (const [key, v] of Object.entries(criteria)) {
-        if (key === "" || !(typeof v === "string" || v === null)) return CHOICE_SHAPE;
+        if (key === "" || !(typeof v === "string" || v === null)) return say.choiceShape;
       }
-      return options(Object.keys(criteria).length, "options");
+      return options(Object.keys(criteria).length, say.optionCount);
     }
     case "noul": {
       if (absent) return undefined;
-      if (!isObj(criteria)) return NOUL_SHAPE;
+      if (!isObj(criteria)) return say.noulShape;
       for (const [key, v] of Object.entries(criteria)) {
-        if ((key !== "true" && key !== "false") || typeof v !== "string") return NOUL_SHAPE;
+        if ((key !== "true" && key !== "false") || typeof v !== "string") return say.noulShape;
       }
       return undefined;
     }
     case "score": {
-      if (absent || !Array.isArray(criteria)) return SCORE_SHAPE;
-      if (criteria.some((v) => typeof v !== "string")) return SCORE_SHAPE;
-      return options(criteria.length, "levels");
+      if (absent || !Array.isArray(criteria)) return say.scoreShape;
+      if (criteria.some((v) => typeof v !== "string")) return say.scoreShape;
+      return options(criteria.length, say.levelCount);
     }
     default:
-      return `type ${JSON.stringify(type)} is not one of choice, noul, score`;
+      return say.unknownType(JSON.stringify(type));
   }
 }
 
 /** Everything wrong with a set of questions, in name order, the set's own
  *  fault first. Empty when the set is well formed. */
-export function questionFaults(questions: Json | undefined, lim: DecisionLimits = ANY_MODEL): QuestionFault[] {
+export function questionFaults(questions: Json | undefined, lim: DecisionLimits = ANY_MODEL, t: WorkflowMessages = en): QuestionFault[] {
+  const say = t.decisionFaults;
   if (questions !== undefined && questions !== null && !isObj(questions)) {
-    return [{ message: "`questions` must be an object of name to question" }];
+    return [{ message: say.notMap }];
   }
   const set = isObj(questions) ? questions : {};
   const names = Object.keys(set).sort();
-  if (!names.length) return [{ message: "at least one question is required" }];
+  if (!names.length) return [{ message: say.noQuestions }];
   const out: QuestionFault[] = [];
   if (lim.maxQuestions && names.length > lim.maxQuestions) {
-    out.push({ message: `${names.length} questions; one call takes at most ${lim.maxQuestions}` });
+    out.push({ message: say.tooMany(names.length, lim.maxQuestions) });
   }
   for (const name of names) {
-    const message = questionFault(name, set[name], lim);
+    const message = questionFault(name, set[name], lim, t);
     if (message) out.push({ question: name, message });
   }
   return out;
@@ -328,20 +326,21 @@ export function hasDecisionTool(agent: JsonObject): boolean {
 /** What is wrong with an agent's `decision` block, in words. `listed` is the
  *  runtime's decision model names; undefined (not loaded) checks only what
  *  the block says about itself. */
-export function decisionBlockFaults(agent: JsonObject, listed?: readonly string[]): string[] {
+export function decisionBlockFaults(agent: JsonObject, listed?: readonly string[], t: WorkflowMessages = en): string[] {
+  const say = t.decisionFaults;
   const block = agent.decision;
   if (block === undefined) return [];
-  if (typeof block !== "object" || block === null || Array.isArray(block)) return ["decision must be an object with default and models"];
+  if (typeof block !== "object" || block === null || Array.isArray(block)) return [say.blockShape];
   const b = block as JsonObject;
   const models = names(b.models);
   const def = typeof b.default === "string" ? b.default : "";
   const out: string[] = [];
-  if (def && models.length && !models.includes(def)) out.push(`the default model ${JSON.stringify(def)} is not among the models this agent may ask`);
+  if (def && models.length && !models.includes(def)) out.push(say.defaultNotAllowed(JSON.stringify(def)));
   if (listed) {
     for (const n of new Set([...(def ? [def] : []), ...models])) {
-      if (!listed.includes(n)) out.push(`${JSON.stringify(n)} is not a decision model this runtime lists`);
+      if (!listed.includes(n)) out.push(say.notListed(JSON.stringify(n)));
     }
   }
-  if (!hasDecisionTool(agent)) out.push(`the block has no effect: ${DECISION_TOOL} is not among this agent's tools`);
+  if (!hasDecisionTool(agent)) out.push(say.noTool(DECISION_TOOL));
   return out;
 }

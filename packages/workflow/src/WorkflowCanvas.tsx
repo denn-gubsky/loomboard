@@ -476,25 +476,25 @@ function WorkflowCanvasInner({
         Record<string, JsonObject>
       >,
       onAdd: (kind: LocalKind, name: string) => {
-        const why = model ? localNameError(model, kind, name) : t.canvas.noTeamLoaded;
+        const why = model ? localNameError(model, kind, name, t) : t.canvas.noTeamLoaded;
         if (!why) setModel((m) => (m ? addLocal(m, kind, name) : m));
         return why;
       },
       onSet: (kind: LocalKind, name: string, body: JsonObject) => setModel((m) => (m ? setLocal(m, kind, name, body) : m)),
       onRemove: (kind: LocalKind, name: string) => setModel((m) => (m ? removeLocal(m, kind, name) : m)),
       onRename: (kind: LocalKind, from: string, to: string) => {
-        const why = model ? localNameError(model, kind, to) : t.canvas.noTeamLoaded;
+        const why = model ? localNameError(model, kind, to, t) : t.canvas.noTeamLoaded;
         if (!why) setModel((m) => (m ? renameLocal(m, kind, from, to) : m));
         return why;
       },
       focus: ownFocus,
       decisionModels,
     }),
-    [model, ownFocus, decisionModels],
+    [model, ownFocus, decisionModels, t],
   );
   const teamOwn = useMemo(
-    () => (model ? teamOwnEntries(model, doc.name ?? teamName ?? "", agentNames) : []),
-    [model, agentNames, teamName],
+    () => (model ? teamOwnEntries(model, doc.name ?? teamName ?? "", agentNames, t) : []),
+    [model, agentNames, teamName, t],
   );
   const unsaved = doc.unsaved;
   const canRun = !readonly && !!dataLayer.runTeamDetached && canStart(session);
@@ -695,10 +695,7 @@ function WorkflowCanvasInner({
       if (model) {
         const w = planDataWire(model, c, variableNodes(model), bindingNodes(model));
         if (w && losesHandoff(model, w)) {
-          setStatus(
-            `"${w.state}" now has its own input, so it no longer receives the previous state's output ` +
-              "(a loomcycle limit, gap G17). Add what it needs to its input template.",
-          );
+          setStatus(t.canvas.ownInputNow(w.state));
         }
       }
       setModel((m) => {
@@ -744,7 +741,7 @@ function WorkflowCanvasInner({
         };
       });
     },
-    [editable, channels, model],
+    [editable, channels, model, t],
   );
 
   // A routed option renamed in the questions editor: the transition waiting
@@ -1197,7 +1194,7 @@ function WorkflowCanvasInner({
         // Nothing in flight: it ended on its own before the cancel arrived,
         // and this surface did not see how.
         dispatchSession({ t: "ended", status: "unknown" });
-        setStatus(`${runId} had already ended; nothing was stopped.`);
+        setStatus(t.canvas.alreadyEnded(runId));
       }
     } catch (e) {
       setError(t.canvas.stopFailed(msg(e)));
@@ -1366,7 +1363,7 @@ function WorkflowCanvasInner({
           </button>
         )}
 
-        <label className="lb-wf-toggle" title="Show or hide the transitions between states — the walk's order. Hiding them changes nothing in the definition.">
+        <label className="lb-wf-toggle" title={t.canvas.transitionsTitle}>
           <input
             type="checkbox"
             checked={showTransitions}
@@ -1460,8 +1457,7 @@ function WorkflowCanvasInner({
 
       {jsonDraft.error && (
         <div className="lb-wf-json-banner" role="alert">
-          The JSON has an error at line {jsonDraft.error.position.line}, column {jsonDraft.error.position.column}:{" "}
-          {jsonDraft.error.message}. The canvas shows the last valid version, and Save is off until the JSON is fixed.
+          {t.canvas.jsonBroken(jsonDraft.error.position.line, jsonDraft.error.position.column, jsonDraft.error.message)}
         </div>
       )}
 

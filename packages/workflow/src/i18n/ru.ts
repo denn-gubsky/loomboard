@@ -208,6 +208,7 @@ export const ru: WorkflowMessages = {
     Hooks: { name: "Хуки", hint: "Контроль запусков, которые начинает этот узел. Это содержимое: их изменение создаёт новую ветку команды." },
   },
   inspector: {
+    selectNode: "Выберите узел, чтобы изменить его.",
     walkHooks: "Хуки обхода",
     walkHooksHint:
       "Обход сам является запуском и только завершается, поэтому для него срабатывает лишь {event} — чтобы сообщить, как он закончился. Хуки запусков, которые он начинает, задаются на тех узлах.",
@@ -289,6 +290,10 @@ export const ru: WorkflowMessages = {
     toRemove: "Чтобы удалить его, уберите заполнитель из этих промптов.",
   },
   node: {
+    noAgentShort: "нет агента",
+    runBy: (state) => `запускает ${state}`,
+    walkHere: "обход здесь",
+    now: (node) => `сейчас – ${node}`,
     kinds: {
       agent: "агент",
       parallel: "параллельно",
@@ -340,6 +345,7 @@ export const ru: WorkflowMessages = {
       all: (held) => `Выпустить все ${held}`,
     },
     binding: {
+      kinds: { document: "документ", memory: "память" },
       directive: "агенту велено прочитать его (весь документ)",
       inlined: "вставлен в промпт",
       memoryEntry: "запись памяти, вставлена",
@@ -360,6 +366,7 @@ export const ru: WorkflowMessages = {
       unset: "не задана — разворачивается в пустоту",
     },
     channel: {
+      notGranted: (sides) => `ACL команды не даёт права ${sides}`,
       kind: "канал",
       notWired: "пока не подключён",
       notWiredTitle:
@@ -372,6 +379,12 @@ export const ru: WorkflowMessages = {
     },
   },
   canvas: {
+    ownInputNow: (state) =>
+      `У «${state}» теперь есть собственный вход, поэтому он больше не получает вывод предыдущего состояния (ограничение loomcycle, пробел G17). Добавьте всё нужное в его шаблон входа.`,
+    alreadyEnded: (runId) => `${runId} уже завершился; останавливать было нечего.`,
+    transitionsTitle: "Показать или скрыть переходы между состояниями — порядок обхода. Скрытие ничего не меняет в определении.",
+    jsonBroken: (line, column, message) =>
+      `Ошибка в JSON, строка ${line}, столбец ${column}: ${message}. Холст показывает последнюю допустимую версию, а сохранение отключено, пока JSON не исправлен.`,
     noWalk: "Обход не выполняется.",
     cannotStop: "Этот хост не умеет останавливать обход. Дождитесь его завершения или остановите его в среде выполнения.",
     status: {
@@ -516,6 +529,8 @@ export const ru: WorkflowMessages = {
     "one-agent": { label: "Один агент", hint: "агент, затем конец" },
   },
   teamFile: {
+    readFailed: (name, error) => `Не удалось прочитать ${name}: ${error}`,
+    alreadyDeclared: (name) => `команда уже объявляет ${name}`,
     nameNeeded: "у команды должно быть имя",
     nameShape: "имя — один сегмент из A-Z a-z 0-9 _ -, не длиннее 64 символов",
     nameTaken: (name) => `команда с именем ${name} уже существует`,
@@ -579,6 +594,21 @@ export const ru: WorkflowMessages = {
     grantsOf: (key) => `Права на каналы (${key})`,
   },
   ownEditor: {
+    facts: {
+      tier: (tier) => `уровень ${tier}`,
+      defaultModel: "модель по умолчанию",
+      tools: (names) => `инструменты: ${names}`,
+      noTools: "без инструментов",
+      skills: (names) => `навыки: ${names}`,
+      runsAs: (path) => `работает как ${path}`,
+      shadows: (name) =>
+        `Есть и глобальный агент с именем «${name}». Внутри обходов этой команды вызов «${name}» инструментом Agent — из любого агента обхода — запускает этого.`,
+      needs: (names) => `нужны: ${names}`,
+      scope: (scope) => `область ${scope}`,
+      held: "удерживается",
+      auth: (kind) => `аутентификация ${kind}`,
+      webhookOpen: "Открыт, только пока выполняется обход этой команды, и только на экземпляре, который его выполняет; иначе 404.",
+    },
     hint: "Объявлены в этой команде и больше нигде. Граф называет их {ref}; имя без префикса — всегда глобальная запись. Изменения сохраняются вместе с командой.",
     hints: {
       agents: "Запускается состоянием как ./name; работает как <team>/name.",
@@ -648,6 +678,8 @@ export const ru: WorkflowMessages = {
     payloadInvalid: "пока недопустимый JSON — сохраняется последняя допустимая нагрузка",
   },
   questions: {
+    optionsHint: "Варианты — модель выбирает один. Описание необязательно.",
+    levelsHint: "Уровни, начиная с низшего. Ответ — позиция на этой шкале.",
     label: "Вопросы решения",
     title: "Вопросы",
     hint: "О чём спрашивают модель решений: {about}. Она отвечает на каждый вероятностями, без текста.",
@@ -684,6 +716,14 @@ export const ru: WorkflowMessages = {
     addQuestion: "Добавить вопрос",
   },
   lab: {
+    sample: {
+      instructions: "Какая команда должна заняться этим обращением?",
+      billing: "счета, возвраты, списания",
+      support: "ошибки, сбои, проблемы со входом",
+      ticket: "Счёт за март списали дважды, и я хочу вернуть деньги.",
+    },
+    scoreScale: (top) => `по шкале от 0 до ${top}`,
+    scoreNearest: (label) => `ближе всего: ${label}`,
     hint: "Опробуйте вопросы на модели решений. Каждый «Спросить» — настоящий вызов, оплачиваемый вами и учитываемый в вашем бюджете токенов. Здесь ничего не сохраняется.",
     model: "Модель",
     decisionModel: "Модель решений",
@@ -765,6 +805,7 @@ export const ru: WorkflowMessages = {
     failed: (error) => `Решение не принято: ${error}`,
   },
   runs: {
+    chunkRef: (id) => `фрагмент ${id}`,
     title: "Запуски",
     none: "Этот узел ещё не начал ни одного запуска в этом обходе.",
     visit: (n) => `посещение ${n}`,
@@ -896,6 +937,8 @@ export const ru: WorkflowMessages = {
     wrap: "Перенос",
     wrapTitle: "Переносить длинные строки, например системный промпт агента, по ширине вида.",
     parse: {
+      trailingCommaObject: "запятая перед } в JSON недопустима",
+      trailingCommaArray: "запятая перед ] в JSON недопустима",
       end: "конец текста",
       badEscape: "недопустимая escape-последовательность в строке",
       controlChar: "управляющий символ (например, перевод строки) внутри строки нужно экранировать",
@@ -910,5 +953,30 @@ export const ru: WorkflowMessages = {
       notObject: "определение команды должно быть JSON-объектом, начинающимся с {",
       trailing: (found) => `неожиданное ${found} после конца определения`,
     },
+  },
+  values: {
+    tooLong: (bytes, max) => `значение занимает ${bytes} ${n3(bytes, "байт", "байта", "байт")}, это больше максимума ${max}`,
+    placeholder: "значение содержит {{ или }} — переменная не может нести заполнитель промпта",
+    secret: "значение называет пространство имён учётных данных — переменные по построению не секретны",
+  },
+  decisionFaults: {
+    choiceShape: "criteria у choice — объект, сопоставляющий каждому варианту описание или null",
+    noulShape: 'criteria у noul — объект с описаниями "true" и "false"',
+    scoreShape: "criteria у score — массив описаний, начиная с низшего уровня",
+    needsName: "у вопроса должно быть имя",
+    notObject: "должен быть объектом из type, instructions и criteria",
+    typeNotString: "`type` должен быть строкой",
+    instructionsNotString: "`instructions` должны быть строкой",
+    needsInstructions: "нужны инструкции",
+    optionCount: (n, type, min, max) => `вариантов: ${n}; для ${type} нужно ${max ? `от ${min} до ${max}` : `не меньше ${min}`}`,
+    levelCount: (n, type, min, max) => `уровней: ${n}; для ${type} нужно ${max ? `от ${min} до ${max}` : `не меньше ${min}`}`,
+    unknownType: (type) => `тип ${type} — не choice, noul или score`,
+    notMap: "`questions` должен быть объектом: имя → вопрос",
+    noQuestions: "нужен хотя бы один вопрос",
+    tooMany: (n, max) => `вопросов: ${n}; один вызов принимает не больше ${max}`,
+    blockShape: "decision должен быть объектом с default и models",
+    defaultNotAllowed: (name) => `модель по умолчанию ${name} не входит в модели, которые этот агент может спрашивать`,
+    notListed: (name) => `${name} нет среди моделей решений этой среды выполнения`,
+    noTool: (tool) => `блок не действует: ${tool} нет среди инструментов этого агента`,
   },
 };

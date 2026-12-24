@@ -157,7 +157,7 @@ export function parseDefinition(text: string, t: WorkflowMessages = en): ParseRe
       if (text[i] === ",") {
         i++;
         ws();
-        if (text[i] === "}") fail("a trailing comma before } is not allowed in JSON");
+        if (text[i] === "}") fail(pm.trailingCommaObject);
         continue;
       }
       if (text[i] === "}") return i++, out;
@@ -176,7 +176,7 @@ export function parseDefinition(text: string, t: WorkflowMessages = en): ParseRe
       if (text[i] === ",") {
         i++;
         ws();
-        if (text[i] === "]") fail("a trailing comma before ] is not allowed in JSON");
+        if (text[i] === "]") fail(pm.trailingCommaArray);
         continue;
       }
       if (text[i] === "]") return i++, out;

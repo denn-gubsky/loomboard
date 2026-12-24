@@ -17,13 +17,14 @@
 import { CHANNEL_LAYOUT_PREFIX, handlerOf, patchHandler, storedDerivedPosition, type CanvasModel, type JsonObject } from "./model";
 import { LOCAL_REF_PREFIX, localKind, localNames, type LocalKind } from "./teamLocal";
 import type { Finding } from "./validate";
+import { en, type WorkflowMessages } from "../i18n/en";
 
 const NAME_RE = /^[a-zA-Z0-9_-]{1,64}$/;
 
 /** Why `name` cannot be added as a `kind`, or undefined. */
-export function localNameError(model: CanvasModel, kind: LocalKind, name: string): string | undefined {
-  if (!NAME_RE.test(name)) return "a name is one segment of A-Z a-z 0-9 _ -, at most 64 characters";
-  if (localNames(model, kind).includes(name)) return `the team already declares ${JSON.stringify(name)}`;
+export function localNameError(model: CanvasModel, kind: LocalKind, name: string, t: WorkflowMessages = en): string | undefined {
+  if (!NAME_RE.test(name)) return t.teamFile.nameShape;
+  if (localNames(model, kind).includes(name)) return t.teamFile.alreadyDeclared(JSON.stringify(name));
   return undefined;
 }
 
