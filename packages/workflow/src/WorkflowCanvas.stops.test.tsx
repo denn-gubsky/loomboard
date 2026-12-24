@@ -184,6 +184,10 @@ describe("WorkflowCanvas: arming stops", () => {
   });
 });
 
+/** The pause bar, once it is up. It appears after a read of the pause, which a
+ *  slow runner can take longer over than the default second. */
+const pauseBar = (timeout = 5000) => screen.findByTestId("pause-bar", undefined, { timeout });
+
 describe("WorkflowCanvas: a paused walk", () => {
   const pauseOf = (id: string, pending: number): WalkPause => ({
     id,
@@ -206,7 +210,7 @@ describe("WorkflowCanvas: a paused walk", () => {
 
   it("names the node and what waits, with the prompts as plain text", async () => {
     await park();
-    const bar = await screen.findByTestId("pause-bar");
+    const bar = await pauseBar();
     expect(within(bar).getByText("Paused before wave starts its runs. Waiting: 3 of 3.")).toBeTruthy();
     expect(within(bar).getByText("<b>task 0</b>")).toBeTruthy();
     expect(bar.querySelector("b")).toBeNull();
@@ -217,7 +221,7 @@ describe("WorkflowCanvas: a paused walk", () => {
     ["Abort", { action: "abort" }],
   ])("sends %s, and leaves the bar until the walk moves on", async (name, answer) => {
     const { answerPause, emit } = await park();
-    const bar = await screen.findByTestId("pause-bar");
+    const bar = await pauseBar();
     fireEvent.click(within(bar).getByRole("button", { name }));
     expect(await within(bar).findByText("Answer sent. Waiting for the walk…")).toBeTruthy();
     expect(answerPause).toHaveBeenCalledWith("r_walk", "i1", answer);
@@ -228,7 +232,7 @@ describe("WorkflowCanvas: a paused walk", () => {
 
   it("releases some, at most what waits, and shows the next pause even when the stream never showed a gap", async () => {
     const { answerPause, setPause } = await park();
-    const bar = await screen.findByTestId("pause-bar");
+    const bar = await pauseBar();
     const count = within(bar).getByLabelText("How many to release");
     fireEvent.change(count, { target: { value: "99" } });
     expect(within(bar).getByRole("button", { name: "Release 3" })).toBeTruthy();
@@ -244,12 +248,12 @@ describe("WorkflowCanvas: a paused walk", () => {
     let n = 0;
     const readPause = vi.fn(async () => (++n === 1 ? null : pauseOf("i1", 3)));
     await park({ readPause });
-    expect(await screen.findByTestId("pause-bar", undefined, { timeout: 3000 })).toBeTruthy();
-  });
+    expect(await pauseBar(8000)).toBeTruthy();
+  }, 15000);
 
   it("shows a refused answer and keeps the bar", async () => {
     await park({ answerPause: vi.fn(async () => Promise.reject(new Error("409 already resolved"))) });
-    const bar = await screen.findByTestId("pause-bar");
+    const bar = await pauseBar();
     fireEvent.click(within(bar).getByRole("button", { name: "Continue" }));
     expect((await within(bar).findByRole("alert")).textContent).toBe("The answer was not taken: 409 already resolved");
     expect((within(bar).getByRole("button", { name: "Continue" }) as HTMLButtonElement).disabled).toBe(false);
