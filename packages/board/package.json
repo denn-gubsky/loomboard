@@ -1,6 +1,6 @@
 {
   "name": "@loomboard/board",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "type": "module",
   "description": "Presentational React Kanban board — fixed columns, host-decided moves by drag or keyboard, and cards the host fills in.",
   "license": "Apache-2.0",
