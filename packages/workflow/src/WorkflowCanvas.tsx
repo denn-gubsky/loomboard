@@ -18,6 +18,8 @@ import { InputDialog } from "./InputDialog";
 import { walkProgress, type WalkProgress } from "./lib/progress";
 import { useRunLines } from "./useRunLines";
 import { useStops } from "./useStops";
+import { useRunUsage } from "./useRunUsage";
+import { useTraceOpen, WalkTracePanel } from "./WalkTracePanel";
 import { useWalkPause } from "./useWalkPause";
 import { PauseBar } from "./PauseBar";
 import { armablePhases, isArmed, pruneArmed, type BreakPhase } from "./lib/breakpoints";
@@ -235,12 +237,21 @@ function WorkflowCanvasInner({
   const [view, setView] = useState<"canvas" | "json" | "split">("canvas");
   // The graph's space changes with the view: fit it again, or a graph fitted
   // to the whole width stays where it was, half out of sight (or tiny).
+  // The run trace under it takes from its height, so the same goes for that.
+  const [traceOpen, toggleTrace] = useTraceOpen();
+  // Its first runs count too: they are what gives an open trace its height.
+  const trace = !walk ? "none" : !traceOpen ? "closed" : walk.members.size ? "lanes" : "empty";
+  const usage = useRunUsage(dataLayer, walk, traceOpen && view !== "json");
   const { fitView } = useReactFlow();
   useEffect(() => {
     if (view === "json") return;
-    const id = requestAnimationFrame(() => void fitView());
+    // On the second frame: the graph learns its new size (a ResizeObserver)
+    // only after the first one's callbacks, and would be fitted to the old.
+    let id = requestAnimationFrame(() => {
+      id = requestAnimationFrame(() => void fitView());
+    });
     return () => cancelAnimationFrame(id);
-  }, [view, fitView]);
+  }, [view, trace, fitView]);
   // The runtime's check of the draft (RFC DX phase 5). It is about one
   // draft: `key` is that draft's content, and an edit makes the answer stale,
   // so it is no longer shown.
@@ -411,6 +422,16 @@ function WorkflowCanvasInner({
   // Run mode's right column: the selected state's conversation, or Details.
   const [sideTab, setSideTab] = useState<"chat" | "details">("chat");
   useEffect(() => setSideTab("chat"), [selectedId]);
+  // The run picked in the trace, opened in that column. An object per click,
+  // so a second click opens a row closed since; dropped with the selection.
+  const [focusRun, setFocusRun] = useState<{ state: string; runId: string }>();
+  useEffect(() => setFocusRun((f) => (f?.state === selectedId ? f : undefined)), [selectedId]);
+  const onTraceSelect = useCallback((state: string, runId: string) => {
+    // A run that names no state has no node to select.
+    if (!state) return;
+    setFocusRun({ state, runId });
+    setSelectedId(state);
+  }, []);
   // What Start does, when the team begins with an Input node.
   const plan = useMemo(() => (model ? startPlan(model) : undefined), [model]);
   // The team's declared variables, offered in the Start dialog. Start runs the
@@ -1456,6 +1477,7 @@ function WorkflowCanvasInner({
         )}
 
         {view !== "json" && (
+        <div className="lb-wf-graph-column">
         <div className={`lb-wf-graph${editable ? "" : " is-locked"}`}>
           <ReactFlow
             nodes={flowNodes}
@@ -1500,6 +1522,17 @@ function WorkflowCanvasInner({
             />
           </ReactFlow>
         </div>
+        {walk && (
+          <WalkTracePanel
+            view={walk}
+            open={traceOpen}
+            onToggle={toggleTrace}
+            selectedState={selectedId ?? undefined}
+            onSelect={onTraceSelect}
+            usage={usage}
+          />
+        )}
+        </div>
         )}
 
         {view !== "canvas" && (
@@ -1532,6 +1565,7 @@ function WorkflowCanvasInner({
             rows={withDescendants(walk, rowsForState(walk, selected.id))}
             renderRunChat={renderRunChat}
             onDetails={() => setSideTab("details")}
+            focusRun={focusRun}
             reviewRun={dataLayer.reviewRun}
           />
         ) : !readonly && (
@@ -1570,6 +1604,7 @@ function WorkflowCanvasInner({
                     readRun={dataLayer.readRun}
                     readRunPrompt={dataLayer.readRunPrompt}
                     childrenOf={(runId) => childRows(walk, runId)}
+                    focusRun={focusRun}
                     reviewRun={dataLayer.reviewRun}
                     noRuns={selected.kind === "decision" ? <DecisionWalkNote visits={decisionsOf(decided, selected.id)} taken={decisionWent(selected.id)} /> : undefined}
                   />

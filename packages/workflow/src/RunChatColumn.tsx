@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { isTerminal, rowPhase, visitNumbers, type WalkRunRow } from "./lib/runs";
 import { ReviewBar } from "./ReviewBar";
 import type { ReviewVerdict, RunChatTarget } from "./types";
@@ -21,11 +21,16 @@ export interface RunChatColumnProps {
    *  list: the runtime stores a run's answer when it completes, so for a HELD
    *  run this conversation is where the answer can be read. */
   reviewRun?: (runId: string, verdict: ReviewVerdict) => Promise<void>;
+  /** A run picked elsewhere: its conversation is shown. */
+  focusRun?: { runId: string };
 }
 
-export function RunChatColumn({ state, rows, renderRunChat, onDetails, reviewRun }: RunChatColumnProps) {
+export function RunChatColumn({ state, rows, renderRunChat, onDetails, reviewRun, focusRun }: RunChatColumnProps) {
   const { t } = useWorkflowI18n();
-  const [picked, setPicked] = useState<string>();
+  const [picked, setPicked] = useState(focusRun?.runId);
+  useEffect(() => {
+    if (focusRun) setPicked(focusRun.runId);
+  }, [focusRun]);
   // A sub-agent is in the picker, and is never what the column opens on:
   // the default is one of the state's own runs.
   const ids = new Set(rows.map((r) => r.runId));
