@@ -52,6 +52,11 @@ export function useChat(
   conversation: Conversation | null,
   onChange: (patch: Partial<Conversation>) => void,
   t: ChatMessages = en,
+  /** False: ask the runtime, with every message to a live run, for no
+   *  suggested next message (RFC IS): a paid model call nobody would see.
+   *  Not said when a run starts: there it is a per-run setting, and a token or
+   *  agent locked to its own settings refuses the whole run over one. */
+  suggestions = true,
 ): UseChat {
   // Read where a message is written, so a language change needs no new callbacks.
   const messages = useRef(t);
@@ -199,6 +204,9 @@ export function useChat(
       const ready = attachments.filter((a) => a.status === "ready");
       if (!trimmed && ready.length === 0) return;
 
+      // Read before the user's message clears it. Files make it another message.
+      const suggestionUsed = ready.length === 0 && trimmed === state.suggestion?.text;
+
       const sent: SentAttachment[] = ready.map((a) => ({
         name: a.name,
         kind: a.kind,
@@ -246,7 +254,10 @@ export function useChat(
         if (!configMoved && asInput && liveRef.current && runIdRef.current) {
           try {
             const runId = runIdRef.current;
-            await client.sendRunInput(runId, await inputFor(runId));
+            await client.sendRunInput(runId, await inputFor(runId), {
+              ...(suggestionUsed && { suggestionUsed }),
+              ...(!suggestions && { skipSuggestion: true }),
+            });
             return;
           } catch (e) {
             if (isAbortError(e)) return;
@@ -289,6 +300,7 @@ export function useChat(
               ? {
                   input: (runId) => inputFor(runId, ac.signal),
                   ...(configMoved && { overrides: toRunOverrides(convo.config) }),
+                  ...(!suggestions && { skipSuggestion: true }),
                 }
               : null,
           );
@@ -313,7 +325,7 @@ export function useChat(
         }
       }
     },
-    [conversation, client, onChange, consume, beginTurnTiming],
+    [conversation, client, onChange, consume, beginTurnTiming, state.suggestion, suggestions],
   );
 
   const cancel = useCallback(async () => {

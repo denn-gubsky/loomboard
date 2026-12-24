@@ -32,6 +32,7 @@ import SurfacesArea from "./components/SurfacesArea";
 import MyAccess from "./components/MyAccess";
 import AppClients from "./components/AppClients";
 import { appVoice } from "./lib/voice";
+import { useSuggestions } from "./state/suggestions";
 import { AppLocaleProvider, useAppI18n } from "./i18n";
 
 // The linked-document panel beside the chat: its width is the reader's own,
@@ -78,6 +79,7 @@ function ChatArea({ onOpenInDocuments }: { onOpenInDocuments?: (t: DocTarget) =>
   const { t, locale } = useAppI18n();
   const { conversations, active, update, select } = useConversations();
   const { setStatus, recap, showAllAgents } = useActiveChat();
+  const suggestions = useSuggestions();
   // Agents the user has run before — suggestions for the picker's free-text
   // fallback when the agent library can't be listed (a user token).
   const knownAgents = useMemo(
@@ -161,6 +163,7 @@ function ChatArea({ onOpenInDocuments }: { onOpenInDocuments?: (t: DocTarget) =>
       <div className="chat-split-pane__chat">
         <Chat
           voice={appVoice}
+          suggestions={suggestions}
           locale={locale}
           // Remount per conversation: a fresh useChat per chat tears the previous
           // run down cleanly. Without this the one reused instance leaks the prior

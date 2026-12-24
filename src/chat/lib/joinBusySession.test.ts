@@ -79,6 +79,12 @@ describe("continueOrJoin", () => {
     expect(calls.sendRunInput).toHaveBeenCalledWith("r-live", "hi", { signal: undefined, overrides: { effort: "low" } });
   });
 
+  it("asks the joined run for no suggested message when the chat shows none", async () => {
+    const { client, calls } = fakeClient();
+    await collect(continueOrJoin(client, start, { input: async () => "hi", skipSuggestion: true }));
+    expect(calls.sendRunInput).toHaveBeenCalledWith("r-live", "hi", { signal: undefined, skipSuggestion: true });
+  });
+
   it("keeps the refusal for a turn that cannot go as input, or a session with no run to find", async () => {
     const a = fakeClient();
     await expect(collect(continueOrJoin(a.client, start, null))).rejects.toBeInstanceOf(SessionBusyError);

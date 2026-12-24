@@ -6,6 +6,7 @@ import type { RunTile } from "../../lib/runStates";
 import type { AgentIdentity } from "../../lib/agentIdentity";
 import PendingQuestionBar from "./PendingQuestionBar";
 import { appVoice } from "../../lib/voice";
+import { useSuggestions } from "../../state/suggestions";
 import { useAppI18n } from "../../i18n";
 
 // The enlarge view: a modal that mounts the full <Chat> for the run (history +
@@ -35,6 +36,7 @@ export default function AgentChatOverlay({
   onClose,
 }: AgentChatOverlayProps) {
   const { t, locale } = useAppI18n();
+  const suggestions = useSuggestions();
   const { Icon } = identity;
 
   // A local, controlled conversation built from the run — portfolio runs aren't
@@ -90,6 +92,7 @@ export default function AgentChatOverlay({
           <Chat
             locale={locale}
             voice={appVoice}
+            suggestions={suggestions}
             connection={connection}
             conversation={conv}
             onConversationChange={onConversationChange}

@@ -113,6 +113,10 @@ export interface ChatState {
   pendingInterrupt: InterruptionInfo | null;
   /** True when the run has parked at end_turn (interactive, ready for input). */
   awaitingInput: boolean;
+  /** What the runtime expects the user to type next (loomcycle RFC IS), while
+   *  the run is parked. Shown, never sent by itself; any later event makes it
+   *  stale. A new object per suggestion, so the same words can be told apart. */
+  suggestion: { text: string } | null;
   /** The provider/model actually serving the run, from usage events. This is the
    *  truth a config override is checked against — it reflects any fallback. */
   servingModel: string | null;
@@ -126,6 +130,7 @@ export const initialChatState: ChatState = {
   metrics: emptyMetrics,
   pendingInterrupt: null,
   awaitingInput: false,
+  suggestion: null,
   servingModel: null,
   servingProvider: null,
   runId: null,
@@ -487,6 +492,7 @@ export function chatReducer(state: ChatState, action: ChatAction, t: ChatMessage
         ...state,
         pendingInterrupt: null,
         awaitingInput: true,
+        suggestion: null,
         messages: [
           ...stopUnfinishedCalls(closeOpen(state.messages)),
           {
@@ -523,6 +529,7 @@ export function chatReducer(state: ChatState, action: ChatAction, t: ChatMessage
       return {
         ...state,
         awaitingInput: false,
+        suggestion: null,
         messages: pushUser(state.messages, action.text, action.attachments),
       };
     case "thinkingDuration":
@@ -531,8 +538,19 @@ export function chatReducer(state: ChatState, action: ChatAction, t: ChatMessage
         messages: stampThinkingDuration(state.messages, action.ms),
       };
     case "event":
-      return applyEvent(state, action.event, t);
+      return applyEvent(foldSuggestion(state, action.event), action.event, t);
   }
+}
+
+/** Keep, replace or drop the suggested next message for `ev`. Any event but an
+ *  admission report makes a shown one stale, as in the SDK's own session. One
+ *  that arrives after the user already answered is dropped: a re-attached
+ *  stream relays it from a poll, which can lose that race. */
+function foldSuggestion(state: ChatState, ev: ChatEvent): ChatState {
+  if (ev.type === "queued" || ev.type === "admitted") return state;
+  const text = ev.type === "prompt_suggestion" && state.awaitingInput ? ev.prompt_suggestion?.text : undefined;
+  if (text) return { ...state, suggestion: { text } };
+  return state.suggestion ? { ...state, suggestion: null } : state;
 }
 
 function applyEvent(state: ChatState, ev: ChatEvent, t: ChatMessages): ChatState {

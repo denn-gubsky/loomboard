@@ -3,6 +3,7 @@ import type { LoomcycleClient } from "@loomcycle/client";
 import type { RunChatTarget } from "@loomboard/workflow";
 import { Chat, type ChatConversation, type Connection } from "../../chat";
 import { appVoice } from "../../lib/voice";
+import { useSuggestions } from "../../state/suggestions";
 import { useAppI18n } from "../../i18n";
 
 // The canvas's Run-mode chat for ONE member run of a team walk: its full
@@ -32,6 +33,7 @@ export function RunChatPane({
   target: RunChatTarget;
 }) {
   const { t, locale } = useAppI18n();
+  const suggestions = useSuggestions();
   const [conv, setConv] = useState<ChatConversation>();
   const [error, setError] = useState<string>();
 
@@ -71,7 +73,7 @@ export function RunChatPane({
       {error && <p className="run-chat-pane__error">{t.canvas.runOpenFailed(error)}</p>}
       {conv && (
         <div className="run-chat-pane__chat">
-          <Chat locale={locale} connection={connection} conversation={conv} onConversationChange={onConversationChange} voice={appVoice} />
+          <Chat locale={locale} connection={connection} conversation={conv} onConversationChange={onConversationChange} voice={appVoice} suggestions={suggestions} />
         </div>
       )}
     </div>

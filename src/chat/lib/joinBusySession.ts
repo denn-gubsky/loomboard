@@ -27,6 +27,8 @@ export interface JoinTurn {
   input: (runId: string) => Promise<string | RunInputContent[]>;
   /** Re-asserted on that run, since this tab did not start it. */
   overrides?: RunOverrideOptions;
+  /** Ask that run for no suggested next message at its next park (RFC IS). */
+  skipSuggestion?: boolean;
 }
 
 type JoinClient = Pick<
@@ -69,7 +71,11 @@ export async function* continueOrJoin(
   const runId = latestRunOf(transcript.events);
   if (!runId) throw busy;
   const overrides = turn.overrides && Object.keys(turn.overrides).length > 0 ? turn.overrides : undefined;
-  await client.sendRunInput(runId, await turn.input(runId), { signal, ...(overrides && { overrides }) });
+  await client.sendRunInput(runId, await turn.input(runId), {
+    signal,
+    ...(overrides && { overrides }),
+    ...(turn.skipSuggestion && { skipSuggestion: true }),
+  });
   // Names the joined run to the reducer, the way a started run's first frame does.
   yield { type: "agent", run_id: runId, session_id: sessionId } as AgentEvent;
   yield* client.streamRunByID(runId, { fromSeq: lastSeqForRun(transcript.events, runId), signal });
