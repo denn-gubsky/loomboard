@@ -698,9 +698,58 @@
 .loomboard-workflow .lb-wf-phase--ended {
   color: var(--lb-wf-fg);
 }
+/* A dot before the status: still while editing, beating while a walk runs. */
+.loomboard-workflow .lb-wf-phase {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.loomboard-workflow .lb-wf-phase__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.loomboard-workflow .lb-wf-phase--idle .lb-wf-phase__dot {
+  display: none;
+}
+.loomboard-workflow .lb-wf-phase--running .lb-wf-phase__dot {
+  animation: lb-wf-phase-beat 1.4s ease-in-out infinite;
+}
+@keyframes lb-wf-phase-beat {
+  50% {
+    opacity: 0.25;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .loomboard-workflow .lb-wf-phase--running .lb-wf-phase__dot {
+    animation: none;
+  }
+}
+/* What the walk is doing, beside its status. Tabular so the time does not
+ * shift the toolbar as it ticks. */
+.loomboard-workflow .lb-wf-run-fact {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.loomboard-workflow .lb-wf-run-fact--now {
+  max-width: 24ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--lb-wf-muted);
+}
+/* The id is for copying, not reading: its start is shown, a click takes it
+ * whole, and the title holds it. */
 .loomboard-workflow .lb-wf-walk-id {
+  max-width: 14ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 11px;
   color: var(--lb-wf-muted);
+  user-select: all;
 }
 /* A read-only graph should LOOK read-only, or the first failed drag is the
  * only feedback that the mode changed. */

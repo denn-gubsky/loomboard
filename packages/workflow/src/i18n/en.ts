@@ -30,6 +30,7 @@ export const en = {
   groups: {} as Record<string, GroupText>,
   inspector: {
     selectNode: "Select a node to edit it.",
+    selectNodeRun: "Select a node to see its runs.",
     walkHooks: "Walk hooks",
     /** {event}: run_end, as code. */
     walkHooksHint:
