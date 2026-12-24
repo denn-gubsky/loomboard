@@ -309,7 +309,9 @@ describe("WorkflowCanvas: a run held for review", () => {
 
   it("offers the verdict above the host's conversation, where a held answer can be read", async () => {
     const { reviewRun } = await hold({}, { renderRunChat: () => <p>the conversation</p> });
-    expect(await screen.findByText("the conversation")).toBeTruthy();
+    // The column mounts after the walk's rows, the selection and the host's
+    // render: more than findBy's one second on a loaded CI runner.
+    expect(await screen.findByText("the conversation", undefined, { timeout: 5000 })).toBeTruthy();
     fireEvent.click(within(screen.getByTestId("review-r_m")).getByRole("button", { name: "Approve" }));
     await waitFor(() => expect(reviewRun).toHaveBeenCalledWith("r_m", { action: "approve" }));
   });

@@ -26,11 +26,16 @@ export interface RunsPanelProps {
   childrenOf?: (runId: string) => WalkRunRow[];
   /** Rule on a held run. Absent: a held run is only shown. */
   reviewRun?: (runId: string, verdict: ReviewVerdict) => Promise<void>;
+  /** A run picked elsewhere: its row is opened. A new object opens it again. */
+  focusRun?: { runId: string };
 }
 
-export function RunsPanel({ rows, readRun, readRunPrompt, noRuns, childrenOf, reviewRun }: RunsPanelProps) {
+export function RunsPanel({ rows, readRun, readRunPrompt, noRuns, childrenOf, reviewRun, focusRun }: RunsPanelProps) {
   const { t } = useWorkflowI18n();
   const [open, setOpen] = useState<string | null>(null);
+  useEffect(() => {
+    if (focusRun) setOpen(focusRun.runId);
+  }, [focusRun]);
   const visits = visitNumbers(rows);
   const revisited = new Set(visits.values()).size > 1;
   if (!rows.length) {

@@ -3,7 +3,8 @@
  * Every rule is scoped under .loomboard-workflow (elements: lb-wf-*), matching
  * @loomcycle/def-fields' .loomcycle-def-fields / lc-df-* stance. A host with
  * its own palette must not have to fight ours, and two components on one page
- * must not collide.
+ * must not collide. The run trace (lb-wf-trace*) is scoped under itself: a
+ * host may draw it outside a canvas.
  *
  * @xyflow/react's own stylesheet is imported here rather than left to the
  * consumer: the canvas is unusable without it (no pan, no zoom, no edge
@@ -15,7 +16,10 @@
    all live under .loomcycle-def-fields — without this it comes out unstyled. */
 @import "@loomcycle/def-fields/styles.css";
 
-.loomboard-workflow {
+/* A trace takes the colours of the canvas around it; only one without a canvas
+ * sets them itself. */
+.loomboard-workflow,
+.lb-wf-trace:where(:not(.loomboard-workflow *)) {
   --lb-wf-bg: #ffffff;
   --lb-wf-fg: #1a1a1a;
   --lb-wf-muted: #6b7280;
@@ -27,7 +31,8 @@
   --lb-wf-conditional: #d97706;
   --lb-wf-error-bg: #fef2f2;
   --lb-wf-info-bg: #f0f9ff;
-
+}
+.loomboard-workflow {
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -42,7 +47,9 @@
  * the host owns the theme, and guessing would put a dark canvas inside a light
  * console. */
 .loomboard-workflow[data-theme="dark"],
-[data-theme="dark"] .loomboard-workflow:not([data-theme="light"]) {
+[data-theme="dark"] .loomboard-workflow:not([data-theme="light"]),
+.lb-wf-trace[data-theme="dark"]:where(:not(.loomboard-workflow *)),
+[data-theme="dark"] .lb-wf-trace:not([data-theme="light"]):where(:not(.loomboard-workflow *)) {
   --lb-wf-bg: #0f1115;
   --lb-wf-fg: #e5e7eb;
   --lb-wf-muted: #9ca3af;
@@ -110,9 +117,18 @@
   flex: 1;
   min-height: 0;
 }
+/* The graph, and the run trace under it. */
+.loomboard-workflow .lb-wf-graph-column {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
 .loomboard-workflow .lb-wf-graph {
   flex: 1;
   min-width: 0;
+  min-height: 0;
 }
 .loomboard-workflow .lb-wf-inspector {
   width: 320px;
@@ -1528,3 +1544,201 @@
   background: var(--lb-wf-accent);
 }
 
+/* ---- the run trace: when each run of a walk worked ---- */
+.loomboard-workflow .lb-wf-trace-panel {
+  flex: none;
+  border-top: 1px solid var(--lb-wf-border);
+  background: var(--lb-wf-surface);
+}
+.loomboard-workflow .lb-wf-trace-panel__toggle {
+  display: block;
+  width: 100%;
+  padding: 4px 10px;
+  border: none;
+  background: none;
+  color: var(--lb-wf-muted);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+.loomboard-workflow .lb-wf-trace-panel__toggle:hover {
+  color: var(--lb-wf-fg);
+}
+.loomboard-workflow .lb-wf-trace-panel .lb-wf-trace {
+  padding: 0 10px 8px;
+}
+.lb-wf-trace {
+  color: var(--lb-wf-fg);
+  font: 12px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+.lb-wf-trace__summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin-bottom: 4px;
+  color: var(--lb-wf-muted);
+}
+.lb-wf-trace__status {
+  color: var(--lb-wf-fg);
+}
+.lb-wf-trace__status--held,
+.lb-wf-trace__status--waiting {
+  color: var(--lb-wf-conditional);
+}
+.lb-wf-trace__status--failed,
+.lb-wf-trace__status--rejected,
+.lb-wf-trace__status--cancelled {
+  color: var(--lb-wf-pushback);
+}
+.lb-wf-trace__empty {
+  margin: 0;
+  color: var(--lb-wf-muted);
+}
+/* Capped, so a team of many states leaves the graph its room. The axis is
+ * inside, so a scrollbar narrows it together with the lanes. */
+.lb-wf-trace__lanes {
+  max-height: 150px;
+  overflow-y: auto;
+}
+.lb-wf-trace__axis,
+.lb-wf-trace__lane {
+  display: grid;
+  grid-template-columns: minmax(0, 120px) minmax(0, 1fr);
+  column-gap: 8px;
+}
+.lb-wf-trace__axis {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--lb-wf-surface);
+}
+.lb-wf-trace__axis .lb-wf-trace__track {
+  grid-column: 2;
+  height: 16px;
+}
+.lb-wf-trace__tick {
+  position: absolute;
+  padding-left: 3px;
+  border-left: 1px solid var(--lb-wf-border);
+  color: var(--lb-wf-muted);
+  font-size: 10px;
+  white-space: nowrap;
+}
+.lb-wf-trace__lane {
+  padding: 2px 0;
+  border-top: 1px solid color-mix(in srgb, var(--lb-wf-border) 50%, transparent);
+}
+.lb-wf-trace__lane.is-selected {
+  background: color-mix(in srgb, var(--lb-wf-accent) 12%, transparent);
+  box-shadow: inset 2px 0 0 var(--lb-wf-accent);
+}
+.lb-wf-trace__lane.is-selected .lb-wf-trace__label {
+  font-weight: 600;
+}
+.lb-wf-trace__label {
+  padding-left: 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lb-wf-trace__track {
+  position: relative;
+  height: calc(var(--lb-wf-trace-lines, 1) * 16px);
+}
+.lb-wf-trace__bar {
+  --lb-wf-trace-colour: var(--lb-wf-accent);
+  position: absolute;
+  top: calc(var(--lb-wf-trace-line) * 16px + 2px);
+  /* A bar is never too thin to hit, nor pushed out at the right edge by it. */
+  left: min(var(--lb-wf-trace-at), 100% - 6px);
+  width: var(--lb-wf-trace-long);
+  min-width: 6px;
+  height: 12px;
+  box-sizing: border-box;
+  padding: 0;
+  border: 1px solid var(--lb-wf-trace-colour);
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--lb-wf-trace-colour) 65%, transparent);
+  overflow: hidden;
+  cursor: pointer;
+}
+.lb-wf-trace__bar:hover {
+  background-color: var(--lb-wf-trace-colour);
+}
+.lb-wf-trace__bar:focus-visible,
+.lb-wf-trace__chip:focus-visible {
+  outline: 2px solid var(--lb-wf-fg);
+  outline-offset: 1px;
+}
+.lb-wf-trace__bar--completed {
+  --lb-wf-trace-colour: var(--lb-wf-success);
+}
+.lb-wf-trace__bar--failed,
+.lb-wf-trace__bar--rejected,
+.lb-wf-trace__bar--cancelled {
+  --lb-wf-trace-colour: var(--lb-wf-pushback);
+}
+/* Not working, told by more than colour: striped waits for a verdict, hollow
+ * and dashed waits for anything else. */
+.lb-wf-trace__bar--held {
+  --lb-wf-trace-colour: var(--lb-wf-conditional);
+  background: repeating-linear-gradient(
+    135deg,
+    var(--lb-wf-trace-colour) 0 3px,
+    transparent 3px 6px
+  );
+}
+.lb-wf-trace__bar--waiting {
+  border-style: dashed;
+  background: transparent;
+}
+.lb-wf-trace__bar--held:hover,
+.lb-wf-trace__bar--waiting:hover {
+  background-color: color-mix(in srgb, var(--lb-wf-trace-colour) 30%, transparent);
+}
+.lb-wf-trace__bar.is-moving::after {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 4px;
+  background: var(--lb-wf-fg);
+  content: "";
+  animation: lb-wf-trace-edge 1.6s ease-in-out infinite;
+}
+@keyframes lb-wf-trace-edge {
+  0%,
+  100% {
+    opacity: 0.15;
+  }
+  50% {
+    opacity: 0.7;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lb-wf-trace__bar.is-moving::after {
+    animation: none;
+    opacity: 0.5;
+  }
+}
+.lb-wf-trace__untimed {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 1px 0;
+}
+.lb-wf-trace__chip {
+  padding: 0 6px;
+  border: 1px dashed var(--lb-wf-border);
+  border-radius: 999px;
+  background: none;
+  color: var(--lb-wf-muted);
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
+}
+.lb-wf-trace--compact .lb-wf-trace__lane {
+  grid-template-columns: minmax(0, 72px) minmax(0, 1fr);
+}
+.lb-wf-trace--compact .lb-wf-trace__lanes {
+  max-height: 96px;
+}
