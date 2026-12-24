@@ -1,22 +1,24 @@
 name: Publish
 
-# Publishes @loomboard/chat (repo root), @loomboard/app (cli/) and
-# @loomboard/workflow (packages/workflow/) to npm.
+# Publishes @loomboard/chat (repo root), @loomboard/app (cli/),
+# @loomboard/workflow (packages/workflow/) and @loomboard/board
+# (packages/board/) to npm.
 #
 # Trigger: push a version tag, or run manually from the Actions tab.
 #   v<version>            publishes @loomboard/chat and @loomboard/app
 #   workflow-v<version>   publishes @loomboard/workflow, and nothing else
-#   manual run            publishes all three
-# The canvas package has its own tag because a `v*` tag also starts release.yml
-# (desktop installers, the extension zip, a GitHub release), which a release of
-# the canvas alone must not.
+#   board-v<version>      publishes @loomboard/board, and nothing else
+#   manual run            publishes all four
+# The canvas and board packages have their own tags because a `v*` tag also
+# starts release.yml (desktop installers, the extension zip, a GitHub release),
+# which a release of one of them alone must not.
 #
 # Each package is published at the version in its own package.json and SKIPPED
 # if that version is already on npm — so a shared tag can release both, re-runs
 # are safe, and the packages may diverge in version. `prepack` rebuilds each package's artifacts at publish time; the gate
 # below fails fast so we never publish a red build.
 #
-# Auth is npm trusted publishing (OIDC), with no token. Each of the three packages
+# Auth is npm trusted publishing (OIDC), with no token. Each of the four packages
 # names this repo and this workflow file as its trusted publisher on npmjs.com
 # (package → Settings → Trusted publisher → GitHub Actions: denn-gubsky /
 # loomboard / publish.yml, no environment, with "npm publish" ticked under
@@ -28,7 +30,7 @@ name: Publish
 
 on:
   push:
-    tags: ["v*", "workflow-v*"]
+    tags: ["v*", "workflow-v*", "board-v*"]
   workflow_dispatch:
 
 permissions:
@@ -66,6 +68,14 @@ jobs:
                 exit 1
               fi
               echo "· tag $REF matches workflow=$wf"; exit 0 ;;
+            board-v[0-9]*.[0-9]*.[0-9]*)
+              tag="${REF#board-v}"
+              board=$(node -p "require('./packages/board/package.json').version")
+              if [ "$tag" != "$board" ]; then
+                echo "::error::Tag $REF ($tag) does not match @loomboard/board ($board). Bump packages/board/package.json before tagging."
+                exit 1
+              fi
+              echo "· tag $REF matches board=$board"; exit 0 ;;
             v[0-9]*.[0-9]*.[0-9]*) tag="${REF#v}" ;;
             *) echo "· $REF is not a vX.Y.Z tag — skipping check"; exit 0 ;;
           esac
@@ -79,7 +89,7 @@ jobs:
 
       # Gate: don't publish anything if the build or tests are red. Build every
       # package up front so we never publish one and then fail on another. The
-      # canvas package has its own tsconfig and tests (see ci.yml).
+      # canvas and board packages have their own tsconfigs and tests (see ci.yml).
       - run: npm run typecheck
       - run: npm test
       - run: npm run build:lib
@@ -87,6 +97,9 @@ jobs:
       - run: npm -w @loomboard/workflow run typecheck
       - run: npm -w @loomboard/workflow run test
       - run: npm -w @loomboard/workflow run build:lib
+      - run: npm -w @loomboard/board run typecheck
+      - run: npm -w @loomboard/board run test
+      - run: npm -w @loomboard/board run build:lib
 
       # Trusted publishing needs npm 11.5.1 or later; Node 22 ships npm 10.
       # Runs only when every gate above passed, which the publish steps check.
@@ -97,15 +110,20 @@ jobs:
       # shows every package's state (the job still fails) — but never after a
       # failed gate: npm11 only succeeds when every gate did.
       - name: Publish @loomboard/chat
-        if: ${{ !cancelled() && steps.npm11.outcome == 'success' && (github.event_name == 'workflow_dispatch' || !startsWith(github.ref_name, 'workflow-v')) }}
+        if: ${{ !cancelled() && steps.npm11.outcome == 'success' && (github.event_name == 'workflow_dispatch' || (!startsWith(github.ref_name, 'workflow-v') && !startsWith(github.ref_name, 'board-v'))) }}
         run: "$GITHUB_WORKSPACE/.github/scripts/npm-publish.sh"
 
       - name: Publish @loomboard/app
-        if: ${{ !cancelled() && steps.npm11.outcome == 'success' && (github.event_name == 'workflow_dispatch' || !startsWith(github.ref_name, 'workflow-v')) }}
+        if: ${{ !cancelled() && steps.npm11.outcome == 'success' && (github.event_name == 'workflow_dispatch' || (!startsWith(github.ref_name, 'workflow-v') && !startsWith(github.ref_name, 'board-v'))) }}
         working-directory: cli
         run: "$GITHUB_WORKSPACE/.github/scripts/npm-publish.sh"
 
       - name: Publish @loomboard/workflow
         if: ${{ !cancelled() && steps.npm11.outcome == 'success' && (github.event_name == 'workflow_dispatch' || startsWith(github.ref_name, 'workflow-v')) }}
         working-directory: packages/workflow
+        run: "$GITHUB_WORKSPACE/.github/scripts/npm-publish.sh"
+
+      - name: Publish @loomboard/board
+        if: ${{ !cancelled() && steps.npm11.outcome == 'success' && (github.event_name == 'workflow_dispatch' || startsWith(github.ref_name, 'board-v')) }}
+        working-directory: packages/board
         run: "$GITHUB_WORKSPACE/.github/scripts/npm-publish.sh"

@@ -253,6 +253,42 @@
   color: var(--lb-wf-conditional);
   font-weight: 600;
 }
+/* A node's stops. Faint until armed: every Starter and agent offers them, and
+ * only the armed ones are worth seeing from across the graph. */
+.loomboard-workflow .lb-wf-node__stops {
+  display: flex;
+  gap: 4px;
+  margin-top: 6px;
+}
+.loomboard-workflow .lb-wf-stop {
+  padding: 0 6px;
+  border: 1px solid var(--lb-wf-border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--lb-wf-muted);
+  font: inherit;
+  font-size: 10px;
+  line-height: 16px;
+  cursor: pointer;
+}
+.loomboard-workflow .lb-wf-stop:hover:not(:disabled),
+.loomboard-workflow .lb-wf-stop:focus-visible {
+  border-color: var(--lb-wf-conditional);
+  color: var(--lb-wf-fg);
+}
+.loomboard-workflow .lb-wf-stop[aria-pressed="true"] {
+  border-color: var(--lb-wf-conditional);
+  background: color-mix(in srgb, var(--lb-wf-conditional) 22%, transparent);
+  color: var(--lb-wf-fg);
+  font-weight: 600;
+}
+.loomboard-workflow .lb-wf-stop:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.loomboard-workflow .lb-wf-badge--stops {
+  color: var(--lb-wf-conditional);
+}
 .loomboard-workflow .lb-wf-node__findings {
   margin-top: 6px;
 }
@@ -644,6 +680,56 @@
 }
 .loomboard-workflow .lb-wf-publish__issues li + li {
   margin-top: 4px;
+}
+
+/* ---- a paused walk, and a held run ---- */
+.loomboard-workflow .lb-wf-pause {
+  flex: none;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--lb-wf-border);
+  border-left: 3px solid var(--lb-wf-conditional);
+  background: var(--lb-wf-surface);
+}
+.loomboard-workflow .lb-wf-pause__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.loomboard-workflow .lb-wf-pause__count {
+  width: 60px;
+}
+.loomboard-workflow .lb-wf-pause__note {
+  margin-top: 4px;
+  color: var(--lb-wf-muted);
+  font-size: 11px;
+}
+/* Bounded: a wide wave's prompts must not push the graph off the screen. */
+.loomboard-workflow .lb-wf-pause__prompts {
+  max-height: 240px;
+  margin-top: 6px;
+  overflow: auto;
+}
+.loomboard-workflow .lb-wf-pause__prompts > summary {
+  cursor: pointer;
+}
+.loomboard-workflow .lb-wf-pause__prompts ul {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.loomboard-workflow .lb-wf-review {
+  padding: 6px 8px 8px;
+}
+.loomboard-workflow .lb-wf-review__feedback {
+  box-sizing: border-box;
+  resize: vertical;
+}
+.loomboard-workflow .lb-wf-review__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
 }
 
 /* ---- the node palette (RFC CZ C12) ---- */

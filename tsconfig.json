@@ -15,7 +15,9 @@
     "baseUrl": ".",
     "paths": {
       "@loomboard/workflow": ["packages/workflow/src/index.ts"],
-      "@loomboard/workflow/styles.css": ["packages/workflow/src/styles.css"]
+      "@loomboard/workflow/styles.css": ["packages/workflow/src/styles.css"],
+      "@loomboard/board": ["packages/board/src/index.ts"],
+      "@loomboard/board/styles.css": ["packages/board/src/styles.css"]
     },
 
     "strict": true,

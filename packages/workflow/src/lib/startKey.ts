@@ -8,7 +8,7 @@
 // So every start carries an idempotency key, and a RETRY of the same start
 // carries the same one: the runtime then answers with the walk it already
 // started instead of starting another. "The same start" is the same version
-// with the same input and variables; change any of them and it is a new
+// with the same input, variables and stops; change any of them and it is a new
 // start, with a new key. The runtime does not compare request bodies, so
 // reusing a key across different inputs would hand back the wrong walk.
 //
@@ -16,14 +16,14 @@
 
 export interface StartAttempt {
   key: string;
-  /** What was started: the version, the input and the variables. */
+  /** What was started: the version, the input, the variables and the stops. */
   print: string;
 }
 
 /** A stable description of what a start starts. */
-export function startPrint(target: { defId?: string; input?: string; vars?: Record<string, string> }): string {
+export function startPrint(target: { defId?: string; input?: string; vars?: Record<string, string>; breakpoints?: string[] }): string {
   const vars = Object.entries(target.vars ?? {}).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-  return JSON.stringify([target.defId ?? "", target.input ?? "", vars]);
+  return JSON.stringify([target.defId ?? "", target.input ?? "", vars, target.breakpoints ?? []]);
 }
 
 /** The attempt for this press of Start: the unfinished one when it is a retry

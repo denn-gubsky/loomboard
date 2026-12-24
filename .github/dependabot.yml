@@ -35,8 +35,8 @@
 version: 2
 
 updates:
-  # --- npm: the app with its workspace package, and the CLI ----------------
-  # The root lockfile covers packages/workflow too (an npm workspace). cli/
+  # --- npm: the app with its workspace packages, and the CLI ----------------
+  # The root lockfile covers packages/* too (npm workspaces). cli/
   # keeps its own lockfile, so it is a second directory of the same entry.
   - package-ecosystem: npm
     directories:

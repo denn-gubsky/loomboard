@@ -19,6 +19,7 @@
 
 import type { CanvasEdge, CanvasModel, CanvasNode } from "./model";
 import { handlerAgents, handlerChannels, handlerOf } from "./model";
+import type { BreakPhase } from "./breakpoints";
 import type { Finding } from "./validate";
 import type { ChannelNodeView } from "./channelNodes";
 import type { BindingNodeView } from "./bindings";
@@ -31,6 +32,16 @@ import { en, type WorkflowMessages } from "../i18n/en";
 /** Which relation an edge represents. `control` is a transition the operator
  *  drew; `data` is derived from channel wiring and is never draggable. */
 export type FlowEdgeKind = "control" | "data";
+
+/** A node's stop toggles, as its face draws them. */
+export interface NodeStops {
+  phases: readonly { phase: BreakPhase; armed: boolean }[];
+  /** While a change is on its way to the runtime. */
+  disabled: boolean;
+  /** Turning review off on a live walk also approves what is held now. */
+  live: boolean;
+  onToggle: (phase: BreakPhase) => void;
+}
 
 export interface FlowNodeData {
   node: CanvasNode;
@@ -68,6 +79,9 @@ export interface FlowNodeData {
   result?: ResultItem[];
   /** The entry Input node only, when a walk can be started: opens Start. */
   start?: () => void;
+  /** The stops this node can carry, when the host can arm them. A walk's
+   *  argument, so they are here and never in the model. */
+  stops?: NodeStops;
   /** Findings anchored to this state, worst level first. */
   findings: Finding[];
   [k: string]: unknown;

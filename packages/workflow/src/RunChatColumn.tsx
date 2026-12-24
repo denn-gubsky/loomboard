@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { isTerminal, rowPhase, visitNumbers, type WalkRunRow } from "./lib/runs";
-import type { RunChatTarget } from "./types";
+import { ReviewBar } from "./ReviewBar";
+import type { ReviewVerdict, RunChatTarget } from "./types";
 import { useWorkflowI18n } from "./i18n";
 
 // Run mode's right column for a state that ran: the conversation of one of
@@ -16,9 +17,13 @@ export interface RunChatColumnProps {
   rows: readonly WalkRunRow[];
   renderRunChat: (run: RunChatTarget) => ReactNode;
   onDetails: () => void;
+  /** Rule on the shown run while it is held. Here as well as in the runs
+   *  list: the runtime stores a run's answer when it completes, so for a HELD
+   *  run this conversation is where the answer can be read. */
+  reviewRun?: (runId: string, verdict: ReviewVerdict) => Promise<void>;
 }
 
-export function RunChatColumn({ state, rows, renderRunChat, onDetails }: RunChatColumnProps) {
+export function RunChatColumn({ state, rows, renderRunChat, onDetails, reviewRun }: RunChatColumnProps) {
   const { t } = useWorkflowI18n();
   const [picked, setPicked] = useState<string>();
   // A sub-agent is in the picker, and is never what the column opens on:
@@ -54,6 +59,7 @@ export function RunChatColumn({ state, rows, renderRunChat, onDetails }: RunChat
           {t.runs.details}
         </button>
       </header>
+      {reviewRun && rowPhase(run) === "held" && <ReviewBar key={run.runId} row={run} onVerdict={reviewRun} />}
       <div className="lb-wf-runchat__body">
         {/* Keyed by run, so switching runs opens that conversation afresh. */}
         <div key={run.runId} className="lb-wf-runchat__chat">

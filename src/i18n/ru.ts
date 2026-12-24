@@ -359,6 +359,7 @@ export const ru: AppMessages = {
     empty: "В этой среде выполнения пока нет команд. Создайте её через {newTeam} выше.",
     teamNotFound: (name) => `команда ${name} не найдена`,
     teamNoActive: (name) => `у команды ${name} нет активной версии`,
+    feedbackNeeded: "чтобы вернуть запуск, нужен отзыв",
     runLive: "Выполняется — агент прочтёт сообщение после текущего шага и ответит на него, прежде чем закончить.",
     runFinished: "Этот запуск завершён — сообщение начнёт новый ход в его сеансе, вне обхода.",
     runOpenFailed: (error) => `Не удалось открыть этот запуск: ${error}`,
@@ -375,6 +376,8 @@ export const ru: AppMessages = {
     miniTitle: (agent, needsInput) => `${agent} — ${needsInput ? "ждёт ответа" : "работает"} · открыть чат`,
     needsAnswerTitle: "Агенту нужен ваш ответ — открыть чат",
     needsAnswer: "нужен ответ",
+    boardLabel: "Доска процесса",
+    moveTo: "Переместить в",
     orchestrator: "Оркестратор",
     orchestratorTitle: "Открыть чат оркестратора команды, чтобы вести эту доску",
     prompt: {
