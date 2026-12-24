@@ -29,8 +29,9 @@ import { channelNodeId } from "./channelNodes";
 import { channelRefs } from "./channels";
 import { isDerivedLayoutKey, type CanvasModel, type XY } from "./model";
 
-/** Horizontal gap between layers, in px. Wide enough for a channel node. */
-export const COLUMN_WIDTH = 280;
+/** Horizontal step between layers, in px: a node at its widest (220, see
+ *  styles.css) and a gap a transition's route fits in. */
+export const COLUMN_WIDTH = 340;
 /** Vertical gap between siblings in a layer. */
 export const ROW_HEIGHT = 150;
 

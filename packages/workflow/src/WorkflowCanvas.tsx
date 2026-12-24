@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 import {
   Background,
   Controls,
@@ -48,6 +48,7 @@ import {
   toDataEdges,
   markTaken,
   toFlowEdges,
+  type FlowEdge,
   toFlowNodes,
   visibleEdges,
 } from "./lib/flow";
@@ -622,7 +623,7 @@ function WorkflowCanvasInner({
               ...toVariableEdges(variableViews),
             ],
             showTransitions,
-          )
+          ).map(withWholeStep)
         : [],
     [model, findings, channelViews, bindingViews, variableViews, agentViews, showTransitions, progress],
   );
@@ -1739,6 +1740,21 @@ function DecisionWalkNote({ visits, taken }: { visits: readonly WalkDecision[]; 
 /** A state's place in a running walk, for its node's colour. */
 function progressOf(p: WalkProgress | undefined, id: string): "active" | "passed" | undefined {
   return p?.active.has(id) ? "active" : p?.passed.has(id) ? "passed" : undefined;
+}
+
+/** A transition whose drawn label is shorter than its step says the whole
+ *  step when pointed at: a `<title>` inside the label's own text. */
+function withWholeStep(e: FlowEdge): Omit<FlowEdge, "label"> & { label: ReactNode } {
+  if (!e.label || !e.ariaLabel || e.label === e.ariaLabel) return e;
+  return {
+    ...e,
+    label: (
+      <>
+        {e.label}
+        <title>{e.ariaLabel}</title>
+      </>
+    ),
+  };
 }
 
 export function WorkflowCanvas(props: WorkflowCanvasProps) {
