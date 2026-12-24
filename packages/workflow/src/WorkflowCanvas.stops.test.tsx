@@ -168,7 +168,8 @@ describe("WorkflowCanvas: arming stops", () => {
     expect(await screen.findByText("The stops were not changed: 400 invalid_breakpoint")).toBeTruthy();
     expect(pressed(PAUSE)).toBe("true");
     expect(pressed(REVIEW_WRITE)).toBe("false");
-    expect(stop(REVIEW_WRITE).disabled).toBe(false);
+    // The error is shown a render before the toggles come back on.
+    await waitFor(() => expect(stop(REVIEW_WRITE).disabled).toBe(false));
   });
 
   it("clears every stop of a live walk with one call", async () => {
