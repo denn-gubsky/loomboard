@@ -47,6 +47,15 @@ function stubLayer(overrides: Partial<WorkflowDataLayer> = {}): WorkflowDataLaye
   };
 }
 
+/** Presses Run once it can be pressed. The button is drawn before the team is
+ *  loaded, disabled until then, so a press on its first appearance can land on
+ *  the disabled one and start nothing. */
+async function clickRun() {
+  const run = (await screen.findByRole("button", { name: "Run" })) as HTMLButtonElement;
+  await waitFor(() => expect(run.disabled).toBe(false));
+  fireEvent.click(run);
+}
+
 // Without `globals: true`, @testing-library/react registers no automatic
 // cleanup — every render would pile into the same document.body and the
 // second test onwards would match multiple nodes.
@@ -350,7 +359,7 @@ describe("WorkflowCanvas — the mode scaffold (RFC CZ P2 / C5)", () => {
     // on screen would show the difference.
     runTeamDetached.mockClear();
     render(<WorkflowCanvas dataLayer={layer()} teamName="sdlc" />);
-    fireEvent.click(await screen.findByRole("button", { name: "Run" }));
+    await clickRun();
     await waitFor(() => expect(runTeamDetached).toHaveBeenCalled());
     const arg = runTeamDetached.mock.calls[0][0];
     expect(arg.defId).toBe("def-1");
@@ -359,7 +368,7 @@ describe("WorkflowCanvas — the mode scaffold (RFC CZ P2 / C5)", () => {
 
   it("locks the graph for the life of the walk", async () => {
     render(<WorkflowCanvas dataLayer={layer()} teamName="sdlc" />);
-    fireEvent.click(await screen.findByRole("button", { name: "Run" }));
+    await clickRun();
     // The editing affordances go, because the walk pins one def_id and the
     // canvas must keep describing what is actually running.
     await waitFor(() => expect(screen.queryByLabelText("Node palette")).toBeNull());
@@ -370,7 +379,7 @@ describe("WorkflowCanvas — the mode scaffold (RFC CZ P2 / C5)", () => {
   it("offers Abort disabled, with a reason, when the host cannot cancel", async () => {
     // "Why can't I stop this" is the real question, so the button stays.
     render(<WorkflowCanvas dataLayer={layer()} teamName="sdlc" />);
-    fireEvent.click(await screen.findByRole("button", { name: "Run" }));
+    await clickRun();
     const abortBtn = await screen.findByRole("button", { name: "Abort" });
     expect((abortBtn as HTMLButtonElement).disabled).toBe(true);
     expect(abortBtn.getAttribute("data-tip")).toMatch(/no way to stop/i);
@@ -381,7 +390,7 @@ describe("WorkflowCanvas — the mode scaffold (RFC CZ P2 / C5)", () => {
     // detached start returned.
     const cancelWalk = vi.fn(async (_runId: string, _reason: string) => ({ stopped: true }));
     render(<WorkflowCanvas dataLayer={layer({ cancelWalk })} teamName="sdlc" />);
-    fireEvent.click(await screen.findByRole("button", { name: "Run" }));
+    await clickRun();
     fireEvent.click(await screen.findByRole("button", { name: "Abort" }));
     await waitFor(() => expect(cancelWalk).toHaveBeenCalled());
     expect(cancelWalk.mock.calls[0][0]).toBe("r_abc");
@@ -396,7 +405,7 @@ describe("WorkflowCanvas — the mode scaffold (RFC CZ P2 / C5)", () => {
       throw new Error("409 not_interactive");
     });
     render(<WorkflowCanvas dataLayer={layer({ cancelWalk })} teamName="sdlc" />);
-    fireEvent.click(await screen.findByRole("button", { name: "Run" }));
+    await clickRun();
     fireEvent.click(await screen.findByRole("button", { name: "Abort" }));
     expect(await screen.findByText(/still running: 409 not_interactive/)).toBeTruthy();
     expect(screen.getByText("Running")).toBeTruthy();
@@ -406,7 +415,7 @@ describe("WorkflowCanvas — the mode scaffold (RFC CZ P2 / C5)", () => {
   it("says so when the walk had already ended before the cancel arrived", async () => {
     const cancelWalk = vi.fn(async (_runId: string, _reason: string) => ({ stopped: false }));
     render(<WorkflowCanvas dataLayer={layer({ cancelWalk })} teamName="sdlc" />);
-    fireEvent.click(await screen.findByRole("button", { name: "Run" }));
+    await clickRun();
     fireEvent.click(await screen.findByRole("button", { name: "Abort" }));
     expect(await screen.findByText("Ended (outcome not reported)")).toBeTruthy();
     expect(screen.getByText(/nothing was stopped/)).toBeTruthy();
@@ -414,7 +423,7 @@ describe("WorkflowCanvas — the mode scaffold (RFC CZ P2 / C5)", () => {
 
   it("does not offer Back to Edit while the walk is live", async () => {
     render(<WorkflowCanvas dataLayer={layer()} teamName="sdlc" />);
-    fireEvent.click(await screen.findByRole("button", { name: "Run" }));
+    await clickRun();
     await screen.findByText("Running");
     expect(screen.queryByRole("button", { name: "Back to Edit" })).toBeNull();
   });
@@ -455,7 +464,7 @@ describe("WorkflowCanvas — the mode scaffold (RFC CZ P2 / C5)", () => {
         teamName="sdlc"
       />,
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Run" }));
+    await clickRun();
     expect(await screen.findByText(/cannot be monitored or stopped/i)).toBeTruthy();
     // And it stays in Edit — a failed start is not a run. The palette is the
     // Edit-only affordance now that "Add state" is gone.
@@ -565,7 +574,7 @@ describe("WorkflowCanvas — the live walk (RFC CZ M3)", () => {
   it("watches the walk it started, by run id", async () => {
     const h = harness();
     render(<WorkflowCanvas dataLayer={h.layer} teamName="sdlc" />);
-    fireEvent.click(await screen.findByRole("button", { name: "Run" }));
+    await clickRun();
     await waitFor(() => expect(h.watchWalk).toHaveBeenCalled());
     expect(h.watchWalk.mock.calls[0][0]).toBe("r_walk");
   });
@@ -573,7 +582,7 @@ describe("WorkflowCanvas — the live walk (RFC CZ M3)", () => {
   it("shows each state's live runs on its node", async () => {
     const h = harness();
     render(<WorkflowCanvas dataLayer={h.layer} teamName="sdlc" />);
-    fireEvent.click(await screen.findByRole("button", { name: "Run" }));
+    await clickRun();
     await waitFor(() => expect(h.watchWalk).toHaveBeenCalled());
     h.push([
       row({ runId: "r_walk" }),
@@ -588,7 +597,7 @@ describe("WorkflowCanvas — the live walk (RFC CZ M3)", () => {
     // "Running" — and Back to Edit unreachable — until a reload.
     const h = harness();
     render(<WorkflowCanvas dataLayer={h.layer} teamName="sdlc" />);
-    fireEvent.click(await screen.findByRole("button", { name: "Run" }));
+    await clickRun();
     await waitFor(() => expect(h.watchWalk).toHaveBeenCalled());
     h.push([row({ runId: "r_walk" })]);
     h.push([row({ runId: "r_walk", status: "completed", ts: "2026-10-01T10:05:00Z" })]);
@@ -601,7 +610,7 @@ describe("WorkflowCanvas — the live walk (RFC CZ M3)", () => {
     // so a failed walk read "Run failed" and "Running (…)" side by side.
     const h = harness();
     render(<WorkflowCanvas dataLayer={h.layer} teamName="sdlc" />);
-    fireEvent.click(await screen.findByRole("button", { name: "Run" }));
+    await clickRun();
     await waitFor(() => expect(h.watchWalk).toHaveBeenCalled());
     h.push([row({ runId: "r_walk", status: "failed", ts: "2026-10-01T10:05:00Z" })]);
     expect(await screen.findByText("Run failed")).toBeTruthy();
@@ -612,7 +621,7 @@ describe("WorkflowCanvas — the live walk (RFC CZ M3)", () => {
   it("parks the session while the walk waits at a breakpoint, and releases it", async () => {
     const h = harness();
     render(<WorkflowCanvas dataLayer={h.layer} teamName="sdlc" />);
-    fireEvent.click(await screen.findByRole("button", { name: "Run" }));
+    await clickRun();
     await waitFor(() => expect(h.watchWalk).toHaveBeenCalled());
     h.push([row({ runId: "r_walk", awaited: "interrupted", ts: "2026-10-01T10:01:00Z" })]);
     expect(await screen.findByText("Paused at a breakpoint")).toBeTruthy();
@@ -623,7 +632,7 @@ describe("WorkflowCanvas — the live walk (RFC CZ M3)", () => {
   it("stops watching when the operator goes back to Edit", async () => {
     const h = harness();
     render(<WorkflowCanvas dataLayer={h.layer} teamName="sdlc" />);
-    fireEvent.click(await screen.findByRole("button", { name: "Run" }));
+    await clickRun();
     await waitFor(() => expect(h.watchWalk).toHaveBeenCalled());
     h.push([row({ runId: "r_walk", status: "completed" })]);
     fireEvent.click(await screen.findByRole("button", { name: "Back to Edit" }));
@@ -674,7 +683,7 @@ describe("WorkflowCanvas — runs and output (RFC CZ M3b)", () => {
     const runTeamDetached = vi.fn(async () => ({ run_id: "r_walk", status: "running" }));
     const readRun = vi.fn(async (runId: string) => ({ runId, status: "completed", finalText: "research_chunk_7" }));
     render(<WorkflowCanvas dataLayer={base({ watchWalk, runTeamDetached, readRun })} teamName="sdlc" />);
-    fireEvent.click(await screen.findByRole("button", { name: "Run" }));
+    await clickRun();
     await waitFor(() => expect(watchWalk).toHaveBeenCalled());
     act(() =>
       push([
@@ -711,7 +720,7 @@ describe("WorkflowCanvas — runs and output (RFC CZ M3b)", () => {
     });
     const readRun = vi.fn(async (runId: string) => ({ runId, status: "completed", finalText, terminal: "done" }));
     render(<WorkflowCanvas dataLayer={base({ watchWalk, runTeamDetached, readRun })} teamName="sdlc" />);
-    fireEvent.click(await screen.findByRole("button", { name: "Run" }));
+    await clickRun();
     await waitFor(() => expect(watchWalk).toHaveBeenCalled());
     const walkRow = (status: string, ts: string): WalkRunRow => ({ runId: "r_walk", agentId: "w", agent: "team:sdlc", status, ts });
     act(() =>
@@ -742,7 +751,7 @@ describe("WorkflowCanvas — runs and output (RFC CZ M3b)", () => {
         teamName="sdlc"
       />,
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Run" }));
+    await clickRun();
     await waitFor(() => expect(watchWalk).toHaveBeenCalled());
     const walkRow = (status: string, ts: string): WalkRunRow => ({ runId: "r_walk", agentId: "w", agent: "team:sdlc", status, ts });
     act(() =>
@@ -788,7 +797,7 @@ describe("WorkflowCanvas — runs and output (RFC CZ M3b)", () => {
         renderRunChat={renderRunChat}
       />,
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Run" }));
+    await clickRun();
     await waitFor(() => expect(watchWalk).toHaveBeenCalled());
     const member = (status: string): WalkRunRow => ({
       runId: "m1",
@@ -840,7 +849,7 @@ describe("WorkflowCanvas — runs and output (RFC CZ M3b)", () => {
         onOpenDocument={onOpenDocument}
       />,
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Run" }));
+    await clickRun();
     await waitFor(() => expect(watchWalk).toHaveBeenCalled());
     act(() => push([{ runId: "r_walk", agentId: "w", agent: "team:sdlc", status: "completed", ts: "2026-10-01T10:03:00Z" }]));
     await screen.findByTestId("result-done");
@@ -871,7 +880,7 @@ describe("WorkflowCanvas — runs and output (RFC CZ M3b)", () => {
         onOpenDocument={vi.fn()}
       />,
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Run" }));
+    await clickRun();
     await waitFor(() => expect(watchWalk).toHaveBeenCalled());
     act(() => push([{ runId: "r_walk", agentId: "w", agent: "team:sdlc", status: "completed", ts: "2026-10-01T10:03:00Z" }]));
     await screen.findByTestId("result-done");
@@ -904,7 +913,7 @@ describe("WorkflowCanvas — runs and output (RFC CZ M3b)", () => {
         teamName="sdlc"
       />,
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Run" }));
+    await clickRun();
     await waitFor(() => expect(watchWalk).toHaveBeenCalled());
     act(() =>
       push([
@@ -926,7 +935,7 @@ describe("WorkflowCanvas — runs and output (RFC CZ M3b)", () => {
     });
     const runTeamDetached = vi.fn(async () => ({ run_id: "r_walk", status: "running" }));
     render(<WorkflowCanvas dataLayer={base({ watchWalk, runTeamDetached })} teamName="sdlc" />);
-    fireEvent.click(await screen.findByRole("button", { name: "Run" }));
+    await clickRun();
     await waitFor(() => expect(watchWalk).toHaveBeenCalled());
     act(() =>
       push([
