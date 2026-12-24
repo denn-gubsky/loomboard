@@ -114,6 +114,7 @@ import { rich } from "./i18n/rich";
 
 /** No decisions, as one stable value: a fresh [] would rebuild every node. */
 const NO_DECISIONS: readonly WalkDecision[] = [];
+const MINIMAP_SIZE = { width: 168, height: 116 };
 const NODE_TYPES = { state: StateNode, channel: ChannelNode, binding: BindingNode, agent: AgentNode, variable: VariableNode };
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -1499,6 +1500,9 @@ function WorkflowCanvasInner({
               pannable
               zoomable
               ariaLabel={t.canvas.overview}
+              // The size goes in as a prop: xyflow draws its svg to it. Set in
+              // CSS alone, the box shrank and the drawing ran out of its side.
+              style={MINIMAP_SIZE}
               // nodeClassName rather than nodeColor: the minimap's node fills
               // then live in styles.css alongside every other colour, so they
               // follow the theme instead of needing a palette hardcoded here
