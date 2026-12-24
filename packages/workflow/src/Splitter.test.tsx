@@ -61,7 +61,8 @@ describe("Splitter", () => {
     fireEvent.pointerMove(el, { clientX: 440, pointerId: 1 });
     expect(onChange).toHaveBeenLastCalledWith({ open: true, size: 380 });
     fireEvent.pointerMove(el, { clientX: 700, pointerId: 1 });
-    expect(onChange).toHaveBeenLastCalledWith({ open: false });
+    // Closed, with the size it was given before the drag: none here.
+    expect(onChange).toHaveBeenLastCalledWith({ open: false, size: undefined });
     // The drag ended with the panel: a further move does nothing.
     onChange.mockClear();
     fireEvent.pointerMove(el, { clientX: 300, pointerId: 1 });
@@ -99,5 +100,18 @@ describe("Splitter", () => {
     expect(el.getAttribute("aria-orientation")).toBe("horizontal");
     fireEvent.keyDown(el, { key: "ArrowUp" });
     expect(onChange).toHaveBeenLastCalledWith({ open: true, size: 336 });
+  });
+});
+
+describe("a drag that closes the panel", () => {
+  it("hands back the size the panel had before it", () => {
+    const onChange = vi.fn();
+    render(<Splitter axis="x" label="Resize" {...limits} size={() => 400} held={400} onChange={onChange} onReset={() => undefined} />);
+    const el = screen.getByRole("separator", { name: "Resize" });
+    fireEvent.pointerDown(el, { button: 0, clientX: 500, pointerId: 1 });
+    fireEvent.pointerMove(el, { clientX: 600, pointerId: 1 });
+    expect(onChange).toHaveBeenLastCalledWith({ open: true, size: 300 });
+    fireEvent.pointerMove(el, { clientX: 900, pointerId: 1 });
+    expect(onChange).toHaveBeenLastCalledWith({ open: false, size: 400 });
   });
 });

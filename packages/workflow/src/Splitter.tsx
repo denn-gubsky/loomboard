@@ -7,6 +7,9 @@ export interface SplitterProps extends PanelLimits {
   label: string;
   /** The panel's size now, measured when it has none of its own yet. */
   size: () => number;
+  /** The size the panel was given, if it was resized before. A drag that
+   *  closes the panel hands it back, so the panel opens as it was. */
+  held?: number | undefined;
   onChange: (next: PanelState) => void;
   /** Back to the panel's own size (a double click). */
   onReset: () => void;
@@ -17,14 +20,14 @@ const STEP = 16;
 /** The bar between the graph and a panel. Dragged, it resizes the panel, and
  *  closes it when pulled well under its minimum; arrows move it by a step,
  *  Home and End take it to its limits, Enter closes the panel. */
-export function Splitter({ axis, label, min, max, size, onChange, onReset }: SplitterProps) {
-  const drag = useRef<{ at: number; size: number } | null>(null);
+export function Splitter({ axis, label, min, max, size, held, onChange, onReset }: SplitterProps) {
+  const drag = useRef<{ at: number; size: number; held: number | undefined } | null>(null);
   const limits = { min, max };
   const point = (e: PointerEvent) => (axis === "x" ? e.clientX : e.clientY);
 
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
-    drag.current = { at: point(e), size: size() };
+    drag.current = { at: point(e), size: size(), held };
     e.currentTarget.setPointerCapture?.(e.pointerId);
     e.preventDefault();
   };
@@ -33,8 +36,10 @@ export function Splitter({ axis, label, min, max, size, onChange, onReset }: Spl
     if (!d) return;
     // The panel is after the bar, so moving the bar back makes it larger.
     const next = dragTo(d.size - (point(e) - d.at), limits);
-    onChange(next);
-    if (!next.open) drag.current = null;
+    if (next.open) return onChange(next);
+    // Closed by the drag: the sizes it passed on the way are not kept.
+    onChange({ open: false, size: d.held });
+    drag.current = null;
   };
   const end = () => {
     drag.current = null;

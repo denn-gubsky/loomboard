@@ -1125,6 +1125,22 @@ describe("WorkflowCanvas — variable nodes (RFC CZ Data nodes)", () => {
     expect(screen.queryByTestId("node-input-1")).toBeNull();
   });
 
+  it("closes a name form on Escape and on a press outside it, not on one inside", async () => {
+    render(<WorkflowCanvas dataLayer={layer(blog())} teamName="blog" />);
+    await screen.findByTestId("node-draft");
+    const open = () => fireEvent.click(screen.getByRole("button", { name: "Document" }));
+    open();
+    const input = await screen.findByLabelText("Document name");
+    fireEvent.pointerDown(input);
+    expect(screen.queryByLabelText("Document name")).toBeTruthy();
+    fireEvent.keyDown(input, { key: "Escape" });
+    expect(screen.queryByLabelText("Document name")).toBeNull();
+    open();
+    await screen.findByLabelText("Document name");
+    fireEvent.pointerDown(screen.getByTestId("node-draft"));
+    expect(screen.queryByLabelText("Document name")).toBeNull();
+  });
+
   it("places a Document by name as an unwired node — and refuses a name the runtime would not expand", async () => {
     render(<WorkflowCanvas dataLayer={layer(blog())} teamName="blog" />);
     await screen.findByTestId("node-draft");
