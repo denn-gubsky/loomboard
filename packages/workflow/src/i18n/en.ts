@@ -305,6 +305,13 @@ export const en = {
       noAnswer: "This walk has recorded no answer for this node.",
     },
   },
+  panels: {
+    bottom: "Bottom panel",
+    side: "Side panel",
+    resizeSide: "Resize the side panel",
+    resizeTrace: "Resize the run trace",
+    hint: "Show or hide it. Drag its edge to resize it; double-click the edge for its own size.",
+  },
   palette: {
     label: "Node palette",
     groups: { Sources: "Sources", Work: "Work", Data: "Data", End: "End" },

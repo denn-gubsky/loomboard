@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useState, type ReactNode, type Ref } from "react";
 import { RunTrace, type RunTraceProps } from "./RunTrace";
 import { useWorkflowI18n } from "./i18n";
 
@@ -37,16 +37,29 @@ export function useTraceOpen(): [boolean, () => void] {
 export interface WalkTracePanelProps extends Pick<RunTraceProps, "view" | "selectedState" | "onSelect" | "usage"> {
   open: boolean;
   onToggle: () => void;
+  /** The panel's height in px once it was resized; its content's height until then. */
+  height?: number;
+  /** The bar it is resized by, shown above it while it is open. */
+  splitter?: ReactNode;
+  panelRef?: Ref<HTMLDivElement>;
 }
 
-export function WalkTracePanel({ open, onToggle, ...trace }: WalkTracePanelProps) {
+export function WalkTracePanel({ open, onToggle, height, splitter, panelRef, ...trace }: WalkTracePanelProps) {
   const { t } = useWorkflowI18n();
   return (
-    <div className="lb-wf-trace-panel" data-testid="trace-panel">
-      <button type="button" className="lb-wf-trace-panel__toggle" aria-expanded={open} title={t.trace.toggleTitle} onClick={onToggle}>
-        <span aria-hidden="true">{open ? "▾" : "▸"}</span> {t.trace.title}
-      </button>
-      {open && <RunTrace {...trace} />}
-    </div>
+    <>
+      {open && splitter}
+      <div
+        className={`lb-wf-trace-panel${open ? " is-open" : ""}`}
+        data-testid="trace-panel"
+        ref={panelRef}
+        style={open && height !== undefined ? { height } : undefined}
+      >
+        <button type="button" className="lb-wf-trace-panel__toggle" aria-expanded={open} title={t.trace.toggleTitle} onClick={onToggle}>
+          <span aria-hidden="true">{open ? "▾" : "▸"}</span> {t.trace.title}
+        </button>
+        {open && <RunTrace {...trace} />}
+      </div>
+    </>
   );
 }

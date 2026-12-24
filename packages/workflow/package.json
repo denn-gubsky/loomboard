@@ -57,7 +57,8 @@
   "dependencies": {
     "@loomcycle/code-editor": "^0.2.0",
     "@loomcycle/i18n": "^0.1.0",
-    "@xyflow/react": "^13.1.0"
+    "@xyflow/react": "^13.1.0",
+    "lucide-react": "^1.62.0"
   },
   "devDependencies": {
     "@codemirror/language": "^6.13.1",
