@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
+import { isValidElement, useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 import {
   Background,
   Controls,
@@ -21,6 +21,27 @@ import { useStops } from "./useStops";
 import { useRunUsage } from "./useRunUsage";
 import { useTraceOpen, WalkTracePanel } from "./WalkTracePanel";
 import { RunHeader } from "./RunHeader";
+import { ToolButton } from "./ToolButton";
+import { Splitter } from "./Splitter";
+import { usePanel } from "./usePanel";
+import {
+  Braces,
+  CircleOff,
+  Columns2,
+  FlaskConical,
+  FolderOpen,
+  LayoutGrid,
+  Network,
+  PanelBottom,
+  PanelRight,
+  Pencil,
+  Play,
+  Save,
+  Send,
+  ShieldCheck,
+  Spline,
+  Square,
+} from "lucide-react";
 import { useWalkPause } from "./useWalkPause";
 import { PauseBar } from "./PauseBar";
 import { armablePhases, isArmed, pruneArmed, type BreakPhase } from "./lib/breakpoints";
@@ -115,6 +136,9 @@ import { rich } from "./i18n/rich";
 /** No decisions, as one stable value: a fresh [] would rebuild every node. */
 const NO_DECISIONS: readonly WalkDecision[] = [];
 const MINIMAP_SIZE = { width: 168, height: 116 };
+/** The side column, in px: its limits, and its own width for each content. */
+const SIDE_LIMITS = { min: 240, max: 760, side: 320, chat: 440 };
+const TRACE_LIMITS = { min: 72, max: 560 };
 const NODE_TYPES = { state: StateNode, channel: ChannelNode, binding: BindingNode, agent: AgentNode, variable: VariableNode };
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -241,6 +265,14 @@ function WorkflowCanvasInner({
   // to the whole width stays where it was, half out of sight (or tiny).
   // The run trace under it takes from its height, so the same goes for that.
   const [traceOpen, toggleTrace] = useTraceOpen();
+  // The panels beside and under the graph: their sizes, and whether the side
+  // one is open (the trace keeps its own switch, above). A conversation is
+  // wider than the Inspector, so each remembers its own width.
+  const sidePanel = usePanel("side");
+  const chatPanel = usePanel("chat");
+  const tracePanel = usePanel("trace");
+  const sideRef = useRef<HTMLDivElement>(null);
+  const traceRef = useRef<HTMLDivElement>(null);
   // Its first runs count too: they are what gives an open trace its height.
   const trace = !walk ? "none" : !traceOpen ? "closed" : walk.members.size ? "lanes" : "empty";
   const usage = useRunUsage(dataLayer, walk, traceOpen && view !== "json");
@@ -1220,6 +1252,31 @@ function WorkflowCanvasInner({
     if (at !== undefined) jsonHandle.current?.goto(at);
   };
 
+  // The column right of the graph: a bar to resize it by, then what it shows.
+  // The lab was opened by name, so it shows even when the column is closed.
+  const sideSlot = (content: ReactNode) => {
+    if (!content || !(sidePanel.open || labOpen)) return null;
+    const chat = !labOpen && sideTab === "chat" && isValidElement(content) && content.type === RunChatColumn;
+    const panel = chat ? chatPanel : sidePanel;
+    const own = chat ? SIDE_LIMITS.chat : SIDE_LIMITS.side;
+    return (
+      <>
+        <Splitter
+          axis="x"
+          label={t.panels.resizeSide}
+          min={SIDE_LIMITS.min}
+          max={SIDE_LIMITS.max}
+          size={() => sideRef.current?.offsetWidth ?? panel.size ?? own}
+          onChange={(next) => (next.open ? panel.set(next) : sidePanel.set({ open: false }))}
+          onReset={panel.reset}
+        />
+        <div className="lb-wf-side" ref={sideRef} style={{ width: panel.size ?? own }} data-testid="side-panel">
+          {content}
+        </div>
+      </>
+    );
+  };
+
   return (
     <div
       className={["loomboard-workflow", className].filter(Boolean).join(" ")}
@@ -1231,9 +1288,7 @@ function WorkflowCanvasInner({
             information the operator needs (decision 4). */}
         {!readonly && teamEditable && (
           <>
-            <button className="lb-wf-btn" onClick={relayout} disabled={!model || !editable}>
-              {t.canvas.autoLayout}
-            </button>
+            <ToolButton icon={LayoutGrid} label={t.canvas.autoLayout} onClick={relayout} disabled={!model || !editable} />
             {doc.name ? (
               <button
                 className="lb-wf-btn lb-wf-btn--primary"
@@ -1241,6 +1296,7 @@ function WorkflowCanvasInner({
                 disabled={!saveable}
                 title={t.canvas.saveTitle}
               >
+                <Save size={15} aria-hidden="true" />
                 {busy ? t.canvas.saving : t.canvas.saveNew}
               </button>
             ) : (
@@ -1253,32 +1309,33 @@ function WorkflowCanvasInner({
         )}
 
         {!readonly && teamEditable && dataLayer.verifyTeam && (
-          <button
-            className="lb-wf-btn"
+          <ToolButton
+            icon={ShieldCheck}
+            label={t.canvas.check.button}
+            hint={t.canvas.checkTitle}
             onClick={() => void runCheck()}
             // Not while the JSON has an error or an unapplied edit: the check
             // would be about something other than what is on screen.
             disabled={!model || busy || !!jsonDraft.error || jsonDraft.pending}
-            title={t.canvas.checkTitle}
-          >
-            {t.canvas.check.button}
-          </button>
+          />
         )}
 
         {!readonly && dataLayer.decide && (
-          <button
-            className="lb-wf-btn"
+          <ToolButton
+            icon={FlaskConical}
+            label={t.canvas.lab}
+            hint={t.canvas.labTitle}
             aria-pressed={labOpen}
             onClick={() => (labOpen ? setLabOpen(false) : openLab())}
-            title={t.canvas.labTitle}
-          >
-            {t.canvas.lab}
-          </button>
+          />
         )}
 
         {model && (
           <details className="lb-wf-menu" ref={fileMenu}>
-            <summary className="lb-wf-btn">{t.canvas.teamFile}</summary>
+            <summary className="lb-wf-btn lb-wf-btn--icon lb-wf-tip" data-tip={t.canvas.teamFile} data-tip-side="bottom">
+              <FolderOpen size={16} aria-hidden="true" />
+              <span className="lb-wf-sr">{t.canvas.teamFile}</span>
+            </summary>
             <div className="lb-wf-menu__items">
               {!readonly && doc.name && (
                 <button type="button" className="lb-wf-btn" onClick={() => openDialog("saveAs")} disabled={!saveable}>
@@ -1314,22 +1371,19 @@ function WorkflowCanvasInner({
                   : t.canvas.runTitle
             }
           >
+            <Play size={15} aria-hidden="true" />
             {t.canvas.run}
           </button>
         )}
 
         {isLive(session) &&
           (abort.available ? (
-            <button className="lb-wf-btn" onClick={abortWalk} disabled={busy}>
-              {t.canvas.abort}
-            </button>
+            <ToolButton icon={Square} label={t.canvas.abort} onClick={abortWalk} disabled={busy} />
           ) : (
             // Shown-and-disabled rather than hidden: "why can I not stop this"
             // is the question an operator will actually have, and the tooltip
             // is the answer.
-            <button className="lb-wf-btn" disabled title={abort.reason}>
-              {t.canvas.abort}
-            </button>
+            <ToolButton icon={Square} label={t.canvas.abort} hint={abort.reason} disabled />
           ))}
 
         {armed.length > 0 && (
@@ -1337,52 +1391,60 @@ function WorkflowCanvasInner({
             <span className="lb-wf-badge lb-wf-badge--stops" data-testid="stops-count">
               {t.stops.count(armed.length)}
             </span>
-            <button
-              type="button"
-              className="lb-wf-btn"
+            <ToolButton
+              icon={CircleOff}
+              label={t.stops.clear}
+              hint={live ? `${t.stops.clearTitle} ${t.stops.releasesHeld}` : t.stops.clearTitle}
               onClick={stops.clear}
               disabled={busy || stops.saving}
-              title={live ? `${t.stops.clearTitle} ${t.stops.releasesHeld}` : t.stops.clearTitle}
-            >
-              {t.stops.clear}
-            </button>
+            />
           </>
         )}
 
         {entryChannel && dataLayer.publishChannel && (
-          <button
-            className="lb-wf-btn"
+          <ToolButton
+            icon={Send}
+            label={composing ? t.canvas.hidePublish : t.canvas.publish}
+            hint={t.canvas.publishTitle(entryChannel)}
+            aria-pressed={composing}
             onClick={() => setComposing((c) => !c)}
-            title={t.canvas.publishTitle(entryChannel)}
-          >
-            {composing ? t.canvas.hidePublish : t.canvas.publish}
-          </button>
+          />
         )}
 
         {canReturnToEdit(session) && (
-          <button
-            className="lb-wf-btn"
-            onClick={backToEdit}
-            title={t.canvas.backTitle}
-          >
-            {t.canvas.back}
-          </button>
+          <ToolButton icon={Pencil} label={t.canvas.back} hint={t.canvas.backTitle} onClick={backToEdit} />
         )}
 
-        <label className="lb-wf-toggle" title={t.canvas.transitionsTitle}>
-          <input
-            type="checkbox"
-            checked={showTransitions}
-            onChange={(e) => setShowTransitions(e.target.checked)}
+        <ToolButton
+          icon={Spline}
+          label={t.canvas.transitions}
+          hint={t.canvas.transitionsTitle}
+          aria-pressed={showTransitions}
+          onClick={() => setShowTransitions((on) => !on)}
+        />
+
+        {!readonly && view !== "json" && (
+          <ToolButton
+            icon={PanelRight}
+            label={t.panels.side}
+            hint={t.panels.hint}
+            aria-pressed={sidePanel.open}
+            onClick={sidePanel.toggle}
           />
-          {t.canvas.transitions}
-        </label>
+        )}
+        {walk && view !== "json" && (
+          <ToolButton icon={PanelBottom} label={t.panels.bottom} hint={t.panels.hint} aria-pressed={traceOpen} onClick={toggleTrace} />
+        )}
 
         <div className="lb-wf-views" role="group" aria-label={t.canvas.view}>
           {(["canvas", "json", "split"] as const).map((v) => (
-            <button key={v} type="button" className="lb-wf-btn" aria-pressed={view === v} onClick={() => setView(v)}>
-              {v === "canvas" ? t.canvas.views.canvas : v === "json" ? t.canvas.views.json : t.canvas.views.split}
-            </button>
+            <ToolButton
+              key={v}
+              icon={v === "canvas" ? Network : v === "json" ? Braces : Columns2}
+              label={v === "canvas" ? t.canvas.views.canvas : v === "json" ? t.canvas.views.json : t.canvas.views.split}
+              aria-pressed={view === v}
+              onClick={() => setView(v)}
+            />
           ))}
         </div>
 
@@ -1522,6 +1584,19 @@ function WorkflowCanvasInner({
         </div>
         {walk && (
           <WalkTracePanel
+            panelRef={traceRef}
+            height={tracePanel.size}
+            splitter={
+              <Splitter
+                axis="y"
+                label={t.panels.resizeTrace}
+                min={TRACE_LIMITS.min}
+                max={TRACE_LIMITS.max}
+                size={() => traceRef.current?.offsetHeight ?? tracePanel.size ?? TRACE_LIMITS.min}
+                onChange={(next) => (next.open ? tracePanel.set(next) : toggleTrace())}
+                onReset={tracePanel.reset}
+              />
+            }
             view={walk}
             open={traceOpen}
             onToggle={toggleTrace}
@@ -1545,7 +1620,7 @@ function WorkflowCanvasInner({
           />
         )}
 
-        {labOpen && dataLayer.decide ? (
+        {sideSlot(labOpen && dataLayer.decide ? (
           // The lab takes the right column while it is open, in every view: it
           // works on questions, not on the graph.
           <DecisionLab
@@ -1634,7 +1709,7 @@ function WorkflowCanvasInner({
               ) : undefined
             }
           />
-        )}
+        ))}
       </div>
 
       {/* One bounded, scrolling area for everything under the graph: each

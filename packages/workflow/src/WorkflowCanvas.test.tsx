@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { agentDefRegistry } from "@loomcycle/def-fields";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WorkflowCanvas } from "./WorkflowCanvas";
 import type { RunChatTarget, RunLine, TeamDefDetail, WorkflowDataLayer } from "./types";
 import type { WalkRunRow } from "./lib/runs";
@@ -373,7 +373,7 @@ describe("WorkflowCanvas — the mode scaffold (RFC CZ P2 / C5)", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Run" }));
     const abortBtn = await screen.findByRole("button", { name: "Abort" });
     expect((abortBtn as HTMLButtonElement).disabled).toBe(true);
-    expect(abortBtn.getAttribute("title")).toMatch(/no way to stop/i);
+    expect(abortBtn.getAttribute("data-tip")).toMatch(/no way to stop/i);
   });
 
   it("stops a RUNNING walk through the runtime, then lands in Stopped", async () => {
@@ -489,7 +489,8 @@ describe("WorkflowCanvas — the node palette (RFC CZ C11/C12)", () => {
     // a channel something must publish to.
     render(<WorkflowCanvas dataLayer={stubLayer()} teamName="sdlc" />);
     await screen.findByTestId("node-code");
-    const trigger = screen.getByTitle(/ScheduleDef or WebhookDef/);
+    const trigger = screen.getByText(/Schedule \/ WebHook/).closest("[data-tip]") as HTMLElement;
+    expect(trigger.getAttribute("data-tip")).toMatch(/ScheduleDef or WebhookDef/);
     expect(trigger.tagName).not.toBe("BUTTON");
     expect(trigger.textContent).toMatch(/referenced/);
   });
@@ -689,10 +690,10 @@ describe("WorkflowCanvas — runs and output (RFC CZ M3b)", () => {
   it("lets the operator switch transitions off — on by default, and not an edit", async () => {
     const onSaved = vi.fn();
     render(<WorkflowCanvas dataLayer={base()} teamName="sdlc" onSaved={onSaved} />);
-    const toggle = (await screen.findByRole("checkbox", { name: /Transitions/ })) as HTMLInputElement;
-    expect(toggle.checked).toBe(true);
+    const toggle = await screen.findByRole("button", { name: /Transitions/ });
+    expect(toggle.getAttribute("aria-pressed")).toBe("true");
     fireEvent.click(toggle);
-    expect(toggle.checked).toBe(false);
+    expect(toggle.getAttribute("aria-pressed")).toBe("false");
     // Presentation only: the graph is untouched, so nothing new to save.
     expect(screen.getByTestId("node-edit")).toBeTruthy();
     expect(onSaved).not.toHaveBeenCalled();
@@ -1314,5 +1315,37 @@ describe("WorkflowCanvas — saving clears against the version the fork merges o
     fireEvent.click(screen.getByRole("button", { name: "Save new version" }));
     await waitFor(() => expect(forkTeam).toHaveBeenCalledTimes(2));
     expect((forkTeam.mock.calls[1][1] as { vars?: unknown }).vars).toEqual({});
+  });
+});
+
+describe("WorkflowCanvas — panels", () => {
+  // Ours, not jsdom's: Node 25 and later has a localStorage of its own, which
+  // is undefined without a file and hides jsdom's.
+  let stored: Map<string, string>;
+  beforeEach(() => {
+    stored = new Map();
+    vi.stubGlobal("localStorage", { getItem: (k: string) => stored.get(k) ?? null, setItem: (k: string, v: string) => void stored.set(k, v) });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("hides and shows the side panel from the toolbar, and remembers it", async () => {
+    render(<WorkflowCanvas dataLayer={stubLayer()} teamName="sdlc" />);
+    await screen.findByTestId("node-code");
+    expect(screen.getByTestId("side-panel")).toBeTruthy();
+    const toggle = screen.getByRole("button", { name: "Side panel" });
+    expect(toggle.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(toggle);
+    expect(screen.queryByTestId("side-panel")).toBeNull();
+    expect(screen.queryByRole("separator", { name: "Resize the side panel" })).toBeNull();
+    expect(JSON.parse(stored.get("loomboard.workflow.panel.side")!)).toMatchObject({ open: false });
+    fireEvent.click(toggle);
+    expect(screen.getByTestId("side-panel")).toBeTruthy();
+  });
+
+  it("resizes the side panel from its bar", async () => {
+    render(<WorkflowCanvas dataLayer={stubLayer()} teamName="sdlc" />);
+    await screen.findByTestId("node-code");
+    fireEvent.keyDown(screen.getByRole("separator", { name: "Resize the side panel" }), { key: "End" });
+    expect(screen.getByTestId("side-panel").style.width).toBe("760px");
   });
 });
