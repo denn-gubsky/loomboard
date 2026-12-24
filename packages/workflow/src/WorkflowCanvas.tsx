@@ -1267,7 +1267,13 @@ function WorkflowCanvasInner({
           min={SIDE_LIMITS.min}
           max={SIDE_LIMITS.max}
           size={() => sideRef.current?.offsetWidth ?? panel.size ?? own}
-          onChange={(next) => (next.open ? panel.set(next) : sidePanel.set({ open: false }))}
+          held={panel.size}
+          onChange={(next) => {
+            if (next.open) return panel.set(next);
+            // The width is the content's own; the column is one switch.
+            if ("size" in next) panel.set({ ...next, open: true });
+            sidePanel.set({ open: false });
+          }}
           onReset={panel.reset}
         />
         <div className="lb-wf-side" ref={sideRef} style={{ width: panel.size ?? own }} data-testid="side-panel">
@@ -1593,7 +1599,12 @@ function WorkflowCanvasInner({
                 min={TRACE_LIMITS.min}
                 max={TRACE_LIMITS.max}
                 size={() => traceRef.current?.offsetHeight ?? tracePanel.size ?? TRACE_LIMITS.min}
-                onChange={(next) => (next.open ? tracePanel.set(next) : toggleTrace())}
+                held={tracePanel.size}
+                onChange={(next) => {
+                  if (next.open) return tracePanel.set(next);
+                  if ("size" in next) tracePanel.set({ ...next, open: true });
+                  toggleTrace();
+                }}
                 onReset={tracePanel.reset}
               />
             }

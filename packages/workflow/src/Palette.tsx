@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Bot,
   Brain,
@@ -86,6 +86,28 @@ function tip(entry: PaletteEntry, t: WorkflowMessages, note?: string): string {
   return `${entryLabel(entry, t)}${note ? ` (${note})` : ""}\n${entryHint(entry, t)}`;
 }
 
+/** A name form stands over the graph, so it goes away like any popover: on
+ *  Escape, and on a press anywhere outside it and its icon. */
+function useDismiss(open: boolean, close: () => void) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => {
+      if (!box.current?.contains(e.target as Node)) close();
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") close();
+    };
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open, close]);
+  return box;
+}
+
 /** A Document / Memory entry: a name first, then the node. */
 function BindingPick({
   entry,
@@ -100,9 +122,10 @@ function BindingPick({
   const [open, setOpen] = useState(false);
   const [ref, setRef] = useState("");
   const [error, setError] = useState<string>();
+  const box = useDismiss(open, () => setOpen(false));
   const kind = entry.binding!;
   return (
-    <div className="lb-wf-palette__ref">
+    <div className="lb-wf-palette__ref" ref={box}>
       <button
         type="button"
         className="lb-wf-palette__item lb-wf-tip"
@@ -149,6 +172,7 @@ export function Palette({ onPlace, disabled, onPlaceChannel, channelNames, onPla
   const { t } = useWorkflowI18n();
   const [picking, setPicking] = useState(false);
   const [name, setName] = useState("");
+  const pickBox = useDismiss(picking, () => setPicking(false));
   const place = () => {
     if (!onPlaceChannel || !name.trim()) return;
     onPlaceChannel(name.trim());
@@ -164,7 +188,7 @@ export function Palette({ onPlace, disabled, onPlaceChannel, channelNames, onPla
             entry.binding ? (
               <BindingPick key={entry.id} entry={entry} disabled={disabled} onPlaceBinding={onPlaceBinding} />
             ) : entry.reference ? (
-              <div key={entry.id} className="lb-wf-palette__ref">
+              <div key={entry.id} className="lb-wf-palette__ref" ref={pickBox}>
                 <button
                   type="button"
                   className="lb-wf-palette__item lb-wf-tip"

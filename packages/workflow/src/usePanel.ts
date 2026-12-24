@@ -13,9 +13,10 @@ export function usePanel(key: string): Panel {
   const [state, setState] = useState(() => readPanel(key));
   const set = useCallback(
     (next: PanelState) => {
-      // A closed panel keeps the size it had, to open at it again.
+      // A closed panel keeps the size it had, to open at it again, unless it
+      // is told which size that is (a drag that closed it).
       setState((was) => {
-        const merged = next.open ? next : { ...was, open: false };
+        const merged = next.open ? next : { ...was, ...("size" in next ? { size: next.size } : {}), open: false };
         writePanel(key, merged);
         return merged;
       });
