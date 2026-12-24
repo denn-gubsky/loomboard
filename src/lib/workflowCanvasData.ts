@@ -9,7 +9,7 @@ import type {
   WorkflowDataLayer,
 } from "@loomboard/workflow";
 import { getChunk, queryChunks, queryDocuments } from "./workflowApi";
-import { hookNamesOf, readDecision } from "@loomboard/workflow";
+import { hookNamesOf, pauseReply, readDecision, readPauseQuestion } from "@loomboard/workflow";
 import { runLineFolder } from "./runLines";
 import type { PreviewLine } from "./tilePreview";
 
@@ -114,6 +114,42 @@ export function workflowDataLayer(client: LoomcycleClient, t: AppMessages = en):
     // finished trace with no run id and no way to say why.
     runTeamDetached: async (target): Promise<DetachedRun> =>
       client.runTeam({ ...target, mode: "detach" }),
+
+    // The stops of a live walk. A refusal is not caught: the canvas shows the
+    // runtime's own text and keeps the set the walk still has.
+    getBreakpoints: async (runId) => ({ armed: (await client.getRunBreakpoints(runId)).armed ?? [] }),
+    setBreakpoints: async (runId, breakpoints) => ({
+      armed: (await client.setRunBreakpoints(runId, breakpoints)).armed ?? [],
+    }),
+
+    // A pause is an ordinary question on the walk's own run, and only its text
+    // says it is a breakpoint, so every pending one is looked through.
+    async readPause(runId) {
+      const { interrupts } = await client.listRunInterrupts(runId, { status: "pending" });
+      for (const i of interrupts ?? []) {
+        // A question without a deadline carries Go's zero time.
+        const expires = i.expires_at && !i.expires_at.startsWith("0001-") ? i.expires_at : undefined;
+        const pause = readPauseQuestion(i.interrupt_id, i.question ?? "", expires);
+        if (pause) return pause;
+      }
+      return null;
+    },
+    async answerPause(runId, pauseId, answer) {
+      await client.resolveInterrupt(runId, pauseId, { answer: pauseReply(answer) });
+    },
+
+    // The wire has two decisions: a reject WITH feedback sends the run back,
+    // one without ends it. So blank feedback is refused here, or "send back"
+    // would end the run.
+    async reviewRun(runId, verdict) {
+      if (verdict.action !== "sendBack") {
+        await client.reviewRun(runId, verdict.action);
+        return;
+      }
+      const feedback = verdict.feedback.trim();
+      if (!feedback) throw new Error(t.canvas.feedbackNeeded);
+      await client.reviewRun(runId, "reject", { feedback });
+    },
 
     // Hydrate from listWalkRuns, then stream the walk's transitions — under
     // the caller's own user, which is where a walk's runs are filed since

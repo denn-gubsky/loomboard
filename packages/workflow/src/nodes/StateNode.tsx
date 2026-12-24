@@ -1,6 +1,7 @@
 import { Handle, Position, type NodeProps } from "@xyflow/react";
 import { HANDLE, type FlowNodeData } from "../lib/flow";
 import { RunLines } from "./RunLines";
+import { StopToggles } from "./StopToggles";
 import { promptFields } from "../lib/bindings";
 import { inputFields } from "../lib/inputForm";
 import { isInputStarter } from "../lib/validate";
@@ -23,7 +24,7 @@ import { useWorkflowI18n } from "../i18n";
 export function StateNode({ data, selected }: NodeProps) {
   const { t } = useWorkflowI18n();
   const d = data as unknown as FlowNodeData;
-  const { node, agents, wait, consolidator, channels, fanout, assigns, hooks, isEntry, findings, pulse, held, result, start, progress, current, lines, decided } =
+  const { node, agents, wait, consolidator, channels, fanout, assigns, hooks, isEntry, findings, pulse, held, result, start, progress, current, lines, decided, stops } =
     d;
   // A Starter reading the walk's input is the team's front door, like an
   // Input state: it shows the form and Start.
@@ -267,6 +268,8 @@ export function StateNode({ data, selected }: NodeProps) {
           )}
         </div>
       )}
+
+      {stops && <StopToggles state={node.id} stops={stops} />}
 
       {(errors.length > 0 || infos.length > 0) && (
         <div className="lb-wf-node__findings">

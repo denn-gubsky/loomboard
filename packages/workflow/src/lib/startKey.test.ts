@@ -12,6 +12,7 @@ describe("startPrint — what a start starts", () => {
     expect(startPrint({ defId: "d2", input: "go", vars: { a: "1" } })).not.toBe(base);
     expect(startPrint({ defId: "d1", input: "stop", vars: { a: "1" } })).not.toBe(base);
     expect(startPrint({ defId: "d1", input: "go", vars: { a: "2" } })).not.toBe(base);
+    expect(startPrint({ defId: "d1", input: "go", vars: { a: "1" }, breakpoints: ["w:review"] })).not.toBe(base);
   });
 });
 

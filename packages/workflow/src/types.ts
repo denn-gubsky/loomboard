@@ -251,6 +251,40 @@ export interface ChunkRowLite {
   parent_id?: string | null;
 }
 
+/** One dispatch a paused wave has not started yet. */
+export interface PausePrompt {
+  /** Its place in the wave, from 0 — the number its run will carry. */
+  index: number;
+  agent: string;
+  /** What fills the prompt's data slot, cut short by the runtime when long.
+   *  Untrusted: render it as text, never as markup. */
+  message: string;
+}
+
+/** A walk waiting for a person before it starts a wave. */
+export interface WalkPause {
+  /** What an answer is addressed to. A walk that pauses again asks again,
+   *  under a new id. */
+  id: string;
+  state: string;
+  /** How many of the wave have not started. */
+  pending: number;
+  /** The whole wave's width, the same at each pause of a staged release. */
+  waveSize?: number;
+  prompts?: PausePrompt[];
+  /** The pending prompts as one text, when they could not be told apart. */
+  text?: string;
+  /** When an unanswered pause aborts the walk. */
+  expiresAt?: string;
+}
+
+/** `release` starts the first `count` and pauses again with the rest. */
+export type PauseAnswer = { action: "continue" } | { action: "release"; count: number } | { action: "abort" };
+
+/** A person's ruling on a run held for review. `sendBack` gives it another
+ *  turn with the feedback, after which it is held again; `reject` ends it. */
+export type ReviewVerdict = { action: "approve" } | { action: "sendBack"; feedback: string } | { action: "reject" };
+
 /** Everything the canvas needs from its host. Optional members degrade the UI
  *  rather than breaking it: no `listAgents` means the agent field is free text
  *  instead of a picker; no `runTeamDetached` hides the Run affordance. */
@@ -300,7 +334,34 @@ export interface WorkflowDataLayer {
      *  started, marked `deduplicated`. The canvas sends one per start and the
      *  same one on a retry of it. A host on an older runtime may drop it. */
     idempotencyKey?: string;
+    /** The stops this walk starts with, as `<state>:<phase>`
+     *  (lib/breakpoints.ts). Absent when none is armed. An argument of the
+     *  walk, never written to the definition. */
+    breakpoints?: string[];
   }): Promise<DetachedRun>;
+
+  /** The stops armed on a live walk, in the runtime's own canonical form.
+   *  Read once when a walk appears: a start that was answered with an earlier
+   *  walk may find other stops there than the ones it sent. */
+  getBreakpoints?(runId: string): Promise<{ armed: string[] }>;
+  /** Replace the stops of a live walk. `breakpoints` is the WHOLE set, not a
+   *  change to it, and an empty one disarms everything. Resolves with the set
+   *  the runtime now holds. A refusal changes nothing there and must reject:
+   *  a stop that looked armed and never stopped anything is the worst outcome.
+   *  Optional: without it the canvas shows no stop controls at all. */
+  setBreakpoints?(runId: string, breakpoints: string[]): Promise<{ armed: string[] }>;
+  /** What a paused walk is waiting on, or null when it waits on nothing the
+   *  canvas can answer: the walk may be announced as paused a moment before
+   *  its question can be read, or be asking about its iteration cap.
+   *  lib/breakpoints.ts `readPauseQuestion` reads loomcycle's question.
+   *  Optional, with `answerPause`: without both a paused walk can only be
+   *  aborted. */
+  readPause?(runId: string): Promise<WalkPause | null>;
+  /** Answer that pause. A refusal must reject: the walk is still waiting. */
+  answerPause?(runId: string, pauseId: string, answer: PauseAnswer): Promise<void>;
+  /** Rule on a run held for review. A refusal must reject: the run is still
+   *  held. Optional: without it a held run is shown and cannot be ruled on. */
+  reviewRun?(runId: string, verdict: ReviewVerdict): Promise<void>;
 
   /** The documents a form's document picker offers (`x-loomcycle-picker:
    *  {kind: "document"}`). Absent: the field is typed. */

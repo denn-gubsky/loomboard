@@ -189,6 +189,20 @@ export { latestMessages, messageText, outputChannels } from "./lib/output";
 export type { ChannelMessage } from "./lib/output";
 export type { BindingFlowData, BindingFlowNode } from "./lib/flow";
 
+// Stops (RFC CZ C6): how one is spelled and where it can be armed, and, for a
+// host on loomcycle's wire, how a pause's question is read and answered.
+export {
+  armablePhases,
+  breakSpec,
+  isArmed,
+  parseBreakSpec,
+  pauseReply,
+  pruneArmed,
+  readPauseQuestion,
+  toggleArmed,
+} from "./lib/breakpoints";
+export type { BreakPhase } from "./lib/breakpoints";
+
 export { Palette } from "./Palette";
 export type { PaletteProps } from "./Palette";
 
@@ -227,7 +241,10 @@ export type {
   WalkDecision,
   DecisionModelInfo,
   DetachedRun,
+  PauseAnswer,
+  PausePrompt,
   PublishOutcome,
+  ReviewVerdict,
   RunChatTarget,
   RunDetail,
   RunLine,
@@ -239,6 +256,7 @@ export type {
   TeamRunResult,
   TeamRunStep,
   TeamSummary,
+  WalkPause,
   WorkflowCanvasProps,
   WorkflowDataLayer,
 } from "./types";

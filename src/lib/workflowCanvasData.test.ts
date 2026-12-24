@@ -148,3 +148,56 @@ describe("workflowDataLayer — run and channel reads", () => {
     expect(document).toHaveBeenLastCalledWith({ op: "query_chunks", scope: "user", document_id: "doc1" });
   });
 });
+
+describe("workflowDataLayer — stops, pauses and reviews", () => {
+  it("passes a start's stops through, detached", async () => {
+    const runTeam = vi.fn(async () => ({ run_id: "r1", status: "running" }));
+    await workflowDataLayer(client({ runTeam })).runTeamDetached!({ defId: "d1", breakpoints: ["wave:before_dispatch"] });
+    expect(runTeam).toHaveBeenCalledWith({ defId: "d1", breakpoints: ["wave:before_dispatch"], mode: "detach" });
+  });
+
+  it("sends the whole set and returns the runtime's, and lets a refusal through", async () => {
+    const setRunBreakpoints = vi.fn(async () => ({ run_id: "r1", armed: ["wave:before_dispatch"], review_ttl_seconds: 0 }));
+    expect(await workflowDataLayer(client({ setRunBreakpoints })).setBreakpoints!("r1", ["wave"])).toEqual({ armed: ["wave:before_dispatch"] });
+    expect(setRunBreakpoints).toHaveBeenCalledWith("r1", ["wave"]);
+    const refused = vi.fn(async () => Promise.reject(new Error("invalid_breakpoint")));
+    await expect(workflowDataLayer(client({ setRunBreakpoints: refused })).setBreakpoints!("r1", ["x"])).rejects.toThrow("invalid_breakpoint");
+  });
+
+  it("finds the breakpoint among a walk's pending questions, and drops Go's zero deadline", async () => {
+    const ask = {
+      interrupt_id: "i2",
+      question:
+        'Team "desk": state "wave" paused BEFORE dispatching wave w1 (2 runs in the wave, 1 pending).\n[1] writer ← go\nReply `continue` to dispatch all 1, …',
+      expires_at: "0001-01-01T00:00:00Z",
+    };
+    const listRunInterrupts = vi.fn(async () => ({ interrupts: [{ interrupt_id: "i1", question: "Which colour?" }, ask], total: 2 }));
+    expect(await workflowDataLayer(client({ listRunInterrupts })).readPause!("r1")).toEqual({
+      id: "i2",
+      state: "wave",
+      pending: 1,
+      waveSize: 2,
+      prompts: [{ index: 1, agent: "writer", message: "go" }],
+    });
+    expect(listRunInterrupts).toHaveBeenCalledWith("r1", { status: "pending" });
+    const none = vi.fn(async () => ({ interrupts: [], total: 0 }));
+    expect(await workflowDataLayer(client({ listRunInterrupts: none })).readPause!("r1")).toBeNull();
+  });
+
+  it("answers a pause in the runtime's words", async () => {
+    const resolveInterrupt = vi.fn(async () => ({}));
+    await workflowDataLayer(client({ resolveInterrupt })).answerPause!("r1", "i1", { action: "release", count: 2 });
+    expect(resolveInterrupt).toHaveBeenCalledWith("r1", "i1", { answer: "release:2" });
+  });
+
+  it("sends a run back as a reject with feedback, and refuses blank feedback, which would end the run", async () => {
+    const reviewRun = vi.fn(async () => ({}));
+    const layer = workflowDataLayer(client({ reviewRun }));
+    await layer.reviewRun!("m1", { action: "approve" });
+    await layer.reviewRun!("m1", { action: "reject" });
+    await layer.reviewRun!("m1", { action: "sendBack", feedback: " shorter " });
+    expect(reviewRun.mock.calls).toEqual([["m1", "approve"], ["m1", "reject"], ["m1", "reject", { feedback: "shorter" }]]);
+    await expect(layer.reviewRun!("m1", { action: "sendBack", feedback: "  " })).rejects.toThrow();
+    expect(reviewRun).toHaveBeenCalledTimes(3);
+  });
+});
