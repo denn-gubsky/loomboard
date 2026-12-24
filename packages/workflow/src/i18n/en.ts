@@ -29,6 +29,7 @@ export const en = {
   // The inspector's groups, by their English name (also their id).
   groups: {} as Record<string, GroupText>,
   inspector: {
+    selectNode: "Select a node to edit it.",
     walkHooks: "Walk hooks",
     /** {event}: run_end, as code. */
     walkHooksHint:
@@ -114,6 +115,10 @@ export const en = {
   },
   // A node's face on the canvas.
   node: {
+    noAgentShort: "no agent",
+    runBy: (state: string) => `run by ${state}`,
+    walkHere: "the walk is here",
+    now: (node: string) => `now – ${node}`,
     kinds: {
       agent: "agent",
       parallel: "parallel",
@@ -165,6 +170,7 @@ export const en = {
       all: (held: number) => `Release all ${held}`,
     },
     binding: {
+      kinds: { document: "document", memory: "memory" },
       directive: "the agent is told to read it (whole document)",
       inlined: "inlined into the prompt",
       memoryEntry: "a memory entry, inlined",
@@ -185,6 +191,7 @@ export const en = {
       unset: "not set — expands to empty",
     },
     channel: {
+      notGranted: (sides: string) => `team ACL does not grant ${sides}`,
       kind: "channel",
       notWired: "not wired yet",
       notWiredTitle:
@@ -197,6 +204,12 @@ export const en = {
     },
   },
   canvas: {
+    ownInputNow: (state: string) =>
+      `"${state}" now has its own input, so it no longer receives the previous state's output (a loomcycle limit, gap G17). Add what it needs to its input template.`,
+    alreadyEnded: (runId: string) => `${runId} had already ended; nothing was stopped.`,
+    transitionsTitle: "Show or hide the transitions between states — the walk's order. Hiding them changes nothing in the definition.",
+    jsonBroken: (line: number, column: number, message: string) =>
+      `The JSON has an error at line ${line}, column ${column}: ${message}. The canvas shows the last valid version, and Save is off until the JSON is fixed.`,
     noWalk: "No walk is running.",
     cannotStop: "This host provides no way to stop a walk. Let it finish, or stop it from the runtime.",
     status: {
@@ -311,6 +324,8 @@ export const en = {
   // The new-team templates, by id, over lib/newTeam.ts's English.
   templates: {} as Record<string, { label?: string; hint?: string }>,
   teamFile: {
+    readFailed: (name: string, error: string) => `Could not read ${name}: ${error}`,
+    alreadyDeclared: (name: string) => `the team already declares ${name}`,
     nameNeeded: "a team needs a name",
     nameShape: "a name is one segment of A-Z a-z 0-9 _ -, at most 64 characters",
     nameTaken: (name: string) => `a team named ${name} already exists`,
@@ -376,6 +391,22 @@ export const en = {
     grantsOf: (key: string) => `Channel grants (${key})`,
   },
   ownEditor: {
+    /** What one of the team's own entries says about itself in the list. */
+    facts: {
+      tier: (tier: string) => `tier ${tier}`,
+      defaultModel: "default model",
+      tools: (names: string) => `tools: ${names}`,
+      noTools: "no tools",
+      skills: (names: string) => `skills: ${names}`,
+      runsAs: (path: string) => `runs as ${path}`,
+      shadows: (name: string) =>
+        `A global agent is also named "${name}". Inside this team's walks, an Agent-tool call to "${name}" — from any agent in the walk — runs this one.`,
+      needs: (names: string) => `needs: ${names}`,
+      scope: (scope: string) => `scope ${scope}`,
+      held: "held",
+      auth: (kind: string) => `auth ${kind}`,
+      webhookOpen: "Open only while a walk of this team runs, and only on the instance running it; otherwise 404.",
+    },
     /** {ref}: ./name, as code. */
     hint: "Declared in this team and nowhere else. The graph names them as {ref}; a bare name is always the global entry. Changes are saved with the team.",
     hints: {
@@ -447,6 +478,8 @@ export const en = {
     payloadInvalid: "not valid JSON yet — the last valid payload is kept",
   },
   questions: {
+    optionsHint: "Options — the model picks one. A description is optional.",
+    levelsHint: "Levels, lowest first. The answer is a position on this scale.",
     label: "Decision questions",
     title: "Questions",
     /** {about}: the about field's name, as code. */
@@ -485,6 +518,15 @@ export const en = {
     addQuestion: "Add question",
   },
   lab: {
+    // What the lab starts from on no node: sample data, to be replaced.
+    sample: {
+      instructions: "Which team should handle this ticket?",
+      billing: "invoices, refunds, charges",
+      support: "bugs, outages, login problems",
+      ticket: "My invoice for March was charged twice and I want my money back.",
+    },
+    scoreScale: (top: number) => `on a scale of 0 to ${top}`,
+    scoreNearest: (label: string) => `nearest: ${label}`,
     hint: "Try questions against a decision model. Each Ask is a real call, charged to you and counted against your token budget. Nothing here is saved.",
     model: "Model",
     decisionModel: "Decision model",
@@ -570,6 +612,7 @@ export const en = {
     failed: (error: string) => `The verdict was not taken: ${error}`,
   },
   runs: {
+    chunkRef: (id: string) => `chunk ${id}`,
     title: "Runs",
     none: "This node has started no run in this walk yet.",
     visit: (n: number) => `visit ${n}`,
@@ -703,6 +746,8 @@ export const en = {
     wrapTitle: "Wrap long lines, such as an agent's system prompt, to the width of the view.",
     // What the JSON view and import say about text that does not parse.
     parse: {
+      trailingCommaObject: "a trailing comma before } is not allowed in JSON",
+      trailingCommaArray: "a trailing comma before ] is not allowed in JSON",
       end: "the end of the text",
       badEscape: "invalid escape in a string",
       controlChar: "a control character (such as a line break) inside a string must be escaped",
@@ -717,6 +762,36 @@ export const en = {
       notObject: "a team definition must be a JSON object, starting with {",
       trailing: (found: string) => `unexpected ${found} after the end of the definition`,
     },
+  },
+  // Why a variable's value cannot be written down.
+  values: {
+    tooLong: (bytes: number, max: number) => `the value is ${bytes} bytes, more than the maximum ${max}`,
+    placeholder: "the value contains {{ or }} — a variable may not carry a prompt placeholder",
+    secret: "the value names the credentials namespace — variables are non-secret by construction",
+  },
+  // What the decision editors say is wrong with a question or with an agent's
+  // `decision` block. The canvas's findings list stays English.
+  decisionFaults: {
+    choiceShape: "choice criteria must be an object mapping each option to a description or null",
+    noulShape: 'noul criteria must be an object describing "true" and "false"',
+    scoreShape: "score criteria must be an array of descriptions, lowest level first",
+    needsName: "a question needs a name",
+    notObject: "must be an object of type, instructions and criteria",
+    typeNotString: "`type` must be a string",
+    instructionsNotString: "`instructions` must be a string",
+    needsInstructions: "instructions are required",
+    optionCount: (n: number, type: string, min: number, max: number) =>
+      `${n} options; a ${type} takes ${max ? `${min} to ${max}` : `at least ${min}`}`,
+    levelCount: (n: number, type: string, min: number, max: number) =>
+      `${n} levels; a ${type} takes ${max ? `${min} to ${max}` : `at least ${min}`}`,
+    unknownType: (type: string) => `type ${type} is not one of choice, noul, score`,
+    notMap: "`questions` must be an object of name to question",
+    noQuestions: "at least one question is required",
+    tooMany: (n: number, max: number) => `${n} questions; one call takes at most ${max}`,
+    blockShape: "decision must be an object with default and models",
+    defaultNotAllowed: (name: string) => `the default model ${name} is not among the models this agent may ask`,
+    notListed: (name: string) => `${name} is not a decision model this runtime lists`,
+    noTool: (tool: string) => `the block has no effect: ${tool} is not among this agent's tools`,
   },
 };
 

@@ -7,6 +7,7 @@ import { PALETTE } from "../lib/palette";
 import { TEAM_TEMPLATES } from "../lib/newTeam";
 import type { FieldSpec } from "@loomcycle/def-fields";
 import { Palette } from "../Palette";
+import { Inspector } from "../inspector/Inspector";
 
 afterEach(cleanup);
 
@@ -106,5 +107,15 @@ describe("the canvas's language", () => {
     );
     expect(screen.getByRole("complementary", { name: "Палитра узлов" })).toBeTruthy();
     expect(screen.getByText("Стартер")).toBeTruthy();
+  });
+
+  it("reaches the inspector's own hint, and the hook editor another package draws", () => {
+    render(
+      <WorkflowLocaleProvider locale="ru">
+        <Inspector node={null} findings={[]} onPatch={() => {}} onRename={() => {}} onWalkHooksChange={() => {}} />
+      </WorkflowLocaleProvider>,
+    );
+    expect(screen.getByText("Выберите узел, чтобы изменить его.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /добавить хук/i })).toBeTruthy();
   });
 });

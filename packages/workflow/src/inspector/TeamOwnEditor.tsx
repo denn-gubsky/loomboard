@@ -202,7 +202,7 @@ function AgentDecisionNote({
 }) {
   const { t } = useWorkflowI18n();
   const can = hasDecisionTool(body);
-  const faults = decisionBlockFaults(body, models?.map((m) => m.name));
+  const faults = decisionBlockFaults(body, models?.map((m) => m.name), t);
   if (!models?.length && !can && body.decision === undefined) return null;
   const tools = Array.isArray(body.tools) ? body.tools : [];
   return (

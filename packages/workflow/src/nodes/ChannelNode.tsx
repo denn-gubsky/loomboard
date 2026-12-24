@@ -74,7 +74,7 @@ export function ChannelNode({ data, selected }: NodeProps) {
         )}
         {missing.length > 0 && (
           <div className="lb-wf-finding lb-wf-finding--error">
-            team ACL does not grant {missing.join(" or ")}
+            {t.node.channel.notGranted(missing.join(t.inspector.or))}
           </div>
         )}
       </div>

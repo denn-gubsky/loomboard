@@ -140,7 +140,7 @@ export function Inspector({
     // neither of which is a property of any one state.
     return (
       <aside className="lb-wf-inspector lb-wf-inspector--team">
-        <p className="lb-wf-inspector__hint">Select a node to edit it.</p>
+        <p className="lb-wf-inspector__hint">{t.inspector.selectNode}</p>
         {teamOwnEdit ? (
           <TeamOwnEditor entries={teamOwn ?? []} disabled={disabled} {...teamOwnEdit} />
         ) : (
@@ -495,7 +495,7 @@ function VariablePanel({
   const others = view.sources.filter((s) => s.kind !== "declared");
   const [draft, setDraft] = useState(declared?.kind === "declared" ? declared.value : "");
   useEffect(() => setDraft(declared?.kind === "declared" ? declared.value : ""), [declared]);
-  const why = varValueError(draft);
+  const why = varValueError(draft, t);
   return (
     <aside className="lb-wf-inspector lb-wf-inspector--variable">
       <h3 className="lb-wf-team__title">

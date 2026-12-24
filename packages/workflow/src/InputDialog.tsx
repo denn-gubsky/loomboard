@@ -36,7 +36,7 @@ export function InputDialog({ fields, vars, listDocuments, listChunks, busy, blo
   const [varValues, setVarValues] = useState<Record<string, string>>(() => ({ ...(vars ?? {}) }));
   const varNames = Object.keys(vars ?? {}).sort();
   const varErrors = Object.fromEntries(varNames.flatMap((n) => {
-    const why = varValueError(varValues[n] ?? "");
+    const why = varValueError(varValues[n] ?? "", t);
     return why ? [[n, why]] : [];
   }));
   const [plain, setPlain] = useState("");

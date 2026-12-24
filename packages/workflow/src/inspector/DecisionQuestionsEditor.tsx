@@ -87,11 +87,12 @@ function CommitInput({
 }
 
 export function DecisionQuestionsEditor({ handler, edges, routing = true, limits, disabled, onPatch, onRenameAnswer }: DecisionQuestionsEditorProps) {
-  const tq = useWorkflowI18n().t.questions;
+  const { t } = useWorkflowI18n();
+  const tq = t.questions;
   const questions = questionsOf(handler);
   const names = questions.map(([n]) => n);
   const route = typeof handler.route === "string" ? handler.route : "";
-  const faults = new Map(questionFaults(handler.questions, limits).map((f) => [f.question ?? "", f.message]));
+  const faults = new Map(questionFaults(handler.questions, limits, t).map((f) => [f.question ?? "", f.message]));
   const [newType, setNewType] = useState<QuestionType>("choice");
   const answers = routing ? routeAnswers(handler) : undefined;
   const targets = new Map((edges ?? []).map((e) => [e.on, e.to]));
@@ -144,7 +145,7 @@ export function DecisionQuestionsEditor({ handler, edges, routing = true, limits
 
             {type === "choice" && (
               <div className="lb-wf-decision__list">
-                <span className="lb-wf-team__hint">Options — the model picks one. A description is optional.</span>
+                <span className="lb-wf-team__hint">{tq.optionsHint}</span>
                 {optionsOf(q).map(([opt, desc], j, all) => (
                   <div key={j} className="lb-wf-decision__row">
                     <CommitInput
@@ -211,7 +212,7 @@ export function DecisionQuestionsEditor({ handler, edges, routing = true, limits
 
             {type === "score" && (
               <div className="lb-wf-decision__list">
-                <span className="lb-wf-team__hint">Levels, lowest first. The answer is a position on this scale.</span>
+                <span className="lb-wf-team__hint">{tq.levelsHint}</span>
                 {levelsOf(q).map((level, j, all) => (
                   <div key={j} className="lb-wf-decision__row">
                     <span className="lb-wf-team__hint">{j}</span>

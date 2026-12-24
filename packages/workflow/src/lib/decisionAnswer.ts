@@ -12,6 +12,7 @@
 // Pure: no React, no network.
 
 import type { DecisionCallAnswer } from "../types";
+import { en, type WorkflowMessages } from "../i18n/en";
 
 export type AnswerRow =
   | {
@@ -92,12 +93,12 @@ export function percent(p: number): string {
 }
 
 /** Where a score sits, in words: "1.8 of 0–2, nearest: everything needed". */
-export function scoreText(r: Extract<AnswerRow, { type: "score" }>): string {
+export function scoreText(r: Extract<AnswerRow, { type: "score" }>, t: WorkflowMessages = en): string {
   const top = r.levels.length ? r.levels[r.levels.length - 1].position : undefined;
   const nearest = r.levels.find((l) => l.position === Math.round(r.score));
   return (
     r.score.toFixed(1) +
-    (top !== undefined ? ` on a scale of 0 to ${top}` : "") +
-    (nearest?.label ? `, nearest: ${nearest.label}` : "")
+    (top !== undefined ? ` ${t.lab.scoreScale(top)}` : "") +
+    (nearest?.label ? `, ${t.lab.scoreNearest(nearest.label)}` : "")
   );
 }

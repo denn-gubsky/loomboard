@@ -33,13 +33,13 @@ export function AgentNode({ data, selected }: NodeProps) {
         isConnectable={false}
       />
       <div className="lb-wf-node__head">
-        <span className="lb-wf-node__title" title={view.agents.join(", ") || "no agent"}>
+        <span className="lb-wf-node__title" title={view.agents.join(", ") || t.node.noAgentShort}>
           {view.agents.length ? view.agents.join(", ") : <em>{t.node.noAgent}</em>}
         </span>
-        <span className="lb-wf-node__kind">agent</span>
+        <span className="lb-wf-node__kind">{t.node.kinds.agent}</span>
       </div>
       <div className="lb-wf-node__body">
-        <div className="lb-wf-node__meta">run by {view.state}</div>
+        <div className="lb-wf-node__meta">{t.node.runBy(view.state)}</div>
         {pulse && (
           <div className={`lb-wf-node__pulse${held ? " lb-wf-node__pulse--held" : ""}`} data-testid={`pulse-${view.state}`}>
             {pulse}

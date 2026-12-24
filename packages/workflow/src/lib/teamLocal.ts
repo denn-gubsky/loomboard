@@ -22,6 +22,7 @@
 // Pure: no React, no network.
 
 import type { CanvasModel, JsonObject } from "./model";
+import { en, type WorkflowMessages } from "../i18n/en";
 
 export const LOCAL_REF_PREFIX = "./";
 export const LOCAL_KINDS = ["agents", "skills", "channels", "schedules", "webhooks"] as const;
@@ -97,14 +98,14 @@ function utf8Bytes(s: string): number {
 
 /** CheckVarValue: what a variable's value must satisfy when written down — as
  *  a declared default, or by the person starting a walk. Undefined when fine. */
-export function varValueError(value: string): string | undefined {
+export function varValueError(value: string, t: WorkflowMessages = en): string | undefined {
   const n = utf8Bytes(value);
-  if (n > MAX_VAR_VALUE_BYTES) return `the value is ${n} bytes, more than the maximum ${MAX_VAR_VALUE_BYTES}`;
+  if (n > MAX_VAR_VALUE_BYTES) return t.values.tooLong(n, MAX_VAR_VALUE_BYTES);
   if (value.includes("{{") || value.includes("}}")) {
-    return "the value contains {{ or }} — a variable may not carry a prompt placeholder";
+    return t.values.placeholder;
   }
   if (SECRET_NAMESPACES.some((ns) => value.includes(ns))) {
-    return "the value names the credentials namespace — variables are non-secret by construction";
+    return t.values.secret;
   }
   return undefined;
 }
@@ -261,7 +262,13 @@ function str(v: unknown): string {
  *  agent list, for the one consequence a team's own agent has on others: a
  *  name a model writes in the Agent tool resolves to the team's agent first,
  *  for every agent in the walk (RFC DV). */
-export function teamOwnEntries(model: CanvasModel, team: string, globalAgents: readonly string[] = []): TeamOwnEntry[] {
+export function teamOwnEntries(
+  model: CanvasModel,
+  team: string,
+  globalAgents: readonly string[] = [],
+  t: WorkflowMessages = en,
+): TeamOwnEntry[] {
+  const say = t.ownEditor.facts;
   const out: TeamOwnEntry[] = [];
   const shadowed = new Set(globalAgents);
   for (const kind of LOCAL_KINDS) {
@@ -271,34 +278,32 @@ export function teamOwnEntries(model: CanvasModel, team: string, globalAgents: r
       let note: string | undefined;
       if (kind === "agents") {
         const pin = [str(b.provider), str(b.model)].filter(Boolean).join("/");
-        facts.push(pin || (str(b.tier) ? `tier ${str(b.tier)}` : "default model"));
-        const tools = Array.isArray(b.tools) ? b.tools.filter((t): t is string => typeof t === "string") : [];
-        facts.push(tools.length ? `tools: ${tools.join(", ")}` : "no tools");
-        const skills = Array.isArray(b.skills) ? b.skills.filter((t): t is string => typeof t === "string") : [];
-        if (skills.length) facts.push(`skills: ${skills.join(", ")}`);
-        facts.push(`runs as ${team}/${name}`);
+        facts.push(pin || (str(b.tier) ? say.tier(str(b.tier)) : say.defaultModel));
+        const tools = Array.isArray(b.tools) ? b.tools.filter((x): x is string => typeof x === "string") : [];
+        facts.push(tools.length ? say.tools(tools.join(", ")) : say.noTools);
+        const skills = Array.isArray(b.skills) ? b.skills.filter((x): x is string => typeof x === "string") : [];
+        if (skills.length) facts.push(say.skills(skills.join(", ")));
+        facts.push(say.runsAs(`${team}/${name}`));
         if (shadowed.has(name)) {
-          note =
-            `A global agent is also named "${name}". Inside this team's walks, an Agent-tool call to "${name}" — from any ` +
-            "agent in the walk — runs this one.";
+          note = say.shadows(name);
         }
       } else if (kind === "skills") {
         if (str(b.description)) facts.push(str(b.description));
-        const tools = Array.isArray(b.tools) ? b.tools.filter((t): t is string => typeof t === "string") : [];
-        if (tools.length) facts.push(`needs: ${tools.join(", ")}`);
+        const tools = Array.isArray(b.tools) ? b.tools.filter((x): x is string => typeof x === "string") : [];
+        if (tools.length) facts.push(say.needs(tools.join(", ")));
       } else if (kind === "channels") {
-        facts.push(`scope ${str(b.scope) || "tenant"}`);
-        if (b.hold === true) facts.push("held");
+        facts.push(say.scope(str(b.scope) || "tenant"));
+        if (b.hold === true) facts.push(say.held);
         if (str(b.description)) facts.push(str(b.description));
       } else if (kind === "schedules") {
         facts.push(str(b.schedule), `→ ${str(b.channel)}`);
-        note = "Ticks only while a walk of this team runs.";
+        note = t.ownEditor.hints.schedules;
       } else if (kind === "webhooks") {
         const auth = obj(b.auth) ?? {};
         const kindOfAuth = str(auth.kind) || "hmac";
         const env = str(auth.signing_secret_env) || str(auth.bearer_token_env);
-        facts.push(`POST /v1/_teams/{tenant}/${team}/webhooks/${name}`, `→ ${str(b.channel)}`, `auth ${kindOfAuth}${env ? ` (${env})` : ""}`);
-        note = "Open only while a walk of this team runs, and only on the instance running it; otherwise 404.";
+        facts.push(`POST /v1/_teams/{tenant}/${team}/webhooks/${name}`, `→ ${str(b.channel)}`, `${say.auth(kindOfAuth)}${env ? ` (${env})` : ""}`);
+        note = say.webhookOpen;
       }
       out.push({ kind, name, ref: `${LOCAL_REF_PREFIX}${name}`, facts: facts.filter(Boolean), note });
     }

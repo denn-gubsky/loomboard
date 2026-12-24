@@ -5,6 +5,11 @@
 // defaulting to English. Validation findings are not here: they mirror the
 // runtime's own English messages, and the canvas merges the two by text.
 import { createContext, createElement, useContext, useMemo, type ReactNode } from "react";
+import { LoomcycleI18nProvider } from "@loomcycle/i18n";
+import codeEditorRu from "@loomcycle/code-editor/locales/ru";
+import codeEditorUk from "@loomcycle/code-editor/locales/uk";
+import defFieldsRu from "@loomcycle/def-fields/locales/ru";
+import defFieldsUk from "@loomcycle/def-fields/locales/uk";
 import { en, type WorkflowMessages } from "./en";
 import { ru } from "./ru";
 import { uk } from "./uk";
@@ -22,6 +27,11 @@ export interface WorkflowI18n {
 }
 
 const packs: Record<string, WorkflowMessages> = { en, ru, uk };
+
+// The field lists, hook editors and JSON editor the canvas embeds are other
+// packages with their own text; these are their translations. One stable
+// array: a new one would rebuild their catalog index.
+const EMBEDDED_CATALOGS = [defFieldsRu, defFieldsUk, codeEditorRu, codeEditorUk];
 
 export function resolveWorkflowMessages(locale: string | undefined, override?: WorkflowMessagesOverride): WorkflowMessages {
   const base = (locale && packs[locale.split(/[-_]/)[0].toLowerCase()]) || en;
@@ -53,5 +63,7 @@ export function WorkflowLocaleProvider({
     () => ({ locale: locale ?? "en", t: resolveWorkflowMessages(locale, messages) }),
     [locale, messages],
   );
-  return createElement(WorkflowI18nContext.Provider, { value }, children);
+  // With no `locale` the embedded components keep a host's own provider.
+  const embedded = createElement(LoomcycleI18nProvider, { locale: locale?.replace(/_/g, "-"), catalogs: EMBEDDED_CATALOGS }, children);
+  return createElement(WorkflowI18nContext.Provider, { value }, embedded);
 }
