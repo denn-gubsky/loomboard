@@ -184,6 +184,13 @@ export {
 } from "./lib/runs";
 export type { RowPhase, StatePulse, WalkRunRow, WalkSignal, WalkView } from "./lib/runs";
 
+// The walk as a timeline: when each run worked and for how long. RunTrace can
+// be drawn outside the canvas, over a view folded with foldWalk.
+export { RunTrace } from "./RunTrace";
+export type { RunTraceProps, RunUsage } from "./RunTrace";
+export { formatDuration, traceOf } from "./lib/trace";
+export type { TraceBar, TraceLane, TraceRun, TraceSpan, WalkTrace } from "./lib/trace";
+
 // A team's output (M3b): channels it publishes to and does not read.
 export { latestMessages, messageText, outputChannels } from "./lib/output";
 export type { ChannelMessage } from "./lib/output";

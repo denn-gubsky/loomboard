@@ -61,8 +61,11 @@ describe("foldWalk", () => {
   });
 
   it("returns the SAME view when nothing changed, so React does not re-render", () => {
-    const v = foldWalk(emptyWalk(WALK), [row({ runId: "m1", status: "completed" })]);
-    expect(foldWalk(v, [row({ runId: "m1", status: "running", ts: "2026-10-01T09:00:00Z" })])).toBe(v);
+    // The stale row has been seen before: a first sight of it would teach the
+    // view an earlier start.
+    const stale = row({ runId: "m1", status: "running", ts: "2026-10-01T09:00:00Z" });
+    const v = foldWalk(emptyWalk(WALK), [stale, row({ runId: "m1", status: "completed" })]);
+    expect(foldWalk(v, [stale])).toBe(v);
   });
 });
 
@@ -111,6 +114,38 @@ describe("foldWalk — instants in the listing's and the stream's formats", () =
   it("still never brings a terminal run back, however newer the other row", () => {
     const done = row({ runId: "m1", status: "completed", ts: "2026-10-01T09:37:48Z" });
     expect(fold(done, row({ runId: "m1", ts: "2026-10-01T12:40:00.000001+03:00" })).status).toBe("completed");
+  });
+});
+
+describe("foldWalk — when a run started", () => {
+  const fold = (...rows: WalkRunRow[]) => rows.reduce((v, r) => foldWalk(v, [r]), emptyWalk(WALK));
+  const running = row({ runId: "m1", ts: "2026-10-01T09:37:20Z" });
+  const done = row({ runId: "m1", status: "completed", ts: "2026-10-01T09:40:00Z" });
+  // The listing, spelled as a UTC+3 server does; the only source of a start.
+  const listed = row({ runId: "m1", ts: "2026-10-01T12:38:00.5+03:00", startedAt: "2026-10-01T12:37:14.8+03:00" });
+
+  it("keeps the first instant seen when newer frames name no start", () => {
+    expect(fold(running, done).members.get("m1")).toMatchObject({ status: "completed", ts: done.ts, firstSeenAt: running.ts });
+  });
+
+  it("learns the start from a listing row that is itself too old to take", () => {
+    const m = fold(running, done, listed).members.get("m1")!;
+    expect(m).toMatchObject({ status: "completed", ts: done.ts, startedAt: listed.startedAt, firstSeenAt: running.ts });
+  });
+
+  it("does the same for a sub-agent and for the walk's own run", () => {
+    const child = { parentRunId: "m0" };
+    expect(fold({ ...done, ...child }, { ...listed, ...child }).children?.get("m1")).toMatchObject({ status: "completed", startedAt: listed.startedAt });
+    // Regression: the walk's own row was replaced whole, start and all.
+    expect(fold({ ...listed, runId: WALK }, { ...done, runId: WALK }).walk).toMatchObject({ status: "completed", startedAt: listed.startedAt });
+  });
+
+  it("never moves the start later, and ignores an instant it cannot read", () => {
+    const later = row({ runId: "m1", ts: "2026-10-01T09:41:00Z", startedAt: "2026-10-01T09:39:00Z" });
+    expect(fold(listed, later).members.get("m1")!.startedAt).toBe(listed.startedAt);
+    const garbled = row({ runId: "m1", ts: "not a time" });
+    expect(fold(garbled, running).members.get("m1")!.firstSeenAt).toBe(running.ts);
+    expect(fold(running, garbled).members.get("m1")).toBe(running);
   });
 });
 

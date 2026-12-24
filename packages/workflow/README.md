@@ -8,6 +8,7 @@ It is the canvas of the [loomboard](https://github.com/denn-gubsky/loomboard) ap
 - **JSON view** of the same team, kept in sync with the graph (Canvas, JSON or Split).
 - **Check** asks the runtime what a save would meet, without saving.
 - **Run** a team and follow the walk: which state is active, each run's prompt and result, the sub-agents a run started, and the output.
+- **Run trace:** when each run of the walk worked and for how long, on one time axis under the graph.
 - **Stops:** pause a walk before a wave and see what each run would be sent, or hold answers for review and rule on them.
 - **Decision nodes:** a state that asks a decision model typed questions and routes on the answer, with a questions editor, a lab to try the questions against a model, and the model's answer with its probabilities once a walk has passed through.
 - **Held channels:** release held messages from a channel's panel, for any channel and for a team's own.
@@ -81,7 +82,7 @@ Five methods are required. Each of the others turns on one part of the canvas, a
 | `setBreakpoints`, `getBreakpoints` | Stops: pause before a Starter's wave, or hold a node's answers for review. Without `setBreakpoints` the canvas shows no stop controls. |
 | `readPause`, `answerPause` | Answering a paused walk: continue, release some, abort. Without both, a paused walk can only be aborted. |
 | `reviewRun` | Ruling on a run held for review: approve, send back, reject. |
-| `readRun`, `readRunPrompt`, `watchRunLines` | A run's result, its prompt, and its last lines on the node. |
+| `readRun`, `readRunPrompt`, `watchRunLines` | A run's result, its prompt, and its last lines on the node. The run trace also reads each finished run once, for its tokens. |
 | `watchWalkDecisions` | What a walk's Decision nodes answered (loomcycle 1.110 or later). Without it a Decision node says only which way the walk went. |
 | `listDecisionModels`, `decide` | The Decision lab, and the decision model names shown for a team's own agents (loomcycle 1.107 or later). |
 | `listChannels`, `peekChannel`, `publishChannel` | Channel backlog, the Output panel, the publish composer. |
@@ -101,6 +102,28 @@ What the canvas relies on:
 - **`decide` is a real call.** The Decision lab says so before the operator presses Ask: the runtime charges it to the caller.
 
 A complete binding to `@loomcycle/client` is in the loomboard repo: [`src/lib/workflowCanvasData.ts`](https://github.com/denn-gubsky/loomboard/blob/main/src/lib/workflowCanvasData.ts).
+
+## The run trace
+
+While a walk runs, and after it has ended, the canvas shows its trace under the graph: a lane per state in the order they started, and a bar per run. A held run's bar is striped and a waiting one's is dashed. Clicking a bar selects its state and opens that run; the strip above the trace closes it, and the choice is remembered per browser.
+
+- A run's start is the `startedAt` of its row, or the first instant the canvas saw the run when no row names one. A bar never moves to the right as rows arrive.
+- A run whose times cannot be read is listed in its lane as "time unknown".
+- The token total covers the runs the walk started, not their sub-agents, and says "so far" until every one of them is known.
+
+`RunTrace` draws the same thing anywhere else, for example on a task card:
+
+```tsx
+import { emptyWalk, foldWalk, RunTrace, WorkflowLocaleProvider } from "@loomboard/workflow";
+
+const view = foldWalk(emptyWalk(walkRunId), rows); // the rows watchWalk hands over
+
+<WorkflowLocaleProvider locale="en">
+  <RunTrace view={view} compact onSelect={(state, runId) => openRun(runId)} />
+</WorkflowLocaleProvider>;
+```
+
+It redraws itself every second while the walk is live, unless given `now`. `compact` leaves the lanes alone, without the summary and the axis. `usage` adds tokens by run id, `selectedState` highlights a lane, and `theme` works as on the canvas. It needs the package's stylesheet. `traceOf(view, now)` returns the same trace as data.
 
 ## Without the canvas
 
@@ -138,6 +161,7 @@ Built against loomcycle 1.111. Saving needs 1.104 or later (a team's own definit
 
 ### Unreleased
 
+- The run trace: a timeline of the walk under the graph, and `RunTrace`, `traceOf` and `formatDuration` for a host that draws it elsewhere. `foldWalk` now keeps a run's earliest known start, the walk's own included; `WalkRunRow` gains `firstSeenAt`, which `foldWalk` fills.
 - Stops: arm a pause before a Starter's wave, or hold a node's answers for review, before a start or on a live walk. A paused walk is answered above the graph, and a held run is ruled on in its row and above its conversation. New optional data-layer methods: `getBreakpoints`, `setBreakpoints`, `readPause`, `answerPause`, `reviewRun`; `runTeamDetached` may be given `breakpoints`.
 - The JSON view runs on `@loomcycle/code-editor`: long lines wrap (a Wrap toggle, remembered per browser), and keys and values are coloured in light and dark. Hosts add `import "@loomcycle/code-editor/styles.css"`.
 - `codemirror` and `@codemirror/*` are no longer direct dependencies.

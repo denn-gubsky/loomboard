@@ -27,6 +27,10 @@ export interface WalkRunRow {
   ts: string;
   /** When the run started, where the source says. */
   startedAt?: string;
+  /** Set by foldWalk, never by a host: the earliest instant any row of this
+   *  run carried, once there has been more than one. The stream names no start,
+   *  so until a listing does, this is the best there is. */
+  firstSeenAt?: string;
   /** Members only: the state that started this run, and the WALK's ordinal of
    *  that state visit (1 = the first state the walk ran) — not a per-state
    *  count; visitNumbers turns it into one. */
@@ -99,19 +103,24 @@ export function instantMs(ts: string): number {
  *  that predates it, and the page must not roll the run back. Equal
  *  instants take the newcomer, whatever their spelling (as do two unparseable
  *  ones) — and a terminal row is never replaced by a non-terminal one,
- *  because a run does not come back from completed. */
+ *  because a run does not come back from completed.
+ *
+ *  A row that is not taken still teaches WHEN the run started: a listing that
+ *  lands after a newer stream frame is the only one of the two to say so. */
 export function foldWalk(view: WalkView, rows: readonly WalkRunRow[]): WalkView {
   let walk = view.walk;
   let members: Map<string, WalkRunRow> | undefined;
   let children: Map<string, WalkRunRow> | undefined;
-  const newer = (prev: WalkRunRow | undefined, next: WalkRunRow) => {
-    if (!prev) return true;
+  const newer = (prev: WalkRunRow, next: WalkRunRow) => {
     if (isTerminal(prev.status) && !isTerminal(next.status)) return false;
     return instantMs(next.ts) >= instantMs(prev.ts);
   };
+  // `prev` itself when the row changes nothing, so the view can stay the same.
+  const merge = (prev: WalkRunRow | undefined, next: WalkRunRow) =>
+    !prev ? next : newer(prev, next) ? withIdentity(next, prev) : withEarlierTimes(prev, next);
   for (const r of rows) {
     if (r.runId === view.walkRunId) {
-      if (newer(walk, r)) walk = r;
+      walk = merge(walk, r);
       continue;
     }
     // A run some OTHER run started is a sub-agent, not a member — by its own
@@ -119,18 +128,38 @@ export function foldWalk(view: WalkView, rows: readonly WalkRunRow[]): WalkView 
     // parent is of whatever the run is already known to be.
     const known = (children ?? view.children)?.get(r.runId);
     if (known || (r.parentRunId && r.parentRunId !== view.walkRunId)) {
-      if (!newer(known, r)) continue;
+      const merged = merge(known, r);
+      if (merged === known) continue;
       children ??= new Map(view.children);
-      children.set(r.runId, known ? withIdentity(r, known) : r);
+      children.set(r.runId, merged);
       continue;
     }
     const cur = (members ?? view.members).get(r.runId);
-    if (!newer(cur, r)) continue;
+    const merged = merge(cur, r);
+    if (merged === cur) continue;
     members ??= new Map(view.members);
-    members.set(r.runId, cur ? withIdentity(r, cur) : r);
+    members.set(r.runId, merged);
   }
   if (walk === view.walk && !members && !children) return view;
   return { ...view, walk, members: members ?? view.members, ...(children || view.children ? { children: children ?? view.children } : {}) };
+}
+
+/** The earlier of two instants, by TIME; one that cannot be read never wins. */
+function earlier(a: string | undefined, b: string | undefined): string | undefined {
+  if (!a || !b) return a || b;
+  const [x, y] = [instantMs(a), instantMs(b)];
+  if (y === -Infinity) return a;
+  return x === -Infinity || y < x ? b : a;
+}
+
+const firstSeen = (r: WalkRunRow) => r.firstSeenAt ?? r.ts;
+
+/** `kept`, with an earlier start or first sight learnt from a row that is
+ *  otherwise too old to take — `kept` itself when it teaches nothing. */
+function withEarlierTimes(kept: WalkRunRow, old: WalkRunRow): WalkRunRow {
+  const startedAt = earlier(kept.startedAt, old.startedAt);
+  const firstSeenAt = earlier(firstSeen(kept), firstSeen(old));
+  return startedAt === kept.startedAt && firstSeenAt === firstSeen(kept) ? kept : { ...kept, startedAt, firstSeenAt };
 }
 
 /** The newer row is authoritative for everything that CHANGES — status, and
@@ -145,7 +174,8 @@ function withIdentity(next: WalkRunRow, prev: WalkRunRow): WalkRunRow {
   return {
     ...next,
     parentRunId: next.parentRunId ?? prev.parentRunId,
-    startedAt: next.startedAt ?? prev.startedAt,
+    startedAt: earlier(prev.startedAt, next.startedAt),
+    firstSeenAt: earlier(firstSeen(prev), firstSeen(next)),
     state: next.state ?? prev.state,
     stateVisit: next.stateVisit ?? prev.stateVisit,
     waveId: next.waveId ?? prev.waveId,
