@@ -172,14 +172,19 @@
 }
 
 /* ---- nodes ---- */
+/* One width for every node, give or take: the row then reads as a row, and
+ * the gap between two neighbours (lib/layout.ts COLUMN_WIDTH) is known, so a
+ * transition's route fits in it (lib/flow.ts ROUTE_CHARS). */
 .loomboard-workflow .lb-wf-node {
-  min-width: 170px;
-  max-width: 260px;
-  padding: 8px 10px;
+  min-width: 190px;
+  max-width: 220px;
+  padding: 10px 12px;
   border: 1px solid var(--lb-wf-border);
-  border-radius: 7px;
+  border-radius: 10px;
   background: var(--lb-wf-bg);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 8%);
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 6%),
+    0 4px 12px rgb(0 0 0 / 5%);
 }
 .loomboard-workflow .lb-wf-node.is-selected {
   border-color: var(--lb-wf-accent);
@@ -204,6 +209,7 @@
   gap: 6px;
 }
 .loomboard-workflow .lb-wf-node__title {
+  font-size: 14px;
   font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -404,9 +410,12 @@
 .loomboard-workflow .lb-wf-edge--conditional .react-flow__edge-path {
   stroke: var(--lb-wf-conditional);
 }
+/* The label takes the pointer (xyflow turns it off) so that pointing at a
+ * shortened route shows the whole step, from the <title> inside it. */
 .loomboard-workflow .react-flow__edge-text {
   fill: var(--lb-wf-fg);
   font-size: 11px;
+  pointer-events: all;
 }
 
 /* ---- minimap ----
@@ -480,7 +489,6 @@
  * row between its Starter and its sink. Squared like a state, bordered in the
  * Starter's accent so the pair reads as one thing. */
 .loomboard-workflow .lb-wf-node--agentref {
-  min-width: 170px;
   border-color: var(--lb-wf-accent);
 }
 .loomboard-workflow .react-flow__minimap-node.is-agentref {
@@ -493,7 +501,6 @@
   margin-top: 4px;
   border-top: 1px solid var(--lb-wf-border);
   padding-top: 4px;
-  max-width: 260px;
 }
 .loomboard-workflow .lb-wf-node__result-text {
   margin: 2px 0 0;

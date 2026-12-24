@@ -12,6 +12,8 @@ import {
   mergeMeasured,
   toDataEdges,
   toFlowEdges,
+  routeText,
+  ROUTE_CHARS,
   toVariableEdges,
   toFlowNodes,
   visibleEdges,
@@ -104,7 +106,16 @@ describe("toFlowEdges", () => {
   it("writes only the route on a short forward hop, and nothing for plain success", () => {
     // The two states are at its ends, and their names do not fit between them.
     expect(edges.find((e) => e.id === "code success review")!.label).toBe("");
-    expect(edges.find((e) => e.id === "code conditional:ready ship")!.label).toBe("conditional:ready");
+    expect(edges.find((e) => e.id === "code conditional:ready ship")!.label).toBe("ready");
+  });
+
+  it("cuts a route to what fits between two nodes", () => {
+    expect(routeText("conditional:out.verdict == 'drop'")).toBe("out.verdict == 'drop'".slice(0, 19) + "…");
+    expect(routeText("pushback:redo")).toBe("redo");
+    // A route with nothing after its kind is written as it is.
+    expect(routeText("pushback")).toBe("pushback");
+    expect(routeText("conditional:")).toBe("conditional:");
+    expect(Array.from(routeText("conditional:" + "😀".repeat(30)))).toHaveLength(ROUTE_CHARS);
   });
 
   it("writes the whole step on an edge that arcs back under the row", () => {

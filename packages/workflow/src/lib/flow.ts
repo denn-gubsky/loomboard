@@ -370,12 +370,25 @@ export function transitionLabel(e: CanvasEdge): string {
 
 /** What is written on a transition. A short forward hop between neighbours
  *  already shows its two states, and their names do not fit the gap between
- *  them: it carries its route alone, and nothing for plain `success`. An edge
+ *  them: it carries its route alone, shortened, and nothing for plain `success`. An edge
  *  that cannot be read off its ends keeps the whole step: one that arcs under
  *  the row, and one that runs beside a data edge. */
 export function drawnLabel(e: CanvasEdge, plainHop: boolean): string {
   if (!plainHop) return transitionLabel(e);
-  return e.on === "success" ? "" : e.on;
+  return e.on === "success" ? "" : routeText(e.on);
+}
+
+/** How many characters of a route fit between two neighbouring nodes. */
+export const ROUTE_CHARS = 20;
+
+/** A route as it is written in that gap: its condition or reason without the
+ *  kind in front (`conditional:` and `pushback:` are already the edge's colour
+ *  and dash), cut to what fits. The whole route stays in the edge's
+ *  aria-label and in the Inspector. */
+export function routeText(on: string): string {
+  const own = on.slice(on.indexOf(":") + 1).trim();
+  const chars = Array.from(own || on);
+  return chars.length > ROUTE_CHARS ? `${chars.slice(0, ROUTE_CHARS - 1).join("")}…` : chars.join("");
 }
 
 /** The edges to draw: everything, or — with transitions switched off — only
