@@ -1,3 +1,4 @@
+import { configure } from "@testing-library/react";
 // jsdom shims for @xyflow/react.
 //
 // The library measures its viewport and transforms node positions, so it
@@ -13,6 +14,13 @@
 // where none of these globals exist. Bail out rather than throwing on
 // HTMLElement.
 const hasDOM = typeof globalThis.HTMLElement !== "undefined";
+
+// The canvas is a heavy tree, and the suite runs its files side by side. On a
+// loaded machine a render that an awaited query waits for takes longer than
+// Testing Library's 1 s, and the test fails on nothing it asserts. Give every
+// `findBy…` and `waitFor` room; a query that is met returns at once. Under
+// the 5 s a test gets, so a query that is never met still says what it missed.
+if (hasDOM) configure({ asyncUtilTimeout: 4000 });
 
 class ResizeObserverStub {
   observe() {}

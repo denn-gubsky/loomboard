@@ -52,6 +52,7 @@ function layer(o: Partial<WorkflowDataLayer> = {}) {
     forkTeam,
     runTeamDetached: run,
     watchWalk: (_id, onRows) => {
+      watches++;
       push = onRows;
       onRows([row()]);
       return () => undefined;
@@ -74,9 +75,17 @@ async function open(l: WorkflowDataLayer, props: Partial<WorkflowCanvasProps> = 
   render(<WorkflowCanvas dataLayer={l} teamName="desk" {...props} />);
   await screen.findByTestId("node-wave");
 }
+// How many times a canvas began to watch a walk.
+let watches = 0;
+/** Starts the walk and waits until the canvas watches it. The walk's id is on
+ *  screen a moment before that: the watch begins in an effect, after the
+ *  render. A row sent in between went nowhere, and the watch then began with
+ *  a newer "running" row, so a pause sent by the test was never shown. */
 async function start() {
+  const before = watches;
   fireEvent.click(button("Run"));
   await screen.findByTestId("walk-id");
+  await waitFor(() => expect(watches).toBeGreaterThan(before));
 }
 
 describe("WorkflowCanvas: arming stops", () => {

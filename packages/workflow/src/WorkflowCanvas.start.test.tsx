@@ -38,6 +38,15 @@ function layer(runTeamDetached: (t: Target) => Promise<DetachedRun>) {
   return { l, run };
 }
 
+/** Presses Run once it can be pressed. The button is drawn before the team is
+ *  loaded, disabled until then, so a press on its first appearance can land on
+ *  the disabled one and start nothing. */
+async function clickRun() {
+  const run = (await screen.findByRole("button", { name: "Run" })) as HTMLButtonElement;
+  await waitFor(() => expect(run.disabled).toBe(false));
+  fireEvent.click(run);
+}
+
 describe("WorkflowCanvas — a Start that is safe to retry (G24)", () => {
   it("sends the same key when a start that got no answer is pressed again, so the team cannot run twice", async () => {
     let calls = 0;
@@ -67,7 +76,7 @@ describe("WorkflowCanvas — a Start that is safe to retry (G24)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Run" }));
     await screen.findByTestId("walk-id");
     fireEvent.click(await screen.findByRole("button", { name: "Back to Edit" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Run" }));
+    await clickRun();
     await waitFor(() => expect(run).toHaveBeenCalledTimes(2));
     const [first, second] = run.mock.calls.map((c) => c[0].idempotencyKey);
     expect(second).not.toBe(first);
