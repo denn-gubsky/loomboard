@@ -101,13 +101,19 @@ describe("toFlowNodes", () => {
 describe("toFlowEdges", () => {
   const edges = toFlowEdges(model, validateModel(model));
 
-  it("labels every transition with the step it takes, and a named route with its route", () => {
-    // Unlabelled, a transition beside a data row read as a second data path.
-    expect(edges.find((e) => e.id === "code success review")!.label).toBe("code → review");
+  it("writes only the route on a short forward hop, and nothing for plain success", () => {
+    // The two states are at its ends, and their names do not fit between them.
+    expect(edges.find((e) => e.id === "code success review")!.label).toBe("");
+    expect(edges.find((e) => e.id === "code conditional:ready ship")!.label).toBe("conditional:ready");
+  });
+
+  it("writes the whole step on an edge that arcs back under the row", () => {
     expect(edges.find((e) => e.id === "review pushback:redo code")!.label).toBe("review → code · pushback:redo");
-    expect(edges.find((e) => e.id === "code conditional:ready ship")!.label).toBe(
-      "code → ship · conditional:ready",
-    );
+  });
+
+  it("names the whole step for a reader who cannot see the edge", () => {
+    expect(edges.find((e) => e.id === "code success review")!.ariaLabel).toBe("code → review");
+    expect(edges.find((e) => e.id === "code conditional:ready ship")!.ariaLabel).toBe("code → ship · conditional:ready");
   });
 
   it("drops only the transitions when they are switched off", () => {
@@ -359,6 +365,8 @@ describe("toDataEdges", () => {
     // is already on screen as the data row.
     const control = toFlowEdges(wired, []).find((e) => e.id === "triage success work")!;
     expect(control.className).toContain("lb-wf-edge--follows");
+    // Beside a data edge it keeps its states: unnamed, it read as a second data path.
+    expect(control.label).toBe("triage → work");
     expect(followsData(wired, "triage", "work")).toBe(true);
     // intake → work shares no channel: not a restatement of anything.
     expect(followsData(wired, "intake", "work")).toBe(false);
