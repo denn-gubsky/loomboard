@@ -75,7 +75,10 @@ export function pruneArmed(armed: readonly string[], model: CanvasModel): string
 
 const HEAD =
   /^Team "(?:[^"\\]|\\.)*": state ("(?:[^"\\]|\\.)*") paused BEFORE dispatching wave .* \((\d+) runs in the wave, (\d+) pending\)\.$/;
-const PROMPT = /^\[(\d+)\] (.+?) ← (.*)$/;
+// Every character but a line feed, by class and not by `.`: a carriage return
+// or U+2028 in a message must not make its own line fail to match, or a line
+// the message forged could take its place and the count would still agree.
+const PROMPT = /^\[(\d+)\] ([^\n]+?) ← ([^\n]*)$/;
 
 /** A pause, read from the question the walk asks (loomcycle's
  *  formatBreakpoint). undefined for any other question, such as an iteration
@@ -101,17 +104,25 @@ export function readPauseQuestion(id: string, question: string, expiresAt?: stri
   const end = question.lastIndexOf("\nReply `continue` to dispatch all ");
   const text = nl < 0 ? "" : question.slice(nl + 1, end > nl ? end : end === nl ? nl + 1 : undefined);
   const prompts: PausePrompt[] = [];
+  // Fails closed: text before the first prompt, or indexes that do not rise
+  // within the wave, are not a list the runtime wrote.
+  let sound = true;
   for (const line of text.split("\n")) {
     const p = PROMPT.exec(line);
-    if (p) prompts.push({ index: Number(p[1]), agent: p[2], message: p[3] });
-    else if (prompts.length) prompts[prompts.length - 1].message += `\n${line}`;
+    if (p) {
+      const index = Number(p[1]);
+      const last = prompts.length ? prompts[prompts.length - 1].index : -1;
+      if (index <= last || index >= Number(m[2])) sound = false;
+      prompts.push({ index, agent: p[2], message: p[3] });
+    } else if (prompts.length) prompts[prompts.length - 1].message += `\n${line}`;
+    else if (line.trim()) sound = false;
   }
   return {
     id,
     state,
     pending,
     waveSize: Number(m[2]),
-    ...(prompts.length === pending ? { prompts } : text ? { text } : {}),
+    ...(sound && prompts.length === pending ? { prompts } : text ? { text } : {}),
     ...(expiresAt ? { expiresAt } : {}),
   };
 }
