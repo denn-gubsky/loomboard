@@ -15,6 +15,8 @@ import type { PreviewLine } from "./tilePreview";
 
 /** How often a run's lines may redraw its node at most. */
 const LINES_COALESCE_MS = 250;
+/** How many of a team's walks the canvas offers to turn to. */
+const WALKS_LISTED = 50;
 import { watchWalk } from "./walkWatch";
 
 // loomboard's binding of @loomboard/workflow's injected data layer to
@@ -262,6 +264,33 @@ export function workflowDataLayer(client: LoomcycleClient, t: AppMessages = en):
     // bursts that would otherwise redraw the canvas per token.
     watchRunLines(runId, onLines, onError) {
       return follow(runId, runLineFolder(), onLines, onError);
+    },
+
+    // The caller's own walks of one team, newest first. A walk's own run is
+    // named `team:<name>` (loomcycle teamWalkAgentPrefix); the listing has no
+    // filter for it, so the caller's runs are read and narrowed here. Another
+    // person's walk is not in it: a host that knows its run id opens it with
+    // the canvas's `runId`.
+    async listWalks(teamName) {
+      const runs = await client.listUserAgents(await selfUserId(), { status: "all" });
+      return runs
+        .filter((r) => r.agent === `team:${teamName}`)
+        .sort((a, b) => Date.parse(b.started_at) - Date.parse(a.started_at))
+        .slice(0, WALKS_LISTED)
+        .map((r) => ({
+          runId: r.run_id,
+          status: r.status,
+          ...(r.started_at ? { startedAt: r.started_at } : {}),
+          ...(r.awaited_state ? { awaited: r.awaited_state } : {}),
+        }));
+    },
+
+    // The version a walk runs is written on its own run when it starts. A walk
+    // from before versions were recorded has none: null, never the current one.
+    async readWalkTeam(runId) {
+      const team = (await client.getRun(runId)).spec?.team;
+      if (!team) return null;
+      return { name: team.name, defId: team.def_id, ...(typeof team.version === "number" ? { version: team.version } : {}) };
     },
 
     // The canvas's own chat with a member: the run's whole conversation. The

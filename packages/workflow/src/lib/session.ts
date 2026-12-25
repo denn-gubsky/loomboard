@@ -40,6 +40,8 @@ export const INITIAL: SessionState = { mode: "edit", phase: "idle", armed: [] };
 
 export type SessionEvent =
   | { t: "start"; runId: string; debug: boolean }
+  /** Watch a walk that is already there: one started elsewhere, or earlier. */
+  | { t: "open"; runId: string }
   | { t: "parked" }
   | { t: "released" }
   | { t: "ended"; status: EndStatus; detail?: string }
@@ -63,6 +65,15 @@ export function reduce(s: SessionState, e: SessionEvent): SessionState {
         runId: e.runId,
         armed: s.armed,
       };
+
+    case "open":
+      // Unlike a start this may replace a live walk: nothing is stopped by
+      // it, the surface only turns to another walk. Whether that walk is
+      // running, parked or over is not known yet: its own run says, and the
+      // "parked" and "ended" events follow from it. The stops are the walk's
+      // own and are read from it, so the set carried here is dropped.
+      if (s.runId === e.runId) return s;
+      return { mode: "run", phase: "running", runId: e.runId, armed: [] };
 
     case "parked":
       if (s.phase !== "running") return s;

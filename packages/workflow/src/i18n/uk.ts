@@ -857,6 +857,18 @@ export const uk: WorkflowMessages = {
     sent: "Надіслано. З'явиться тут, коли агент його отримає.",
     failed: (error) => `Не надіслано: ${error}`,
   },
+  walks: {
+    label: "Обходи цієї команди",
+    title: "Показати інший обхід цієї команди. Нічого при цьому не зупиняється.",
+    none: "Обходів поки немає",
+    pick: "Обходи…",
+    refresh: "Прочитати список знову",
+    failed: (error) => `Не вдалося отримати список обходів: ${error}`,
+    option: (status, when, id) => [status, when, id].filter(Boolean).join(" · "),
+    statuses: { running: "працює", waiting: "чекає на вас", completed: "завершений", failed: "з помилкою", cancelled: "зупинений", rejected: "відхилений", queued: "у черзі" },
+    otherVersion: (walk) => `Цей обхід іде за версією ${walk} команди. Граф показує іншу версію, тому стани можуть не збігатися.`,
+    otherTeam: (team) => `Цей обхід належить команді ${team}, а не показаній.`,
+  },
   review: {
     label: (agent) => `Рішення щодо ${agent}`,
     heldAnswer: (round) => (round > 1 ? `Утримувана відповідь, редакція ${round}` : "Утримувана відповідь"),

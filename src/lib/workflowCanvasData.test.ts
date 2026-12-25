@@ -69,6 +69,25 @@ describe("workflowDataLayer — run and channel reads", () => {
     expect(sendRunInput).toHaveBeenCalledWith("m1", "use the new parser");
   });
 
+  it("lists the caller's own walks of one team, newest first, and reads the version a walk runs", async () => {
+    const run = (run_id: string, agent: string, started_at: string, extra: object = {}) => ({ run_id, agent, started_at, status: "running", ...extra });
+    const listUserAgents = vi.fn(async () => [
+      run("w1", "team:blog", "2026-12-25T09:00:00Z", { status: "completed" }),
+      run("m1", "writer", "2026-12-25T09:00:01Z"),
+      run("w2", "team:blog", "2026-12-25T10:00:00Z", { awaited_state: "interrupted" }),
+      run("w3", "team:blog-2", "2026-12-25T11:00:00Z"),
+    ]);
+    const getRun = vi.fn(async (id: string) => (id === "w2" ? { run_id: id, spec: { team: { name: "blog", def_id: "d7", version: 7 } } } : { run_id: id }));
+    const layer = workflowDataLayer(client({ listUserAgents, getRun }));
+    expect(await layer.listWalks!("blog")).toEqual([
+      { runId: "w2", status: "running", startedAt: "2026-12-25T10:00:00Z", awaited: "interrupted" },
+      { runId: "w1", status: "completed", startedAt: "2026-12-25T09:00:00Z" },
+    ]);
+    expect(listUserAgents).toHaveBeenCalledWith("u-self", { status: "all" });
+    expect(await layer.readWalkTeam!("w2")).toEqual({ name: "blog", defId: "d7", version: 7 });
+    expect(await layer.readWalkTeam!("w1")).toBeNull();
+  });
+
   it("watchRunLines stops following when told to, and does not report the abort as an error", async () => {
     let signal: AbortSignal | undefined;
     const streamRunByID = vi.fn(async function* (_id: string, o: { signal: AbortSignal }) {
