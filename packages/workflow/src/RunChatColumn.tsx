@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { isTerminal, rowPhase, visitNumbers, type WalkRunRow } from "./lib/runs";
 import { ReviewBar } from "./ReviewBar";
+import { HoldBar } from "./HoldBar";
 import type { HeldAnswer, ReviewVerdict, RunChatTarget } from "./types";
 import { useWorkflowI18n } from "./i18n";
 
@@ -21,13 +22,16 @@ export interface RunChatColumnProps {
    *  list: the runtime stores a run's answer when it completes, so for a HELD
    *  run this conversation is where the answer can be read. */
   reviewRun?: (runId: string, verdict: ReviewVerdict) => Promise<void>;
+  /** Stop the shown member at the end of its turn, or let it go. Here because
+   *  this conversation is where a stopped member is written to. */
+  holdRun?: (runId: string, hold: boolean) => Promise<void>;
   /** For the verdict's round. The answer itself is in the conversation. */
   readHeldAnswer?: (runId: string) => Promise<HeldAnswer | null>;
   /** A run picked elsewhere: its conversation is shown. */
   focusRun?: { runId: string };
 }
 
-export function RunChatColumn({ state, rows, renderRunChat, onDetails, reviewRun, readHeldAnswer, focusRun }: RunChatColumnProps) {
+export function RunChatColumn({ state, rows, renderRunChat, onDetails, reviewRun, holdRun, readHeldAnswer, focusRun }: RunChatColumnProps) {
   const { t } = useWorkflowI18n();
   const [picked, setPicked] = useState(focusRun?.runId);
   useEffect(() => {
@@ -67,6 +71,7 @@ export function RunChatColumn({ state, rows, renderRunChat, onDetails, reviewRun
         </button>
       </header>
       {reviewRun && rowPhase(run) === "held" && <ReviewBar key={run.runId} row={run} onVerdict={reviewRun} readHeld={readHeldAnswer} showAnswer={false} />}
+      {holdRun && !isSub(run) && <HoldBar key={`hold-${run.runId}`} row={run} onHold={holdRun} />}
       <div className="lb-wf-runchat__body">
         {/* Keyed by run, so switching runs opens that conversation afresh. */}
         <div key={run.runId} className="lb-wf-runchat__chat">

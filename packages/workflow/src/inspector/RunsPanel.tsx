@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { rowPhase, visitNumbers, waitingNote, type WalkRunRow } from "../lib/runs";
 import { ReviewBar } from "../ReviewBar";
+import { HoldBar } from "../HoldBar";
 import type { HeldAnswer, ReviewVerdict, RunDetail, RunPrompt } from "../types";
 import { useWorkflowI18n } from "../i18n";
 
@@ -26,13 +27,16 @@ export interface RunsPanelProps {
   childrenOf?: (runId: string) => WalkRunRow[];
   /** Rule on a held run. Absent: a held run is only shown. */
   reviewRun?: (runId: string, verdict: ReviewVerdict) => Promise<void>;
+  /** Stop a member at the end of its turn, or let it go. Absent: no such
+   *  control. Offered on the state's own runs, not on their sub-agents. */
+  holdRun?: (runId: string, hold: boolean) => Promise<void>;
   /** What a held run waits on, shown with its verdict controls. */
   readHeldAnswer?: (runId: string) => Promise<HeldAnswer | null>;
   /** A run picked elsewhere: its row is opened. A new object opens it again. */
   focusRun?: { runId: string };
 }
 
-export function RunsPanel({ rows, readRun, readRunPrompt, noRuns, childrenOf, reviewRun, readHeldAnswer, focusRun }: RunsPanelProps) {
+export function RunsPanel({ rows, readRun, readRunPrompt, noRuns, childrenOf, reviewRun, holdRun, readHeldAnswer, focusRun }: RunsPanelProps) {
   const { t } = useWorkflowI18n();
   const [open, setOpen] = useState<string | null>(null);
   useEffect(() => {
@@ -60,7 +64,7 @@ export function RunsPanel({ rows, readRun, readRunPrompt, noRuns, childrenOf, re
             .filter(Boolean)
             .join(" · ");
           return (
-            <RunRow key={r.runId} row={r} where={where} open={open} setOpen={setOpen} readRun={readRun} readRunPrompt={readRunPrompt} childrenOf={childrenOf} reviewRun={reviewRun} readHeldAnswer={readHeldAnswer} depth={0} />
+            <RunRow key={r.runId} row={r} where={where} open={open} setOpen={setOpen} readRun={readRun} readRunPrompt={readRunPrompt} childrenOf={childrenOf} reviewRun={reviewRun} holdRun={holdRun} readHeldAnswer={readHeldAnswer} depth={0} />
           );
         })}
       </ul>
@@ -82,6 +86,7 @@ function RunRow({
   readRunPrompt,
   childrenOf,
   reviewRun,
+  holdRun,
   readHeldAnswer,
   depth,
 }: {
@@ -93,6 +98,7 @@ function RunRow({
   readRunPrompt?: (runId: string) => Promise<RunPrompt>;
   childrenOf?: (runId: string) => WalkRunRow[];
   reviewRun?: (runId: string, verdict: ReviewVerdict) => Promise<void>;
+  holdRun?: (runId: string, hold: boolean) => Promise<void>;
   readHeldAnswer?: (runId: string) => Promise<HeldAnswer | null>;
   depth: number;
 }) {
@@ -121,6 +127,7 @@ function RunRow({
       )}
       {phase === "held" && reviewRun && <ReviewBar row={r} onVerdict={reviewRun} readHeld={readHeldAnswer} />}
       {note && <div className="lb-wf-runs__note">{note}</div>}
+      {depth === 0 && holdRun && <HoldBar row={r} onHold={holdRun} />}
       {open === r.runId && <RunDetailView runId={r.runId} readRun={readRun} readRunPrompt={readRunPrompt} />}
       {children.length > 0 && (
         <ul className="lb-wf-runs__list lb-wf-runs__children" aria-label={t.runs.subAgentsOf(r.agent)}>

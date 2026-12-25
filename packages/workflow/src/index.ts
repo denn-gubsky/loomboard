@@ -277,3 +277,4 @@ export type {
 } from "./types";
 
 export { StaleReviewError } from "./types";
+export { HoldBar, holdable, type HoldBarProps } from "./HoldBar";
