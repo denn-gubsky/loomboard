@@ -253,6 +253,7 @@ export type {
   DecisionModelInfo,
   DetachedRun,
   PauseAnswer,
+  HeldAnswer,
   PauseCap,
   RunLimits,
   WalkCounts,
@@ -274,3 +275,5 @@ export type {
   WorkflowCanvasProps,
   WorkflowDataLayer,
 } from "./types";
+
+export { StaleReviewError } from "./types";

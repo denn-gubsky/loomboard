@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import type { LoomcycleClient } from "@loomcycle/client";
+import { LoomcycleError, type LoomcycleClient } from "@loomcycle/client";
+import { StaleReviewError } from "@loomboard/workflow";
 import { workflowDataLayer } from "./workflowCanvasData";
 
 // The host's run and channel reads (RFC CZ M3b): the SDK → canvas mapping.
@@ -263,6 +264,30 @@ describe("workflowDataLayer — stops, pauses and reviews", () => {
     const runTeam = vi.fn(async () => ({ run_id: "r1", status: "running" }));
     await workflowDataLayer(client({ runTeam })).runTeamDetached!({ defId: "d1", limits: { states: { develop: 4 } } });
     expect(runTeam).toHaveBeenCalledWith({ defId: "d1", limits: { states: { develop: 4 } }, mode: "detach" });
+  });
+
+  it("reads what a run is held on, and sends its round with the verdict", async () => {
+    const getRun = vi.fn(async () => ({ run_id: "m1", status: "running", held_review: { round: 2, answer: "draft two", expires_at: "2026-12-26T00:00:00Z" } }));
+    const reviewRun = vi.fn(async () => ({}));
+    const layer = workflowDataLayer(client({ getRun, reviewRun }));
+    expect(await layer.readHeldAnswer!("m1")).toEqual({ round: 2, answer: "draft two", expiresAt: "2026-12-26T00:00:00Z" });
+    await layer.reviewRun!("m1", { action: "approve", round: 2 });
+    await layer.reviewRun!("m1", { action: "sendBack", feedback: "shorter", round: 2 });
+    expect(reviewRun.mock.calls).toEqual([["m1", "approve", { round: 2 }], ["m1", "reject", { feedback: "shorter", round: 2 }]]);
+    const none = vi.fn(async () => ({ run_id: "m1", status: "running" }));
+    expect(await workflowDataLayer(client({ getRun: none })).readHeldAnswer!("m1")).toBeNull();
+  });
+
+  it("says a verdict came too late when the run is held at another round, and passes other refusals through", async () => {
+    const stale = vi.fn(async () =>
+      Promise.reject(new LoomcycleError("409 round_mismatch", { status: 409, code: "round_mismatch", bodyText: '{"code":"round_mismatch","round":3}' })),
+    );
+    const err = await workflowDataLayer(client({ reviewRun: stale })).reviewRun!("m1", { action: "approve", round: 2 }).catch((e) => e);
+    expect(err).toBeInstanceOf(StaleReviewError);
+    expect((err as StaleReviewError).round).toBe(3);
+    const notHeld = vi.fn(async () => Promise.reject(new LoomcycleError("409 not_held", { status: 409, code: "not_held" })));
+    const other = await workflowDataLayer(client({ reviewRun: notHeld })).reviewRun!("m1", { action: "approve" }).catch((e) => e);
+    expect(other).not.toBeInstanceOf(StaleReviewError);
   });
 
   it("sends a run back as a reject with feedback, and refuses blank feedback, which would end the run", async () => {

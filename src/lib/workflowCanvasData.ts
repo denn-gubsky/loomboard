@@ -1,5 +1,5 @@
 import { en, type AppMessages } from "../i18n/en";
-import type { LoomcycleClient } from "@loomcycle/client";
+import { LoomcycleError, type LoomcycleClient } from "@loomcycle/client";
 import type {
   ChannelInfo,
   DetachedRun,
@@ -9,7 +9,7 @@ import type {
   WorkflowDataLayer,
 } from "@loomboard/workflow";
 import { getChunk, queryChunks, queryDocuments } from "./workflowApi";
-import { hookNamesOf, pauseAction, pauseReply, readDecision, readPauseData, readPauseQuestion } from "@loomboard/workflow";
+import { hookNamesOf, pauseAction, pauseReply, readDecision, readPauseData, readPauseQuestion, StaleReviewError } from "@loomboard/workflow";
 import { runLineFolder } from "./runLines";
 import type { PreviewLine } from "./tilePreview";
 
@@ -41,6 +41,16 @@ async function getActiveTeamDef(client: LoomcycleClient, name: string, t: AppMes
     throw new Error(t.canvas.teamNoActive(name));
   }
   return (await client.getTeamDef(summary.active_def_id)) as TeamDefDetail;
+}
+
+/** The round a `round_mismatch` body names, when it can be read. */
+function roundOf(body: string | undefined): number | undefined {
+  try {
+    const round = (JSON.parse(body ?? "") as { round?: unknown }).round;
+    return typeof round === "number" ? round : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 export function workflowDataLayer(client: LoomcycleClient, t: AppMessages = en): WorkflowDataLayer {
@@ -157,14 +167,30 @@ export function workflowDataLayer(client: LoomcycleClient, t: AppMessages = en):
     // The wire has two decisions: a reject WITH feedback sends the run back,
     // one without ends it. So blank feedback is refused here, or "send back"
     // would end the run.
+    // The round, when the canvas read one, goes with the verdict: a run sent
+    // back meanwhile is held at a later round, and the runtime refuses (409
+    // `round_mismatch`) rather than rule on an answer nobody here has read.
     async reviewRun(runId, verdict) {
-      if (verdict.action !== "sendBack") {
-        await client.reviewRun(runId, verdict.action);
-        return;
-      }
+      const send = async (decision: "approve" | "reject", feedback?: string) => {
+        const opts = { ...(feedback ? { feedback } : {}), ...(verdict.round === undefined ? {} : { round: verdict.round }) };
+        try {
+          if (Object.keys(opts).length) await client.reviewRun(runId, decision, opts);
+          else await client.reviewRun(runId, decision);
+        } catch (e) {
+          if (e instanceof LoomcycleError && e.code === "round_mismatch") throw new StaleReviewError(e.message, roundOf(e.bodyText));
+          throw e;
+        }
+      };
+      if (verdict.action !== "sendBack") return send(verdict.action);
       const feedback = verdict.feedback.trim();
       if (!feedback) throw new Error(t.canvas.feedbackNeeded);
-      await client.reviewRun(runId, "reject", { feedback });
+      await send("reject", feedback);
+    },
+    // What a held run waits on. A runtime before 1.192 does not say.
+    async readHeldAnswer(runId) {
+      const held = (await client.getRun(runId)).held_review;
+      if (!held) return null;
+      return { round: held.round, answer: held.answer ?? "", ...(held.expires_at ? { expiresAt: held.expires_at } : {}) };
     },
 
     // Hydrate from listWalkRuns, then stream the walk's transitions — under
