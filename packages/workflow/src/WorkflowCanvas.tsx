@@ -280,7 +280,12 @@ function WorkflowCanvasInner({
   // of this goes near `setModel`.
   const onStopsError = useCallback((e: unknown) => setError(e === undefined ? undefined : t.stops.notChanged(msg(e))), [t]);
   const stops = useStops(dataLayer, session, dispatchSession, onStopsError);
-  const canArm = !!dataLayer.setBreakpoints;
+  // A read-only canvas can be pointed at a walk (`runId`). It then watches:
+  // it arms and clears no stops, answers no pause and stops no walk. With no
+  // walk a read-only embed still shows where stops can be set, as before:
+  // it cannot start a walk, so they reach none.
+  const watchOnly = readonly && session.runId !== undefined;
+  const canArm = !watchOnly && !!dataLayer.setBreakpoints;
   const live = isLive(session);
   // On a live walk, what the runtime holds. Otherwise only what a start would
   // send: a stop on a state since deleted is not one.
@@ -1296,7 +1301,7 @@ function WorkflowCanvasInner({
   // the cancel fails — an older runtime 409s it.
   const abortWalk = useCallback(async () => {
     const runId = session.runId;
-    if (!dataLayer.cancelWalk || !runId || !isLive(session)) return;
+    if (readonly || !dataLayer.cancelWalk || !runId || !isLive(session)) return;
     setBusy(true);
     setError(undefined);
     try {
@@ -1458,7 +1463,8 @@ function WorkflowCanvasInner({
           </button>
         )}
 
-        {isLive(session) &&
+        {!readonly &&
+          isLive(session) &&
           (abort.available ? (
             <ToolButton icon={Square} label={t.canvas.abort} onClick={abortWalk} disabled={busy} />
           ) : (
@@ -1548,7 +1554,7 @@ function WorkflowCanvasInner({
         </div>
       )}
 
-      {parked.pause && (
+      {!readonly && parked.pause && (
         <PauseBar
           // Per pause, so the count starts again at 1.
           key={parked.pause.id}

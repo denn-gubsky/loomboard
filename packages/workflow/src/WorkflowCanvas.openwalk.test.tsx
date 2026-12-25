@@ -107,4 +107,34 @@ describe("WorkflowCanvas: a walk it did not start", () => {
     rerender(<WorkflowCanvas dataLayer={l} teamName="blog" runId="w_now" />);
     await waitFor(() => expect(screen.queryByText(/This walk runs version/)).toBeNull());
   });
+
+  it("only watches a live walk when it is read-only: no stop, no stops, no answer to a pause", async () => {
+    const cancelWalk = vi.fn(async () => ({ stopped: true }));
+    const setBreakpoints = vi.fn(async () => ({ armed: [] }));
+    const answerPause = vi.fn(async () => undefined);
+    const { l, watched } = layer({
+      cancelWalk,
+      setBreakpoints,
+      getBreakpoints: async () => ({ armed: ["write:before_dispatch"] }),
+      readPause: async () => ({ id: "p1", state: "write", pending: 1, prompts: [] }) as never,
+      answerPause,
+      listWalks: async () => [{ runId: "w1", status: "running" }],
+      watchWalk: (id, onRows) => {
+        watched.push(id);
+        onRows([{ runId: id, agentId: "a_walk", agent: "team:blog", status: "running", ts: "2026-12-25T10:00:00Z", awaited: "interrupted" }]);
+        return () => undefined;
+      },
+    });
+    render(<WorkflowCanvas dataLayer={l} teamName="blog" runId="w1" mode="readonly" />);
+    await waitFor(() => expect(watched).toEqual(["w1"]));
+    expect(await screen.findByText("Paused at a breakpoint")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Abort" })).toBeNull();
+    expect(screen.queryByTestId("stops-count")).toBeNull();
+    expect(screen.queryByLabelText("Walks of this team")).toBeNull();
+    expect(document.querySelector(".lb-wf-pause")).toBeNull();
+    expect(document.querySelector(".lb-wf-stop")).toBeNull();
+    expect(cancelWalk).not.toHaveBeenCalled();
+    expect(setBreakpoints).not.toHaveBeenCalled();
+    expect(answerPause).not.toHaveBeenCalled();
+  });
 });
