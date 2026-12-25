@@ -2165,3 +2165,11 @@
 .loomboard-workflow .lb-wf-chat__status {
   padding: 0 8px 6px;
 }
+/* Turning the canvas to another walk of the team. */
+.loomboard-workflow .lb-wf-walks {
+  width: auto;
+  max-width: 220px;
+}
+.loomboard-workflow .lb-wf-walknote {
+  margin: 0;
+}

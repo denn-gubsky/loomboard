@@ -460,6 +460,14 @@ export interface WorkflowDataLayer {
   /** Rule on a run held for review. A refusal must reject: the run is still
    *  held. Optional: without it a held run is shown and cannot be ruled on. */
   reviewRun?(runId: string, verdict: ReviewVerdict): Promise<void>;
+  /** The walks of one team the caller can see, newest first: for turning the
+   *  canvas to another of them. Optional: without it the canvas shows only
+   *  the walk it started or was given. */
+  listWalks?(teamName: string): Promise<WalkSummary[]>;
+  /** Which team version a walk runs. Null when the runtime did not record it.
+   *  Optional: without it the canvas cannot say that the graph on screen is
+   *  another version than the walk's. */
+  readWalkTeam?(runId: string): Promise<WalkTeam | null>;
   /** Follow ONE member run's whole conversation, from its start, re-sent as
    *  it grows, until the returned function is called: the canvas's own chat
    *  with a member (MemberChat). Unlike `watchRunLines` nothing is cut: every
@@ -591,6 +599,12 @@ export interface WorkflowCanvasProps {
    *  the active pointer. */
   teamName?: string;
   defId?: string;
+  /** A walk to show: one started elsewhere or earlier, by its run id. The
+   *  canvas turns to it when this is set or changes, as if it had been started
+   *  here, and follows it from then on. It should be a walk of the team the
+   *  canvas shows; pin `defId` to the version it runs (`readWalkTeam`) to see
+   *  the graph it is walking. */
+  runId?: string;
   /** With neither `teamName` nor `defId`: the definition a NEW team starts
    *  from (see TEAM_TEMPLATES). It is created, under a name the operator
    *  gives, on its first save. Must be a stable reference. */
@@ -636,6 +650,23 @@ export interface DocumentTarget {
   chunkId: string;
   scope?: string;
   title?: string;
+}
+
+/** One walk of a team, for picking it. */
+export interface WalkSummary {
+  runId: string;
+  /** running | completed | failed | cancelled | … */
+  status: string;
+  startedAt?: string;
+  /** What a running walk waits on, e.g. `interrupted` at a pause. */
+  awaited?: string;
+}
+
+/** The team version a walk runs. */
+export interface WalkTeam {
+  name: string;
+  defId: string;
+  version?: number;
 }
 
 /** One line of a run's conversation, compact: a user turn, or one part of an

@@ -666,6 +666,19 @@ export const en = {
     sent: "Sent. It shows here when the agent has it.",
     failed: (error: string) => `Not sent: ${error}`,
   },
+  // Turning the canvas to another walk of the team.
+  walks: {
+    label: "Walks of this team",
+    title: "Show another walk of this team. Nothing is stopped by it.",
+    none: "No walks yet",
+    pick: "Walks…",
+    refresh: "Read the list again",
+    failed: (error: string) => `The walks could not be listed: ${error}`,
+    option: (status: string, when: string, id: string) => [status, when, id].filter(Boolean).join(" · "),
+    statuses: { running: "running", waiting: "waiting for you", completed: "completed", failed: "failed", cancelled: "stopped", rejected: "rejected", queued: "queued" } as Record<string, string>,
+    otherVersion: (walk: string) => `This walk runs version ${walk} of the team. The graph shows another version, so states may not match.`,
+    otherTeam: (team: string) => `This walk belongs to the team ${team}, not to the one shown.`,
+  },
   review: {
     label: (agent: string) => `Verdict on ${agent}`,
     heldAnswer: (round: number) => (round > 1 ? `Held answer, revision ${round}` : "Held answer"),

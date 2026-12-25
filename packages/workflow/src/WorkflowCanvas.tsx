@@ -55,6 +55,7 @@ import { TeamJsonView, type TeamJsonViewHandle } from "./TeamJsonView";
 import { LOCAL_KINDS, localKind, localNames, localRef, teamOwnEntries, teamVars, type LocalKind } from "./lib/teamLocal";
 import { addLocal, localNameError, removeLocal, renameLocal, setLocal } from "./lib/localEdit";
 import { MemberChat } from "./MemberChat";
+import { WalkPicker } from "./WalkPicker";
 import { RunChatColumn } from "./RunChatColumn";
 import { InputFieldsPanel } from "./inspector/InputFieldsPanel";
 import { ResultPanel } from "./inspector/ResultPanel";
@@ -136,7 +137,7 @@ import { DecisionQuestionsEditor } from "./inspector/DecisionQuestionsEditor";
 import { AnswerView, DecisionLab, type DecisionLabSeed } from "./DecisionLab";
 import { newStartKey, startAttempt, startPrint, type StartAttempt } from "./lib/startKey";
 import { checkSummary, unlistedIssues } from "./lib/check";
-import type { ChannelInfo, DecisionModelInfo, ReleaseOutcome, RunLimits, TeamCheck, WalkDecision, WorkflowCanvasProps } from "./types";
+import type { ChannelInfo, DecisionModelInfo, ReleaseOutcome, RunLimits, TeamCheck, WalkDecision, WalkTeam, WorkflowCanvasProps } from "./types";
 import { WorkflowLocaleProvider, useWorkflowI18n } from "./i18n";
 import { rich } from "./i18n/rich";
 
@@ -154,6 +155,7 @@ function WorkflowCanvasInner({
   dataLayer,
   teamName,
   defId,
+  runId: openRunId,
   template,
   mode = "edit",
   onSaved,
@@ -180,6 +182,10 @@ function WorkflowCanvasInner({
   // allow it, so every edit path below gates on `editable` rather than on
   // either one alone.
   const [session, dispatchSession] = useReducer(reduceSession, SESSION_INITIAL);
+  // A walk the host points at: followed as if it had been started here.
+  useEffect(() => {
+    if (openRunId) dispatchSession({ t: "open", runId: openRunId });
+  }, [openRunId]);
 
   // ---- the live walk (M3) ----
   // Folded from the host's watchWalk: the walk's own run plus every run it
@@ -233,6 +239,42 @@ function WorkflowCanvasInner({
     lastWalkRow.current = next;
     if (signal) dispatchSession(signal);
   }, [walk?.walk]);
+
+  // Another walk of this team, picked on the canvas. Nothing is stopped: the
+  // canvas turns to it. What was selected belonged to the walk left behind.
+  const teamOfDoc = doc.name;
+  const listWalks = dataLayer.listWalks;
+  const listTeamWalks = useMemo(
+    () => (listWalks && teamOfDoc && !readonly ? () => listWalks(teamOfDoc) : undefined),
+    [listWalks, teamOfDoc, readonly],
+  );
+  const openWalk = useCallback((runId: string) => {
+    setSelectedId(null);
+    dispatchSession({ t: "open", runId });
+  }, []);
+  // The graph on screen may be another version than the one the walk runs,
+  // or the walk another team's: said, since states then need not match.
+  const [walkTeam, setWalkTeam] = useState<{ runId: string; team: WalkTeam }>();
+  useEffect(() => {
+    const runId = session.runId;
+    if (!runId || !dataLayer.readWalkTeam) return;
+    let cancelled = false;
+    dataLayer
+      .readWalkTeam(runId)
+      .then((team) => !cancelled && team && setWalkTeam({ runId, team }))
+      .catch((e) => console.warn("[canvas] reading the walk's team failed:", e));
+    return () => {
+      cancelled = true;
+    };
+  }, [dataLayer, session.runId]);
+  const ofWalk = walkTeam && walkTeam.runId === session.runId ? walkTeam.team : undefined;
+  const walkNote = !ofWalk
+    ? undefined
+    : doc.name && ofWalk.name !== doc.name
+      ? t.walks.otherTeam(ofWalk.name)
+      : doc.parentDefId && ofWalk.defId !== doc.parentDefId
+        ? t.walks.otherVersion(ofWalk.version === undefined ? ofWalk.defId : String(ofWalk.version))
+        : undefined;
 
   // Stops (RFC CZ C6): armed per walk, never part of the definition, so none
   // of this goes near `setModel`.
@@ -1489,6 +1531,7 @@ function WorkflowCanvasInner({
         </div>
 
         <span className="lb-wf-toolbar__spacer" />
+        {listTeamWalks && <WalkPicker list={listTeamWalks} current={session.runId} onPick={openWalk} reloadKey={`${session.runId}:${session.phase}`} />}
         <RunHeader session={session} walk={walk} active={activeStates} />
         {errorCount > 0 && (
           <span className="lb-wf-badge lb-wf-badge--error">
@@ -1499,6 +1542,11 @@ function WorkflowCanvasInner({
       </div>
 
       {(error ?? doc.loadError) && <div className="lb-wf-error">{error ?? doc.loadError}</div>}
+      {walkNote && (
+        <div className="lb-wf-finding lb-wf-finding--info lb-wf-walknote" role="status">
+          {walkNote}
+        </div>
+      )}
 
       {parked.pause && (
         <PauseBar

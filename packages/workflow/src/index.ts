@@ -254,6 +254,8 @@ export type {
   DetachedRun,
   PauseAnswer,
   HeldAnswer,
+  WalkSummary,
+  WalkTeam,
   PauseCap,
   RunLimits,
   WalkCounts,
@@ -279,3 +281,4 @@ export type {
 export { StaleReviewError } from "./types";
 export { HoldBar, holdable, type HoldBarProps } from "./HoldBar";
 export { MemberChat, type MemberChatProps } from "./MemberChat";
+export { WalkPicker, type WalkPickerProps } from "./WalkPicker";

@@ -857,6 +857,18 @@ export const ru: WorkflowMessages = {
     sent: "Отправлено. Появится здесь, когда агент его получит.",
     failed: (error) => `Не отправлено: ${error}`,
   },
+  walks: {
+    label: "Обходы этой команды",
+    title: "Показать другой обход этой команды. Ничего при этом не останавливается.",
+    none: "Обходов пока нет",
+    pick: "Обходы…",
+    refresh: "Прочитать список заново",
+    failed: (error) => `Не удалось получить список обходов: ${error}`,
+    option: (status, when, id) => [status, when, id].filter(Boolean).join(" · "),
+    statuses: { running: "работает", waiting: "ждёт вас", completed: "завершён", failed: "с ошибкой", cancelled: "остановлен", rejected: "отклонён", queued: "в очереди" },
+    otherVersion: (walk) => `Этот обход идёт по версии ${walk} команды. Граф показывает другую версию, поэтому состояния могут не совпадать.`,
+    otherTeam: (team) => `Этот обход принадлежит команде ${team}, а не показанной.`,
+  },
   review: {
     label: (agent) => `Решение по ${agent}`,
     heldAnswer: (round) => (round > 1 ? `Удерживаемый ответ, редакция ${round}` : "Удерживаемый ответ"),
