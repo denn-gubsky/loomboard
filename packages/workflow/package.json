@@ -74,7 +74,7 @@
   "devDependencies": {
     "@codemirror/language": "^6.13.1",
     "@codemirror/lint": "^6.9.8",
-    "@codemirror/view": "^6.44.3",
+    "@codemirror/view": "^6.44.4",
     "@loomcycle/client": "1.192.0",
     "@loomcycle/def-fields": "^0.6.0",
     "@testing-library/dom": "^10.4.1",
