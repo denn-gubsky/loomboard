@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { rowPhase, visitNumbers, waitingNote, type WalkRunRow } from "../lib/runs";
 import { ReviewBar } from "../ReviewBar";
-import type { ReviewVerdict, RunDetail, RunPrompt } from "../types";
+import type { HeldAnswer, ReviewVerdict, RunDetail, RunPrompt } from "../types";
 import { useWorkflowI18n } from "../i18n";
 
 // The runs a selected state started in this walk (RFC CZ M3b, C13).
@@ -26,11 +26,13 @@ export interface RunsPanelProps {
   childrenOf?: (runId: string) => WalkRunRow[];
   /** Rule on a held run. Absent: a held run is only shown. */
   reviewRun?: (runId: string, verdict: ReviewVerdict) => Promise<void>;
+  /** What a held run waits on, shown with its verdict controls. */
+  readHeldAnswer?: (runId: string) => Promise<HeldAnswer | null>;
   /** A run picked elsewhere: its row is opened. A new object opens it again. */
   focusRun?: { runId: string };
 }
 
-export function RunsPanel({ rows, readRun, readRunPrompt, noRuns, childrenOf, reviewRun, focusRun }: RunsPanelProps) {
+export function RunsPanel({ rows, readRun, readRunPrompt, noRuns, childrenOf, reviewRun, readHeldAnswer, focusRun }: RunsPanelProps) {
   const { t } = useWorkflowI18n();
   const [open, setOpen] = useState<string | null>(null);
   useEffect(() => {
@@ -58,7 +60,7 @@ export function RunsPanel({ rows, readRun, readRunPrompt, noRuns, childrenOf, re
             .filter(Boolean)
             .join(" · ");
           return (
-            <RunRow key={r.runId} row={r} where={where} open={open} setOpen={setOpen} readRun={readRun} readRunPrompt={readRunPrompt} childrenOf={childrenOf} reviewRun={reviewRun} depth={0} />
+            <RunRow key={r.runId} row={r} where={where} open={open} setOpen={setOpen} readRun={readRun} readRunPrompt={readRunPrompt} childrenOf={childrenOf} reviewRun={reviewRun} readHeldAnswer={readHeldAnswer} depth={0} />
           );
         })}
       </ul>
@@ -80,6 +82,7 @@ function RunRow({
   readRunPrompt,
   childrenOf,
   reviewRun,
+  readHeldAnswer,
   depth,
 }: {
   row: WalkRunRow;
@@ -90,6 +93,7 @@ function RunRow({
   readRunPrompt?: (runId: string) => Promise<RunPrompt>;
   childrenOf?: (runId: string) => WalkRunRow[];
   reviewRun?: (runId: string, verdict: ReviewVerdict) => Promise<void>;
+  readHeldAnswer?: (runId: string) => Promise<HeldAnswer | null>;
   depth: number;
 }) {
   const { t } = useWorkflowI18n();
@@ -115,13 +119,13 @@ function RunRow({
           {r.holdExpiresAt ? ` · ${t.runs.rejectedIfUnruled(r.holdExpiresAt)}` : ""}
         </div>
       )}
-      {phase === "held" && reviewRun && <ReviewBar row={r} onVerdict={reviewRun} />}
+      {phase === "held" && reviewRun && <ReviewBar row={r} onVerdict={reviewRun} readHeld={readHeldAnswer} />}
       {note && <div className="lb-wf-runs__note">{note}</div>}
       {open === r.runId && <RunDetailView runId={r.runId} readRun={readRun} readRunPrompt={readRunPrompt} />}
       {children.length > 0 && (
         <ul className="lb-wf-runs__list lb-wf-runs__children" aria-label={t.runs.subAgentsOf(r.agent)}>
           {children.map((c) => (
-            <RunRow key={c.runId} row={c} open={open} setOpen={setOpen} readRun={readRun} readRunPrompt={readRunPrompt} childrenOf={childrenOf} reviewRun={reviewRun} depth={depth + 1} />
+            <RunRow key={c.runId} row={c} open={open} setOpen={setOpen} readRun={readRun} readRunPrompt={readRunPrompt} childrenOf={childrenOf} reviewRun={reviewRun} readHeldAnswer={readHeldAnswer} depth={depth + 1} />
           ))}
         </ul>
       )}

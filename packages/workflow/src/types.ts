@@ -339,8 +339,39 @@ export interface WalkCounts {
 }
 
 /** A person's ruling on a run held for review. `sendBack` gives it another
- *  turn with the feedback, after which it is held again; `reject` ends it. */
-export type ReviewVerdict = { action: "approve" } | { action: "sendBack"; feedback: string } | { action: "reject" };
+ *  turn with the feedback, after which it is held again; `reject` ends it.
+ *
+ *  `round` is the round of the answer the person read (`HeldAnswer.round`):
+ *  with it the runtime refuses a verdict on an answer that has been sent back
+ *  meanwhile (loomcycle 1.192). Absent: the verdict rules on whatever is held. */
+export type ReviewVerdict = ({ action: "approve" } | { action: "sendBack"; feedback: string } | { action: "reject" }) & {
+  round?: number;
+};
+
+/** The answer a run is held on (loomcycle 1.192, `held_review` of the run). */
+export interface HeldAnswer {
+  /** Counts the holds so far; sent back with the verdict. */
+  round: number;
+  /** Untrusted model output: render it as text, never as markup. Empty for a
+   *  run that keeps no trace. */
+  answer: string;
+  /** When the hold ends as rejected if nobody rules. */
+  expiresAt?: string;
+}
+
+/** A verdict was refused because it named a round the run is no longer held
+ *  at: somebody else sent the answer back meanwhile. A host's `reviewRun`
+ *  rejects with this, so the canvas can show the answer now held instead of a
+ *  bare refusal. */
+export class StaleReviewError extends Error {
+  /** The round the run is held at now, when the runtime said. */
+  readonly round?: number;
+  constructor(message: string, round?: number) {
+    super(message);
+    this.name = "StaleReviewError";
+    this.round = round;
+  }
+}
 
 /** Everything the canvas needs from its host. Optional members degrade the UI
  *  rather than breaking it: no `listAgents` means the agent field is free text
@@ -429,6 +460,10 @@ export interface WorkflowDataLayer {
   /** Rule on a run held for review. A refusal must reject: the run is still
    *  held. Optional: without it a held run is shown and cannot be ruled on. */
   reviewRun?(runId: string, verdict: ReviewVerdict): Promise<void>;
+  /** The answer a held run waits on, or null when the runtime does not say
+   *  (before loomcycle 1.192) or the run is no longer held. Optional: without
+   *  it a verdict is ruled from the run's conversation, and names no round. */
+  readHeldAnswer?(runId: string): Promise<HeldAnswer | null>;
 
   /** The documents a form's document picker offers (`x-loomcycle-picker:
    *  {kind: "document"}`). Absent: the field is typed. */

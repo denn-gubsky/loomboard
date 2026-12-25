@@ -1678,6 +1678,7 @@ function WorkflowCanvasInner({
             onDetails={() => setSideTab("details")}
             focusRun={focusRun}
             reviewRun={dataLayer.reviewRun}
+            readHeldAnswer={dataLayer.readHeldAnswer}
           />
         ) : !readonly && (
           <Inspector
@@ -1718,6 +1719,7 @@ function WorkflowCanvasInner({
                     childrenOf={(runId) => childRows(walk, runId)}
                     focusRun={focusRun}
                     reviewRun={dataLayer.reviewRun}
+                    readHeldAnswer={dataLayer.readHeldAnswer}
                     noRuns={selected.kind === "decision" ? <DecisionWalkNote visits={decisionsOf(decided, selected.id)} taken={decisionWent(selected.id)} /> : undefined}
                   />
                 </>

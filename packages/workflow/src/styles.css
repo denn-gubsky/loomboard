@@ -2073,3 +2073,9 @@
   cursor: pointer;
   font-size: 13px;
 }
+/* The answer a verdict is about: bounded, so a long one does not push the
+ * verdict's buttons off the panel. */
+.loomboard-workflow .lb-wf-review__answer {
+  max-height: 240px;
+  overflow: auto;
+}
