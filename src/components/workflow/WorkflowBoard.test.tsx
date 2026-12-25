@@ -4,7 +4,7 @@ import type { InterruptRow } from "@loomcycle/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { RunTile } from "../../lib/runStates";
 import { parseTeamGraph } from "../../lib/teamGraph";
-import type { ChunkRow } from "../../lib/workflowApi";
+import type { ChunkRow } from "@loomboard/workflow/loomcycle";
 import WorkflowBoard from "./WorkflowBoard";
 
 // @loomboard/board has its own tests; these cover what the app binds to it:

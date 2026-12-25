@@ -111,7 +111,32 @@ What the canvas relies on:
 - **`watchWalk` hands over every run of the walk as a row**, sub-agents included. A row's `parentRunId` is what tells them apart: a member's is the walk's own run, a sub-agent's is the run that started it. The canvas lists a sub-agent under its run and does not count it towards its state.
 - **`decide` is a real call.** The Decision lab says so before the operator presses Ask: the runtime charges it to the caller.
 
-A complete binding to `@loomcycle/client` is in the loomboard repo: [`src/lib/workflowCanvasData.ts`](https://github.com/denn-gubsky/loomboard/blob/main/src/lib/workflowCanvasData.ts).
+### Binding to @loomcycle/client
+
+`@loomboard/workflow/loomcycle` is a complete data layer over [`@loomcycle/client`](https://www.npmjs.com/package/@loomcycle/client) (1.192 or later), the one the loomboard app uses:
+
+```tsx
+import { useMemo } from "react";
+import { runChatFolder, runLineFolder } from "@loomboard/chat";
+import { workflowDataLayer } from "@loomboard/workflow/loomcycle";
+
+const dataLayer = useMemo(
+  () => workflowDataLayer(client, { lineFolder: runLineFolder, chatFolder: runChatFolder }),
+  [client],
+);
+```
+
+| Option | What |
+|---|---|
+| `lineFolder` | Folds a run's events into the last lines shown on its node. Without it the layer has no `watchRunLines`. |
+| `chatFolder` | Folds a run's events into its whole conversation. Without it the layer has neither `watchRunChat` nor `sendRunMessage`, and the canvas has no chat of its own. |
+| `messages` | Your wording of the errors the binding raises itself: `teamNotFound(name)`, `teamNoActive(name)`, `feedbackNeeded`. English by default. |
+
+The two folders come from [`@loomboard/chat`](https://www.npmjs.com/package/@loomboard/chat) (the first version after 0.18.0), so a node reads a run exactly as the chat does. This package does not depend on it: any function that returns a `RunLineFolder` will do. To word the folders' own short lines ("thinking…") yourself, wrap them: `lineFolder: (max) => runLineFolder(max, messages)`.
+
+`@loomcycle/client` is an optional peer dependency, imported only from this subpath. A host that writes its own `WorkflowDataLayer` does not need it.
+
+The subpath also exports the parts it is made of: `watchWalk` with the row helpers `rowFromAgent`, `rowFromEvent` and `belongsToWalk`, and the document reads `getChunk`, `queryChunks` and `queryDocuments`.
 
 ## The run trace
 
@@ -172,6 +197,10 @@ Built against loomcycle 1.192. Saving needs 1.104 or later (a team's own definit
 | Stopping one member of a walk | 1.192 |
 
 ## Changes
+
+### Next version
+
+- `@loomboard/workflow/loomcycle`: `workflowDataLayer(client, options)`, a complete data layer over `@loomcycle/client`, which is now an optional peer dependency. The main entry still imports no SDK.
 
 ### 0.5.0
 

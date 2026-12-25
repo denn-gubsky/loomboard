@@ -1,5 +1,5 @@
 import { Wrench, Brain } from "lucide-react";
-import type { PreviewLine } from "../../lib/tilePreview";
+import type { PreviewLine } from "../../chat";
 
 // The tiny in-tile transcript: last few lines, small font, plain text. Tool /
 // thinking lines render as muted chips (never full output/reasoning). No

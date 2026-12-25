@@ -18,6 +18,11 @@ describe("runLineFolder", () => {
     ]);
   });
 
+  it("words a part with no text of its own in the host's strings", () => {
+    const f = runLineFolder(3, { thinking: "думает…", page: (title) => `страница: ${title}`, untitledPage: "без названия" });
+    expect(f.push(ev("thinking", { text: "hmm" }))).toEqual([{ role: "assistant", kind: "thinking", text: "думает…" }]);
+  });
+
   it("reports nothing when a frame changes no line — so a node is not redrawn for it", () => {
     const f = runLineFolder(3);
     expect(f.push(ev("text", { text: "a" }))).toBeDefined();

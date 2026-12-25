@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Agent, LoomcycleClient, RunStateEvent } from "@loomcycle/client";
-import type { WalkRunRow } from "@loomboard/workflow";
+import type { WalkRunRow } from "../lib/runs";
 import { belongsToWalk, rowFromAgent, rowFromEvent } from "./walkRows";
 import { watchWalk } from "./walkWatch";
 

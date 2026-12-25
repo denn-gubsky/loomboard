@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { ChevronRight } from "lucide-react";
-import type { ChunkRow } from "../../lib/workflowApi";
+import type { ChunkRow } from "@loomboard/workflow/loomcycle";
 import { buildChunkTree, type ChunkNode } from "../../lib/chunkTree";
 
 // The board Document's chunk tree — sections (preamble, steps, …) with their

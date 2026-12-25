@@ -1,12 +1,24 @@
 import { describe, expect, it, vi } from "vitest";
 import { LoomcycleError, type LoomcycleClient } from "@loomcycle/client";
-import { StaleReviewError } from "@loomboard/workflow";
-import { workflowDataLayer } from "./workflowCanvasData";
+import { StaleReviewError } from "../types";
+import { workflowDataLayer, type RunLineFolder } from "./dataLayer";
 
 // The host's run and channel reads (RFC CZ M3b): the SDK → canvas mapping.
 
 const client = (o: Record<string, unknown>) =>
   ({ whoami: vi.fn(async () => ({ subject: "u-self" })), ...o }) as unknown as LoomcycleClient;
+
+/** A folder that joins a run's text; the real ones come from @loomboard/chat. */
+const textFolder = (): RunLineFolder => {
+  let text = "";
+  return {
+    push(ev) {
+      if (ev.type !== "text") return undefined;
+      text += ev.text;
+      return [{ role: "assistant", kind: "text", text }];
+    },
+  };
+};
 
 describe("workflowDataLayer — run and channel reads", () => {
   it("readRun maps a run's result, the End a walk reached, and usage (RFC DI, G14)", async () => {
@@ -46,7 +58,7 @@ describe("workflowDataLayer — run and channel reads", () => {
       for (const f of frames) yield f;
     });
     const got: unknown[] = [];
-    workflowDataLayer(client({ streamRunByID })).watchRunLines!("m1", (lines) => got.push(lines));
+    workflowDataLayer(client({ streamRunByID }), { lineFolder: textFolder }).watchRunLines!("m1", (lines) => got.push(lines));
     await vi.waitFor(() => expect(got.length).toBeGreaterThan(0));
     expect(streamRunByID).toHaveBeenCalledWith("m1", expect.objectContaining({ signal: expect.any(AbortSignal) }));
     // The two deltas arrived together: one update, with the whole text.
@@ -60,13 +72,27 @@ describe("workflowDataLayer — run and channel reads", () => {
       yield { type: "text", text };
     });
     const sendRunInput = vi.fn(async () => ({ run_id: "m1", delivered: true }));
-    const layer = workflowDataLayer(client({ streamRunByID, sendRunInput }));
+    const layer = workflowDataLayer(client({ streamRunByID, sendRunInput }), { chatFolder: textFolder });
     const got: unknown[] = [];
     layer.watchRunChat!("m1", (lines) => got.push(lines));
     await vi.waitFor(() => expect(got.length).toBeGreaterThan(0));
     expect(got.at(-1)).toEqual([{ role: "assistant", kind: "text", text }]);
     await layer.sendRunMessage!("m1", "use the new parser");
     expect(sendRunInput).toHaveBeenCalledWith("m1", "use the new parser");
+  });
+
+  it("leaves out the methods whose folder the host did not give, so the canvas hides those parts", () => {
+    const has = (l: object) => ["watchRunLines", "watchRunChat", "sendRunMessage"].filter((m) => m in l);
+    expect(has(workflowDataLayer(client({})))).toEqual([]);
+    expect(has(workflowDataLayer(client({}), { lineFolder: textFolder }))).toEqual(["watchRunLines"]);
+    expect(has(workflowDataLayer(client({}), { chatFolder: textFolder }))).toEqual(["watchRunChat", "sendRunMessage"]);
+  });
+
+  it("words its own errors in the host's strings, and in English where the host gives none", async () => {
+    const listTeams = vi.fn(async () => ({ names: [{ name: "desk", active_def_id: "" }] }));
+    const layer = workflowDataLayer(client({ listTeams }), { messages: { teamNotFound: (name) => `команда ${name} не найдена` } });
+    await expect(layer.getActiveTeamDef("blog")).rejects.toThrow("команда blog не найдена");
+    await expect(layer.getActiveTeamDef("desk")).rejects.toThrow("team desk has no active version");
   });
 
   it("lists the caller's own walks of one team, newest first, and reads the version a walk runs", async () => {
@@ -96,7 +122,7 @@ describe("workflowDataLayer — run and channel reads", () => {
       await new Promise((_, reject) => o.signal.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError"))));
     });
     const onError = vi.fn();
-    const stop = workflowDataLayer(client({ streamRunByID })).watchRunLines!("m1", () => undefined, onError);
+    const stop = workflowDataLayer(client({ streamRunByID }), { lineFolder: textFolder }).watchRunLines!("m1", () => undefined, onError);
     await vi.waitFor(() => expect(signal).toBeDefined());
     stop();
     expect(signal!.aborted).toBe(true);

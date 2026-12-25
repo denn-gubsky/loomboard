@@ -14,6 +14,7 @@ import { createProxyMiddleware } from "http-proxy-middleware";
 // @loomboard/board (packages/board), the Kanban board, is consumed the same way.
 const repoRoot = path.dirname(fileURLToPath(import.meta.url));
 const workflowSrc = path.resolve(repoRoot, "packages/workflow/src/index.ts");
+const workflowLoomcycle = path.resolve(repoRoot, "packages/workflow/src/loomcycle/index.ts");
 const workflowStyles = path.resolve(repoRoot, "packages/workflow/src/styles.css");
 const boardSrc = path.resolve(repoRoot, "packages/board/src/index.ts");
 const boardStyles = path.resolve(repoRoot, "packages/board/src/styles.css");
@@ -60,6 +61,7 @@ export default defineConfig(({ mode }) => ({
     alias: {
       // Longest specifier first — Vite matches in order.
       "@loomboard/workflow/styles.css": workflowStyles,
+      "@loomboard/workflow/loomcycle": workflowLoomcycle,
       "@loomboard/workflow": workflowSrc,
       "@loomboard/board/styles.css": boardStyles,
       "@loomboard/board": boardSrc,

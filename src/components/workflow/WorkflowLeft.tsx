@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { TeamNameSummary } from "@loomcycle/client";
-import type { ChunkRow, DocRow } from "../../lib/workflowApi";
+import type { ChunkRow, DocRow } from "@loomboard/workflow/loomcycle";
 import WorkflowTree from "./WorkflowTree";
 import TeamDiagramPanel from "./TeamDiagramPanel";
 import Splitter from "./Splitter";

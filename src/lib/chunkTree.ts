@@ -1,4 +1,4 @@
-import type { ChunkRow } from "./workflowApi";
+import type { ChunkRow } from "@loomboard/workflow/loomcycle";
 
 // Build a chunk tree from a Document's chunks (parent_id + position) for the
 // left navigator. A chunk whose parent is the document root (or has no parent)

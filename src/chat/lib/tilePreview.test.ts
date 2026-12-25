@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import type { ChatMessage, MessagePart } from "../chat";
+import type { ChatMessage, MessagePart } from "./eventReducer";
 import { previewFromMessages } from "./tilePreview";
 
 const user = (text: string): ChatMessage => ({ role: "user", text });

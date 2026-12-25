@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { buildChunkTree } from "./chunkTree";
-import type { ChunkRow } from "./workflowApi";
+import type { ChunkRow } from "@loomboard/workflow/loomcycle";
 
 function c(id: string, position: number, parent_id?: string, status?: string): ChunkRow {
   return { id, document_id: "d", title: id, position, revision: 1, parent_id, status };
