@@ -186,6 +186,12 @@ export function workflowDataLayer(client: LoomcycleClient, t: AppMessages = en):
       if (!feedback) throw new Error(t.canvas.feedbackNeeded);
       await send("reject", feedback);
     },
+    // One member of a walk parks at the end of its turn, or is let go
+    // (loomcycle 1.192). A runtime before it refuses `interactive` on a
+    // member with 400, which reaches the canvas as it is.
+    async holdRun(runId, hold) {
+      await client.retuneRun(runId, { interactive: hold });
+    },
     // What a held run waits on. A runtime before 1.192 does not say.
     async readHeldAnswer(runId) {
       const held = (await client.getRun(runId)).held_review;

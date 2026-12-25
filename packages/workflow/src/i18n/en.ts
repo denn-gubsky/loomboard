@@ -632,6 +632,19 @@ export const en = {
     sent: "Answer sent. Waiting for the walk…",
     failed: (error: string) => `The answer was not taken: ${error}`,
   },
+  // Stopping one member of a walk, and letting it go.
+  hold: {
+    label: (agent: string) => `Stop ${agent}`,
+    hold: "Stop after this turn",
+    holdTitle: "The agent stops at the end of its turn and waits for a message. Its walk waits with it; nothing is cancelled.",
+    asked: "Stops at the end of this turn.",
+    cancel: "Do not stop",
+    cancelTitle: "The agent finishes as usual.",
+    parked: "Stopped; the walk waits. Write to it in its conversation, or let it go.",
+    release: "Let it go",
+    releaseTitle: "The agent finishes on its last answer, and the walk goes on.",
+    failed: (error: string) => `Not done: ${error}`,
+  },
   review: {
     label: (agent: string) => `Verdict on ${agent}`,
     heldAnswer: (round: number) => (round > 1 ? `Held answer, revision ${round}` : "Held answer"),

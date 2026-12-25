@@ -266,6 +266,16 @@ describe("workflowDataLayer — stops, pauses and reviews", () => {
     expect(runTeam).toHaveBeenCalledWith({ defId: "d1", limits: { states: { develop: 4 } }, mode: "detach" });
   });
 
+  it("stops a member and lets it go by retuning it, without a message and without cancelling", async () => {
+    const retuneRun = vi.fn(async () => ({}));
+    const cancelTurn = vi.fn();
+    const layer = workflowDataLayer(client({ retuneRun, cancelTurn }));
+    await layer.holdRun!("m1", true);
+    await layer.holdRun!("m1", false);
+    expect(retuneRun.mock.calls).toEqual([["m1", { interactive: true }], ["m1", { interactive: false }]]);
+    expect(cancelTurn).not.toHaveBeenCalled();
+  });
+
   it("reads what a run is held on, and sends its round with the verdict", async () => {
     const getRun = vi.fn(async () => ({ run_id: "m1", status: "running", held_review: { round: 2, answer: "draft two", expires_at: "2026-12-26T00:00:00Z" } }));
     const reviewRun = vi.fn(async () => ({}));
