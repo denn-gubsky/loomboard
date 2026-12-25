@@ -278,3 +278,4 @@ export type {
 
 export { StaleReviewError } from "./types";
 export { HoldBar, holdable, type HoldBarProps } from "./HoldBar";
+export { MemberChat, type MemberChatProps } from "./MemberChat";

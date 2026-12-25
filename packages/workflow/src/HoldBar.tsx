@@ -14,6 +14,8 @@ export interface HoldBarProps {
   /** A member of the walk. */
   row: WalkRunRow;
   onHold: (runId: string, hold: boolean) => Promise<void>;
+  /** Open the canvas's conversation with this member. Absent: no such way. */
+  onChat?: (runId: string) => void;
 }
 
 /** Whether a row can be held or let go at all: live, and not waiting on a
@@ -22,7 +24,7 @@ export function holdable(row: WalkRunRow): boolean {
   return !isTerminal(row.status) && rowPhase(row) !== "held";
 }
 
-export function HoldBar({ row, onHold }: HoldBarProps) {
+export function HoldBar({ row, onHold, onChat }: HoldBarProps) {
   const { t } = useWorkflowI18n();
   const parked = row.awaited === "input";
   // Asked to stop, and not parked yet: the turn under way finishes first.
@@ -72,6 +74,11 @@ export function HoldBar({ row, onHold }: HoldBarProps) {
       ) : (
         <button type="button" className="lb-wf-btn" title={t.hold.holdTitle} disabled={busy} onClick={() => void send(true)}>
           {t.hold.hold}
+        </button>
+      )}
+      {onChat && (
+        <button type="button" className={`lb-wf-btn${parked ? " lb-wf-btn--primary" : ""}`} title={t.chat.openTitle} onClick={() => onChat(row.runId)}>
+          {t.chat.open}
         </button>
       )}
       {error && (

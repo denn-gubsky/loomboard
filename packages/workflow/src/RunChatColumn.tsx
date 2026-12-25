@@ -25,13 +25,15 @@ export interface RunChatColumnProps {
   /** Stop the shown member at the end of its turn, or let it go. Here because
    *  this conversation is where a stopped member is written to. */
   holdRun?: (runId: string, hold: boolean) => Promise<void>;
+  /** Open the canvas's own conversation with the shown member. */
+  chatRun?: (runId: string) => void;
   /** For the verdict's round. The answer itself is in the conversation. */
   readHeldAnswer?: (runId: string) => Promise<HeldAnswer | null>;
   /** A run picked elsewhere: its conversation is shown. */
   focusRun?: { runId: string };
 }
 
-export function RunChatColumn({ state, rows, renderRunChat, onDetails, reviewRun, holdRun, readHeldAnswer, focusRun }: RunChatColumnProps) {
+export function RunChatColumn({ state, rows, renderRunChat, onDetails, reviewRun, holdRun, chatRun, readHeldAnswer, focusRun }: RunChatColumnProps) {
   const { t } = useWorkflowI18n();
   const [picked, setPicked] = useState(focusRun?.runId);
   useEffect(() => {
@@ -71,7 +73,7 @@ export function RunChatColumn({ state, rows, renderRunChat, onDetails, reviewRun
         </button>
       </header>
       {reviewRun && rowPhase(run) === "held" && <ReviewBar key={run.runId} row={run} onVerdict={reviewRun} readHeld={readHeldAnswer} showAnswer={false} />}
-      {holdRun && !isSub(run) && <HoldBar key={`hold-${run.runId}`} row={run} onHold={holdRun} />}
+      {holdRun && !isSub(run) && <HoldBar key={`hold-${run.runId}`} row={run} onHold={holdRun} onChat={chatRun} />}
       <div className="lb-wf-runchat__body">
         {/* Keyed by run, so switching runs opens that conversation afresh. */}
         <div key={run.runId} className="lb-wf-runchat__chat">
