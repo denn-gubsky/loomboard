@@ -66,6 +66,43 @@ describe("ReviewBar", () => {
     expect(await screen.findByText("Verdict sent. Waiting for the run…")).toBeTruthy();
   });
 
+  it("sends no verdict while the held answer is being read", async () => {
+    const onVerdict = vi.fn(async () => undefined);
+    let answer!: (h: HeldAnswer) => void;
+    const readHeld = vi.fn(() => new Promise<HeldAnswer>((r) => (answer = r)));
+    render(<ReviewBar row={row} onVerdict={onVerdict} readHeld={readHeld} />);
+    const approve = screen.getByRole("button", { name: "Approve" }) as HTMLButtonElement;
+    expect(approve.disabled).toBe(true);
+    fireEvent.click(approve);
+    expect(onVerdict).not.toHaveBeenCalled();
+    answer({ round: 4, answer: "draft" });
+    await waitFor(() => expect(approve.disabled).toBe(false));
+    fireEvent.click(approve);
+    await waitFor(() => expect(onVerdict).toHaveBeenCalledWith("m1", { action: "approve", round: 4 }));
+  });
+
+  it("sends no verdict when the held answer could not be read, and reads it again on request", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const onVerdict = vi.fn(async () => undefined);
+    let fail = true;
+    const readHeld = vi.fn(async (): Promise<HeldAnswer> => {
+      if (fail) throw new Error("502");
+      return { round: 2, answer: "draft two" };
+    });
+    render(<ReviewBar row={row} onVerdict={onVerdict} readHeld={readHeld} />);
+    expect(await screen.findByText(/The held answer could not be read/)).toBeTruthy();
+    const reject = screen.getByRole("button", { name: "Reject" }) as HTMLButtonElement;
+    expect(reject.disabled).toBe(true);
+    fireEvent.click(reject);
+    expect(onVerdict).not.toHaveBeenCalled();
+    fail = false;
+    fireEvent.click(screen.getByRole("button", { name: "Read again" }));
+    expect(await screen.findByText("draft two")).toBeTruthy();
+    fireEvent.click(reject);
+    await waitFor(() => expect(onVerdict).toHaveBeenCalledWith("m1", { action: "reject", round: 2 }));
+    vi.restoreAllMocks();
+  });
+
   it("shows any other refusal as it is", async () => {
     const onVerdict = vi.fn(async () => Promise.reject(new Error("409 not_held")));
     render(<ReviewBar row={row} onVerdict={onVerdict} />);

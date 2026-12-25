@@ -636,6 +636,8 @@ export const en = {
     label: (agent: string) => `Verdict on ${agent}`,
     heldAnswer: (round: number) => (round > 1 ? `Held answer, revision ${round}` : "Held answer"),
     stale: "Somebody sent this answer back in the meantime, so your verdict was not taken. Read the answer held now and rule again.",
+    readFailed: "The held answer could not be read, so no verdict is sent: it would rule on an answer you have not seen.",
+    readAgain: "Read again",
     approve: "Approve",
     approveTitle: "The walk uses this answer.",
     sendBack: "Send back",

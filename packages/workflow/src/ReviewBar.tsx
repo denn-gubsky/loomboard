@@ -31,16 +31,34 @@ export function ReviewBar({ row, onVerdict, readHeld, showAnswer = true }: Revie
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string>();
   const [held, setHeld] = useState<HeldAnswer>();
+  // Where the read of the held answer stands. A verdict goes without a round
+  // only when there is none to name: no reader, or a runtime that says
+  // nothing ("none"). While the read is under way or has failed, no verdict
+  // is sent, since it would rule on an answer nobody here has read.
+  const [read, setRead] = useState<"none" | "loading" | "failed" | "loaded">(readHeld ? "loading" : "none");
   const [stale, setStale] = useState(false);
-  // Read again for each hold, and after a verdict that came too late.
+  // Read again for each hold, after a verdict that came too late, and on retry.
   const [again, setAgain] = useState(0);
   useEffect(() => {
-    if (!readHeld) return;
+    if (!readHeld) {
+      setHeld(undefined);
+      setRead("none");
+      return;
+    }
     let cancelled = false;
+    setHeld(undefined);
+    setRead("loading");
     readHeld(row.runId)
-      .then((h) => !cancelled && setHeld(h ?? undefined))
-      // The verdict can still be given from the run's conversation.
-      .catch((e) => console.warn("[canvas] reading the held answer failed:", e));
+      .then((h) => {
+        if (cancelled) return;
+        setHeld(h ?? undefined);
+        setRead(h ? "loaded" : "none");
+      })
+      .catch((e) => {
+        if (cancelled) return;
+        console.warn("[canvas] reading the held answer failed:", e);
+        setRead("failed");
+      });
     return () => {
       cancelled = true;
     };
@@ -51,6 +69,7 @@ export function ReviewBar({ row, onVerdict, readHeld, showAnswer = true }: Revie
   useEffect(() => setSent(false), [row.ts]);
 
   const send = async (verdict: ReviewVerdict) => {
+    if (read === "loading" || read === "failed") return;
     setBusy(true);
     setError(undefined);
     setStale(false);
@@ -69,7 +88,7 @@ export function ReviewBar({ row, onVerdict, readHeld, showAnswer = true }: Revie
       setBusy(false);
     }
   };
-  const off = busy || sent;
+  const off = busy || sent || read === "loading" || read === "failed";
   const text = feedback.trim();
 
   return (
@@ -81,6 +100,14 @@ export function ReviewBar({ row, onVerdict, readHeld, showAnswer = true }: Revie
             {held.answer || `(${t.runs.noAnswer})`}
           </pre>
         </>
+      )}
+      {read === "failed" && (
+        <div className="lb-wf-finding lb-wf-finding--error" role="alert">
+          {t.review.readFailed}{" "}
+          <button type="button" className="lb-wf-btn" onClick={() => setAgain((n) => n + 1)}>
+            {t.review.readAgain}
+          </button>
+        </div>
       )}
       {stale && (
         <div className="lb-wf-finding lb-wf-finding--info" role="alert">
