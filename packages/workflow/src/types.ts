@@ -315,6 +315,29 @@ export type PauseAnswer =
   | { action: "reroute"; state: string }
   | { action: "abort" };
 
+/** Loop limits for one walk in place of the definition's, each 1 to 1000
+ *  (loomcycle 1.192, `limits` on a start). The wire's own shape. */
+export interface RunLimits {
+  /** The cap of every state without its own. */
+  max_iterations?: number;
+  states?: Record<string, number>;
+  transitions?: { from: string; on: string; max_takes: number }[];
+}
+
+/** Where a walk's loops stand (loomcycle 1.192, `team_progress` of the walk's
+ *  run): the state it last entered, which entry that was, and how much of each
+ *  limited transition it has used. */
+export interface WalkCounts {
+  state: string;
+  /** Which entry of `state` this is, and how many the walk may make. Absent
+   *  at an end state. */
+  iteration?: number;
+  iterationLimit?: number;
+  /** Set when a used-up limit sent the walk to `state`. */
+  limit?: "state" | "transition";
+  takes: { from: string; on: string; to: string; taken: number; max: number }[];
+}
+
 /** A person's ruling on a run held for review. `sendBack` gives it another
  *  turn with the feedback, after which it is held again; `reject` ends it. */
 export type ReviewVerdict = { action: "approve" } | { action: "sendBack"; feedback: string } | { action: "reject" };
@@ -372,7 +395,15 @@ export interface WorkflowDataLayer {
      *  (lib/breakpoints.ts). Absent when none is armed. An argument of the
      *  walk, never written to the definition. */
     breakpoints?: string[];
+    /** Other loop limits for this walk only. Absent when none was changed. A
+     *  runtime before loomcycle 1.192 does not know them. */
+    limits?: RunLimits;
   }): Promise<DetachedRun>;
+
+  /** Where a walk's loops stand, or null when the runtime does not say
+   *  (before loomcycle 1.192, or before the walk has entered a state).
+   *  Optional: without it the canvas shows limits and no counts. */
+  readWalkCounts?(runId: string): Promise<WalkCounts | null>;
 
   /** The stops armed on a live walk, in the runtime's own canonical form.
    *  Read once when a walk appears: a start that was answered with an earlier

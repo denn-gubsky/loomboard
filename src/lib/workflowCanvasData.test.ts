@@ -243,6 +243,28 @@ describe("workflowDataLayer — stops, pauses and reviews", () => {
     expect(await workflowDataLayer(client({ listRunInterrupts })).readPause!("r1")).toBeNull();
   });
 
+  it("reads a walk's counts from its own run, and says nothing on a runtime that has none", async () => {
+    const getRun = vi.fn(async () => ({
+      run_id: "r1",
+      status: "running",
+      team_progress: { state: "develop", visit: 3, iteration: 2, iteration_limit: 4, takes: [{ from: "review", on: "pushback:rework", to: "develop", taken: 1, max_takes: 3 }] },
+    }));
+    expect(await workflowDataLayer(client({ getRun })).readWalkCounts!("r1")).toEqual({
+      state: "develop",
+      iteration: 2,
+      iterationLimit: 4,
+      takes: [{ from: "review", on: "pushback:rework", to: "develop", taken: 1, max: 3 }],
+    });
+    const old = vi.fn(async () => ({ run_id: "r1", status: "running" }));
+    expect(await workflowDataLayer(client({ getRun: old })).readWalkCounts!("r1")).toBeNull();
+  });
+
+  it("passes a start's limits through to the runtime", async () => {
+    const runTeam = vi.fn(async () => ({ run_id: "r1", status: "running" }));
+    await workflowDataLayer(client({ runTeam })).runTeamDetached!({ defId: "d1", limits: { states: { develop: 4 } } });
+    expect(runTeam).toHaveBeenCalledWith({ defId: "d1", limits: { states: { develop: 4 } }, mode: "detach" });
+  });
+
   it("sends a run back as a reject with feedback, and refuses blank feedback, which would end the run", async () => {
     const reviewRun = vi.fn(async () => ({}));
     const layer = workflowDataLayer(client({ reviewRun }));

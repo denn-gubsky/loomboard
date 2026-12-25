@@ -74,6 +74,8 @@ export interface FlowNodeData {
    *  active state — the walk's position, drawn above the node. */
   progress?: "active" | "passed";
   current?: boolean;
+  /** With `current`: which entry of the state this is, and of how many. */
+  round?: { n: number; of?: number };
   /** An agent state with a run going: that run's last few lines, live. */
   lines?: RunLine[];
   /** A Decision node's latest recorded answer in this walk, in a few words. */
@@ -379,6 +381,22 @@ export function transitionLabel(e: CanvasEdge): string {
 function takesMark(e: CanvasEdge, gap: string): string {
   const n = e.raw.max_takes;
   return typeof n === "number" && n > 0 ? `${gap}×${n}` : "";
+}
+
+/** The same edges with what a walk has used of each limit: `1/3` where the
+ *  definition's mark says `×3`. The number is the walk's own, which a start
+ *  may have changed. */
+export function markTakes(
+  edges: FlowEdge[],
+  takes: readonly { from: string; on: string; to: string; taken: number; max: number }[] | undefined,
+): FlowEdge[] {
+  if (!takes?.length) return edges;
+  const used = new Map(takes.map((k) => [`${k.from} ${k.on} ${k.to}`, `${k.taken}/${k.max}`]));
+  const swap = (text: string, count: string) => (/×\d+$/.test(text) ? text.replace(/×\d+$/, count) : text ? `${text} ${count}` : count);
+  return edges.map((e) => {
+    const count = e.data.kind === "control" ? used.get(e.id) : undefined;
+    return count ? { ...e, label: swap(e.label, count), ...(e.ariaLabel ? { ariaLabel: swap(e.ariaLabel, count) } : {}) } : e;
+  });
 }
 
 /** What is written on a transition. A short forward hop between neighbours

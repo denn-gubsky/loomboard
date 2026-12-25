@@ -13,6 +13,8 @@ import { useWorkflowI18n } from "./i18n";
 // a headless caller would send. Without the host's listing (or when it
 // fails) the field falls back to typing, so a picker never blocks a start.
 
+import { MAX_LIMIT, runLimitFault, runLimits, type RunLimitRow } from "./lib/limits";
+import type { RunLimits } from "./types";
 export interface InputDialogProps {
   fields: InputField[];
   /** The team's declared variables, name → default (RFC DV). Each is offered
@@ -24,13 +26,16 @@ export interface InputDialogProps {
   /** Why Start cannot be pressed (unsaved changes, a live walk…). */
   blocked?: string;
   error?: string;
-  onStart: (form: FormResult, vars?: Record<string, string>) => void;
+  /** The numbers this start may change (lib/limits.ts `runLimitRows`). Only
+   *  the changed ones are sent. Absent: no limits are offered. */
+  limits?: RunLimitRow[];
+  onStart: (form: FormResult, vars?: Record<string, string>, limits?: RunLimits) => void;
   onClose: () => void;
 }
 
 type Values = Record<string, string | boolean | undefined>;
 
-export function InputDialog({ fields, vars, listDocuments, listChunks, busy, blocked, error, onStart, onClose }: InputDialogProps) {
+export function InputDialog({ fields, vars, limits, listDocuments, listChunks, busy, blocked, error, onStart, onClose }: InputDialogProps) {
   const { t } = useWorkflowI18n();
   const [values, setValues] = useState<Values>({});
   const [varValues, setVarValues] = useState<Record<string, string>>(() => ({ ...(vars ?? {}) }));
@@ -39,6 +44,10 @@ export function InputDialog({ fields, vars, listDocuments, listChunks, busy, blo
     const why = varValueError(varValues[n] ?? "", t);
     return why ? [[n, why]] : [];
   }));
+  const [limitText, setLimitText] = useState<Record<string, string>>({});
+  const limitFaulty = (limits ?? []).some((r) => runLimitFault(limitText[r.key] ?? ""));
+  const limitName = (r: RunLimitRow) =>
+    r.kind === "team" ? t.start.limitTeam : r.kind === "state" ? t.start.limitState(r.state) : t.start.limitTakes(r.from, r.on, r.to);
   const [plain, setPlain] = useState("");
   const [shown, setShown] = useState<Record<string, string>>({});
   // Choosing another document clears the chunks picked from the last one: a
@@ -53,12 +62,12 @@ export function InputDialog({ fields, vars, listDocuments, listChunks, busy, blo
   const submit = () => {
     const form = formInput(fields, values, plain, t);
     setShown(form.errors);
-    if (Object.keys(form.errors).length || Object.keys(varErrors).length) return;
+    if (Object.keys(form.errors).length || Object.keys(varErrors).length || limitFaulty) return;
     // Only what differs from the default: the walk records exactly what the
     // person chose (spec.team.vars), and an untouched default stays the
     // definition's.
     const changed = Object.fromEntries(varNames.filter((n) => varValues[n] !== vars![n]).map((n) => [n, varValues[n]]));
-    onStart(form, Object.keys(changed).length ? changed : undefined);
+    onStart(form, Object.keys(changed).length ? changed : undefined, limits ? runLimits(limits, limitText) : undefined);
   };
 
   return (
@@ -120,6 +129,34 @@ export function InputDialog({ fields, vars, listDocuments, listChunks, busy, blo
             </div>
           ))}
         </fieldset>
+      )}
+
+      {limits && limits.length > 0 && (
+        <details className="lb-wf-start__limits">
+          <summary>{t.start.limits}</summary>
+          <p className="lb-wf-team__hint">{t.start.limitsHint}</p>
+          {limits.map((r) => {
+            const text = limitText[r.key] ?? "";
+            return (
+              <div key={r.key} className="lb-wf-start__field">
+                <label htmlFor={`lb-wf-limit-${r.key}`}>
+                  {limitName(r)}
+                  {text.trim() && Number(text) !== r.value && <span className="lb-wf-team__hint"> · {t.start.changed}</span>}
+                </label>
+                <input
+                  id={`lb-wf-limit-${r.key}`}
+                  type="number"
+                  min={1}
+                  max={MAX_LIMIT}
+                  value={text}
+                  placeholder={String(r.value)}
+                  onChange={(e) => setLimitText((cur) => ({ ...cur, [r.key]: e.target.value }))}
+                />
+                {runLimitFault(text) && <div className="lb-wf-finding lb-wf-finding--error">{t.start.limitRange(MAX_LIMIT)}</div>}
+              </div>
+            );
+          })}
+        </details>
       )}
 
       {error && <div className="lb-wf-finding lb-wf-finding--error">{error}</div>}

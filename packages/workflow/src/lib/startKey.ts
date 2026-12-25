@@ -21,9 +21,17 @@ export interface StartAttempt {
 }
 
 /** A stable description of what a start starts. */
-export function startPrint(target: { defId?: string; input?: string; vars?: Record<string, string>; breakpoints?: string[] }): string {
+export function startPrint(target: {
+  defId?: string;
+  input?: string;
+  vars?: Record<string, string>;
+  breakpoints?: string[];
+  limits?: unknown;
+}): string {
   const vars = Object.entries(target.vars ?? {}).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-  return JSON.stringify([target.defId ?? "", target.input ?? "", vars, target.breakpoints ?? []]);
+  // The limits last, and only when given, so a start without them keeps the
+  // print it had.
+  return JSON.stringify([target.defId ?? "", target.input ?? "", vars, target.breakpoints ?? [], ...(target.limits ? [target.limits] : [])]);
 }
 
 /** The attempt for this press of Start: the unfinished one when it is a retry

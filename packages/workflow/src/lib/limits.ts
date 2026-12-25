@@ -1,4 +1,5 @@
 import { stateKeys, type CanvasEdge, type CanvasModel, type CanvasNode, type Json, type JsonObject } from "./model";
+import type { RunLimits } from "../types";
 import { isInputStarter } from "./validate";
 
 // Loop limits (loomcycle 1.192): how often one walk may enter a state or take
@@ -91,3 +92,53 @@ export function renameInRoutes(model: CanvasModel, from: string, to: string): Ca
     edges: model.edges.map((e) => (edgeLimit(e).onExhausted === from ? patchEdge(e, { on_exhausted: to }) : e)),
   };
 }
+
+// ---- other numbers for one walk (`limits` on a start) ----
+
+export const MAX_LIMIT = 1000;
+const TEAM_DEFAULT = 10;
+
+/** One number a start may change: the team's own, a state's, a transition's. */
+export type RunLimitRow =
+  | { key: string; kind: "team"; value: number }
+  | { key: string; kind: "state"; state: string; value: number }
+  | { key: string; kind: "transition"; from: string; on: string; to: string; value: number };
+
+/** The team's number, then every state and transition that has its own, in
+ *  the definition's order. A start may give any state or transition a number,
+ *  but one the team does not limit has nothing to raise or lower here. */
+export function runLimitRows(model: CanvasModel): RunLimitRow[] {
+  const team = model.source.max_iterations;
+  const rows: RunLimitRow[] = [{ key: "team", kind: "team", value: typeof team === "number" && team > 0 ? team : TEAM_DEFAULT }];
+  for (const n of model.nodes) {
+    const max = stateLimit(n).max;
+    if (max && n.id.trim() && n.kind !== "terminal") rows.push({ key: `state ${n.id}`, kind: "state", state: n.id, value: max });
+  }
+  for (const e of model.edges) {
+    const max = edgeLimit(e).max;
+    if (max) rows.push({ key: `transition ${e.from} ${e.on}`, kind: "transition", from: e.from, on: e.on, to: e.to, value: max });
+  }
+  return rows;
+}
+
+/** Why a typed number cannot be sent, as the runtime would refuse it. */
+export function runLimitFault(text: string): boolean {
+  const n = Number(text);
+  return text.trim() !== "" && !(Number.isInteger(n) && n >= 1 && n <= MAX_LIMIT);
+}
+
+/** What a start sends: only the numbers that differ from the definition's.
+ *  undefined when none does, or when one cannot be sent. */
+export function runLimits(rows: readonly RunLimitRow[], typed: Readonly<Record<string, string>>): RunLimits | undefined {
+  const out: RunLimits = {};
+  for (const r of rows) {
+    const text = (typed[r.key] ?? "").trim();
+    if (!text || runLimitFault(text) || Number(text) === r.value) continue;
+    const n = Number(text);
+    if (r.kind === "team") out.max_iterations = n;
+    else if (r.kind === "state") out.states = { ...(out.states ?? {}), [r.state]: n };
+    else out.transitions = [...(out.transitions ?? []), { from: r.from, on: r.on, max_takes: n }];
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
