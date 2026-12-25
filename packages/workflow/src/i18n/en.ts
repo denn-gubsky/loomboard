@@ -590,6 +590,20 @@ export const en = {
     clearTitle: "Turn off every stop.",
     notChanged: (error: string) => `The stops were not changed: ${error}`,
   },
+  limits: {
+    title: "Loop limits",
+    state: "Entering this state",
+    entries: "How often a walk may enter this state",
+    entriesHint: "How often one walk may enter this state. Empty: the team's number.",
+    entriesRoute: (state: string) => `When ${state} is used up`,
+    takes: (name: string) => `How often a walk may take ${name}`,
+    takesHint: "How often one walk may take this transition. Empty: no limit of its own.",
+    takesRoute: (name: string) => `When ${name} is used up`,
+    noLimit: "no limit",
+    routeHint: "Where the walk goes when the number is used up, without asking anybody.",
+    stop: "end the walk, or ask",
+    goTo: (state: string) => `go to ${state}`,
+  },
   pause: {
     label: "The walk is paused",
     title: (state: string, pending: number, size: number | undefined) =>
@@ -602,6 +616,16 @@ export const en = {
     howMany: "How many to release",
     abort: "Abort",
     abortTitle: "Stop the walk.",
+    stateCap: (state: string, limit: number | undefined) =>
+      `${state} has been entered as often as allowed${limit === undefined ? "" : ` (${limit})`}. The walk is waiting for you.`,
+    takesCap: (state: string, on: string, to: string, limit: number | undefined) =>
+      `The transition ${on} from ${state} to ${to} has been taken as often as allowed${limit === undefined ? "" : ` (${limit})`}. The walk is waiting for you.`,
+    again: "Once more",
+    againStateTitle: "The state gets a fresh count, and the walk goes on.",
+    againTakeTitle: "The transition is taken one more time.",
+    reroute: "Go there",
+    rerouteTo: "The state to go to instead",
+    rerouteTitle: "The walk goes to the chosen state instead.",
     cut: "cut short",
     prompts: "What is waiting",
     sent: "Answer sent. Waiting for the walk…",

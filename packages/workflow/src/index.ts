@@ -114,6 +114,7 @@ export type {
 export {
   toFlowNodes,
   toFlowEdges,
+  toLimitEdges,
   toDataEdges,
   toChannelFlowNodes,
   fanoutSummary,
@@ -251,6 +252,7 @@ export type {
   DecisionModelInfo,
   DetachedRun,
   PauseAnswer,
+  PauseCap,
   PausePrompt,
   PublishOutcome,
   ReviewVerdict,

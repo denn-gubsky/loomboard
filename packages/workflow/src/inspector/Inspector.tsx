@@ -63,6 +63,8 @@ export interface InspectorProps {
   form?: ReactNode;
   /** The End node a walk finished at: what it produced, in full. */
   result?: ReactNode;
+  /** The state's loop limits, under its fields. */
+  limits?: ReactNode;
 }
 
 /** The node inspector: the state id and kind rendered by hand, everything else
@@ -100,6 +102,7 @@ export function Inspector({
   runs,
   form,
   result,
+  limits,
 }: InspectorProps) {
   const { t } = useWorkflowI18n();
   const registry = useMemo(() => localizeRegistry(teamHandlerRegistry, t), [t]);
@@ -240,6 +243,8 @@ export function Inspector({
           omitKeys={omitKeys}
         />
       )}
+
+      {limits}
 
       {agentNames && agentNames.length > 0 && (
         // A plain datalist rather than a combobox: the field is free text

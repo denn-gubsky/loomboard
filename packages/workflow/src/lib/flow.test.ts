@@ -12,6 +12,7 @@ import {
   mergeMeasured,
   toDataEdges,
   toFlowEdges,
+  toLimitEdges,
   routeText,
   ROUTE_CHARS,
   toVariableEdges,
@@ -568,5 +569,62 @@ describe("toVariableEdges", () => {
       ["var:notes", "edit", "v-out", HANDLE.targetBind],
     ]);
     expect(edges.every((e) => e.deletable === false)).toBe(true);
+  });
+});
+
+describe("a limited transition", () => {
+  it("says how often it may be taken, on the edge and in its name", () => {
+    const m = fromDefinition({
+      entry: "a",
+      states: [
+        { state: "a", handler: { kind: "agent", agent: "x" } },
+        { state: "b", handler: { kind: "agent", agent: "y" } },
+        { state: "end", handler: { kind: "terminal" } },
+      ],
+      transitions: [
+        { from: "a", to: "b", on: "success", max_takes: 2 },
+        { from: "b", to: "a", on: "pushback:rework", max_takes: 3 },
+        { from: "b", to: "end", on: "success" },
+      ],
+    });
+    const edges = toFlowEdges(m, []);
+    expect(edges[0].label).toBe("×2");
+    expect(edges[0].ariaLabel).toBe("a → b ×2");
+    expect(edges[1].ariaLabel).toBe("b → a · pushback:rework ×3");
+    expect(edges[2].ariaLabel).toBe("b → end");
+  });
+});
+
+describe("where a used-up limit leads", () => {
+  const m = fromDefinition({
+    entry: "develop",
+    states: [
+      { state: "develop", handler: { kind: "agent", agent: "dev" }, max_iterations: 6, on_exhausted: "ask" },
+      { state: "review", handler: { kind: "agent", agent: "reviewer" }, on_exhausted: "ask" },
+      { state: "ask", handler: { kind: "agent", agent: "lead" } },
+      { state: "done", handler: { kind: "terminal" } },
+    ],
+    transitions: [
+      { from: "develop", to: "review", on: "success" },
+      { from: "review", to: "develop", on: "pushback:rework", max_takes: 3, on_exhausted: "ask" },
+      { from: "review", to: "done", on: "success", max_takes: 2, on_exhausted: "gone" },
+      { from: "ask", to: "done", on: "success" },
+    ],
+  });
+
+  it("draws one edge per pair of states, naming everything that leads there, and none for a route that does not resolve", () => {
+    const edges = toLimitEdges(m);
+    expect(edges.map((e) => [e.source, e.target, e.label])).toEqual([
+      ["develop", "ask", "develop ×6"],
+      ["review", "ask", "review, pushback:rework ×3"],
+    ]);
+    expect(edges[1].ariaLabel).toBe("review → ask · used up: review, pushback:rework ×3");
+    expect(edges.every((e) => e.deletable === false && e.className.includes("lb-wf-edge--limit"))).toBe(true);
+  });
+
+  it("goes with the transitions when they are switched off", () => {
+    const all = [...toFlowEdges(m, []), ...toLimitEdges(m)];
+    expect(visibleEdges(all, true)).toHaveLength(all.length);
+    expect(visibleEdges(all, false)).toEqual([]);
   });
 });

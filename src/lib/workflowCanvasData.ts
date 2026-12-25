@@ -127,7 +127,8 @@ export function workflowDataLayer(client: LoomcycleClient, t: AppMessages = en):
 
     // A pause is a question on the walk's own run, so every pending one is
     // looked through. Since loomcycle 1.192 it says what it is as data
-    // (`walk_pause`); before that only its text did.
+    // (`walk_pause`), a used-up loop limit included; before that only its
+    // text did, and only a breakpoint's is read.
     async readPause(runId) {
       const { interrupts } = await client.listRunInterrupts(runId, { status: "pending" });
       for (const i of interrupts ?? []) {

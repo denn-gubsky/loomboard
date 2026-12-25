@@ -223,8 +223,22 @@ describe("workflowDataLayer — stops, pauses and reviews", () => {
     expect(resolveInterrupt).toHaveBeenLastCalledWith("r1", "i3", { action: "continue" });
   });
 
-  it("leaves a used-up limit's question alone: its answers mean something else", async () => {
-    const cap = { interrupt_id: "i4", question: "cap", walk_pause: { type: "iteration_cap", team: "desk", state: "write", answers: ["continue", "reroute", "abort"] } };
+  it("reads a used-up limit's question and answers it with a reroute", async () => {
+    const cap = {
+      interrupt_id: "i4",
+      question: "cap",
+      walk_pause: { type: "iteration_cap", team: "desk", state: "write", count: 11, max_iterations: 10, reroute_to: ["ask"], answers: ["continue", "reroute", "abort"] },
+    };
+    const listRunInterrupts = vi.fn(async () => ({ interrupts: [cap], total: 1 }));
+    const resolveInterrupt = vi.fn(async () => ({}));
+    const layer = workflowDataLayer(client({ listRunInterrupts, resolveInterrupt }));
+    expect((await layer.readPause!("r1"))?.cap).toEqual({ kind: "iteration", count: 11, limit: 10, rerouteTo: ["ask"] });
+    await layer.answerPause!("r1", "i4", { action: "reroute", state: "ask" });
+    expect(resolveInterrupt).toHaveBeenCalledWith("r1", "i4", { action: "reroute", state: "ask" });
+  });
+
+  it("leaves a limit's question alone when it comes as text only: its answers mean something else", async () => {
+    const cap = { interrupt_id: "i5", question: 'Team "desk": state "write" reached its iteration cap.' };
     const listRunInterrupts = vi.fn(async () => ({ interrupts: [cap], total: 1 }));
     expect(await workflowDataLayer(client({ listRunInterrupts })).readPause!("r1")).toBeNull();
   });

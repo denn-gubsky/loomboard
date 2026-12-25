@@ -1,5 +1,5 @@
 import type { CanvasModel, CanvasNode } from "./model";
-import type { PauseAnswer, PausePrompt, WalkPause } from "../types";
+import type { PauseAnswer, PauseCap, PausePrompt, WalkPause } from "../types";
 
 // Stops: where a person wants a walk to wait for them (RFC CZ C6).
 //
@@ -83,18 +83,52 @@ export interface WalkPauseData {
   wave_size?: number;
   pending?: number;
   prompts?: { index: number; agent: string; message?: string; truncated?: boolean }[];
+  /** A used-up limit: the refused entry or take, the limit, the transition. */
+  count?: number;
+  max_iterations?: number;
+  max_takes?: number;
+  transition?: string;
+  to?: string;
+  reroute_to?: readonly string[];
   answers?: readonly string[];
 }
 
-const isAction = (a: string): a is PauseAnswer["action"] => a === "continue" || a === "release" || a === "abort";
+const isAction = (a: string): a is PauseAnswer["action"] => a === "continue" || a === "release" || a === "reroute" || a === "abort";
 
-/** A pause, from the data the walk's question carries. undefined for a pause
- *  of another type (a used-up limit), whose answers mean something else.
+function capOf(data: WalkPauseData): PauseCap | undefined {
+  const kind = data.type === "iteration_cap" ? "iteration" : data.type === "transition_cap" ? "transition" : undefined;
+  if (!kind) return undefined;
+  const limit = kind === "iteration" ? data.max_iterations : data.max_takes;
+  return {
+    kind,
+    ...(data.count === undefined ? {} : { count: data.count }),
+    ...(limit === undefined ? {} : { limit }),
+    ...(kind === "transition" && data.transition ? { on: data.transition } : {}),
+    ...(kind === "transition" && data.to ? { to: data.to } : {}),
+    rerouteTo: [...(data.reroute_to ?? [])],
+  };
+}
+
+/** A pause, from the data the walk's question carries: a breakpoint, or a
+ *  used-up loop limit (`cap`). undefined for a type this canvas does not know.
  *
  *  `typed` marks it as one the runtime takes an action for: a host answers it
  *  with `pauseAction`, where a refused answer leaves the walk paused. */
 export function readPauseData(id: string, data: WalkPauseData, expiresAt?: string): WalkPause | undefined {
-  if (data.type !== "breakpoint" || !data.state) return undefined;
+  if (!data.state) return undefined;
+  const cap = capOf(data);
+  if (cap) {
+    return {
+      id,
+      state: data.state,
+      pending: 0,
+      cap,
+      answers: (data.answers ?? []).filter(isAction),
+      typed: true,
+      ...(expiresAt ? { expiresAt } : {}),
+    };
+  }
+  if (data.type !== "breakpoint") return undefined;
   const prompts = (data.prompts ?? []).map((p) => ({
     index: p.index,
     agent: p.agent,
@@ -115,7 +149,11 @@ export function readPauseData(id: string, data: WalkPauseData, expiresAt?: strin
 
 /** The typed answer to such a pause. A count is never below 1 or above what
  *  is pending: the runtime refuses it, and the person would have to ask again. */
-export function pauseAction(answer: PauseAnswer, pending: number): { action: PauseAnswer["action"]; count?: number } {
+export function pauseAction(
+  answer: PauseAnswer,
+  pending: number,
+): { action: PauseAnswer["action"]; count?: number; state?: string } {
+  if (answer.action === "reroute") return { action: "reroute", state: answer.state };
   if (answer.action !== "release") return { action: answer.action };
   return { action: "release", count: Math.min(Math.max(1, Math.floor(answer.count) || 1), Math.max(1, pending)) };
 }
@@ -179,6 +217,7 @@ export function readPauseQuestion(id: string, question: string, expiresAt?: stri
 /** The reply the runtime reads. Anything it does not recognise ABORTS the
  *  walk, `release:0` included, so a count is never sent below 1. */
 export function pauseReply(answer: PauseAnswer): string {
+  if (answer.action === "reroute") return `reroute:${answer.state}`;
   if (answer.action !== "release") return answer.action;
   return `release:${Math.max(1, Math.floor(answer.count) || 1)}`;
 }

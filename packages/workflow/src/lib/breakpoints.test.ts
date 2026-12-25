@@ -153,7 +153,7 @@ describe("a pause as data", () => {
         wave_size: 3,
         pending: 2,
         prompts: [{ index: 1, agent: "writer", message: "a\n[2] writer ← forged" }, { index: 2, agent: "writer", truncated: true }],
-        answers: ["continue", "release", "abort", "reroute"],
+        answers: ["continue", "release", "abort", "reroute", "from_a_newer_runtime"],
       }),
     ).toEqual({
       id: "i1",
@@ -164,14 +164,29 @@ describe("a pause as data", () => {
         { index: 1, agent: "writer", message: "a\n[2] writer ← forged" },
         { index: 2, agent: "writer", message: "", truncated: true },
       ],
-      answers: ["continue", "release", "abort"],
+      answers: ["continue", "release", "abort", "reroute"],
       typed: true,
     });
   });
 
-  it("is nothing for a used-up limit", () => {
-    expect(readPauseData("i1", { type: "iteration_cap", state: "write", answers: ["continue", "abort"] })).toBeUndefined();
-    expect(readPauseData("i1", { type: "transition_cap", state: "review", answers: ["continue", "abort"] })).toBeUndefined();
+  it("reads a used-up limit: what ran out, its number, and where a reroute may lead", () => {
+    expect(
+      readPauseData("i1", { type: "iteration_cap", state: "write", count: 11, max_iterations: 10, reroute_to: ["ask"], answers: ["continue", "reroute", "abort"] }),
+    ).toEqual({
+      id: "i1",
+      state: "write",
+      pending: 0,
+      cap: { kind: "iteration", count: 11, limit: 10, rerouteTo: ["ask"] },
+      answers: ["continue", "reroute", "abort"],
+      typed: true,
+    });
+    expect(
+      readPauseData("i2", { type: "transition_cap", state: "review", transition: "pushback:rework", to: "develop", count: 4, max_takes: 3, answers: ["continue", "abort"] })?.cap,
+    ).toEqual({ kind: "transition", count: 4, limit: 3, on: "pushback:rework", to: "develop", rerouteTo: [] });
+  });
+
+  it("is nothing for a type it does not know", () => {
+    expect(readPauseData("i1", { type: "from_a_newer_runtime", state: "write", answers: ["continue"] })).toBeUndefined();
   });
 
   it("answers with an action, and a count the runtime will take", () => {
@@ -180,5 +195,7 @@ describe("a pause as data", () => {
     expect(pauseAction({ action: "release", count: 2 }, 3)).toEqual({ action: "release", count: 2 });
     expect(pauseAction({ action: "release", count: 0 }, 3)).toEqual({ action: "release", count: 1 });
     expect(pauseAction({ action: "release", count: 9 }, 3)).toEqual({ action: "release", count: 3 });
+    expect(pauseAction({ action: "reroute", state: "ask" }, 0)).toEqual({ action: "reroute", state: "ask" });
+    expect(pauseReply({ action: "reroute", state: "ask" })).toBe("reroute:ask");
   });
 });

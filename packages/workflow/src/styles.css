@@ -410,6 +410,17 @@
 .loomboard-workflow .lb-wf-edge--conditional .react-flow__edge-path {
   stroke: var(--lb-wf-conditional);
 }
+/* Where a used-up loop limit leads. Derived from the definition, so not
+ * draggable or deletable. */
+.loomboard-workflow .lb-wf-edge--limit .react-flow__edge-path {
+  stroke: var(--lb-wf-pushback);
+  stroke-dasharray: 1 4;
+  stroke-linecap: round;
+  stroke-width: 1.5;
+}
+.loomboard-workflow .lb-wf-edge--limit {
+  pointer-events: none;
+}
 /* Taken only when a person cancels a run of the state. */
 .loomboard-workflow .lb-wf-edge--cancelled .react-flow__edge-path {
   stroke: var(--lb-wf-muted);
@@ -807,6 +818,10 @@
 }
 .loomboard-workflow .lb-wf-pause__count {
   width: 60px;
+}
+.loomboard-workflow .lb-wf-pause__route {
+  width: auto;
+  max-width: 240px;
 }
 .loomboard-workflow .lb-wf-pause__note {
   margin-top: 4px;
@@ -2016,4 +2031,36 @@
 }
 .lb-wf-trace--compact .lb-wf-trace__lanes {
   max-height: 96px;
+}
+
+/* ---- loop limits, under a state's fields ---- */
+.loomboard-workflow .lb-wf-limits {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--lb-wf-border);
+}
+.loomboard-workflow .lb-wf-limits__title {
+  margin: 0 0 6px;
+  font-size: 13px;
+}
+.loomboard-workflow .lb-wf-limits__row {
+  display: flex;
+  gap: 6px;
+}
+.loomboard-workflow .lb-wf-limits__count {
+  flex: 0 0 84px;
+  min-width: 0;
+}
+.loomboard-workflow .lb-wf-limits__route {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.loomboard-workflow .lb-wf-limits__edge {
+  margin-top: 8px;
+}
+.loomboard-workflow .lb-wf-limits__name {
+  margin-bottom: 3px;
+  font-size: 12px;
+  color: var(--lb-wf-muted);
+  overflow-wrap: anywhere;
 }

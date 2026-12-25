@@ -64,6 +64,9 @@ export interface CanvasNode {
   raw: JsonObject;
   /** State-level keys the operator changed (e.g. a rename). */
   statePatch?: JsonObject;
+  /** State-level keys the saved definition has and the operator cleared, as
+   *  `handlerRemoved` is for the handler. */
+  stateRemoved?: string[];
   /** Handler-level keys the operator changed. */
   handlerPatch?: JsonObject;
   /** Handler keys the saved definition HAS and the operator cleared. A patch
@@ -75,7 +78,7 @@ export interface CanvasNode {
 export interface CanvasEdge {
   from: string;
   to: string;
-  /** `success` | `pushback:<reason>` | `conditional:<expr>`. Defaults to
+  /** `success` | `pushback:<reason>` | `conditional:<expr>` | `cancelled`. Defaults to
    *  `success` when absent, matching teamgraph's walk. */
   on: string;
   /** The original `transitions[]` entry, exactly as parsed. */
@@ -247,7 +250,7 @@ export function fromDefinition(raw: unknown): CanvasModel {
 function serializeState(n: CanvasNode): JsonObject {
   // The passthrough fast path: an untouched node is written back exactly as it
   // was read, which is what keeps an opaque node's unknown fields intact.
-  if (!n.statePatch && !n.handlerPatch && !n.handlerRemoved) return clone(n.raw);
+  if (!n.statePatch && !n.stateRemoved && !n.handlerPatch && !n.handlerRemoved) return clone(n.raw);
 
   const out = clone(n.raw);
   if (n.handlerPatch || n.handlerRemoved) {
@@ -256,7 +259,15 @@ function serializeState(n: CanvasNode): JsonObject {
     // Spread order matters: existing keys keep their position, new keys append.
     out.handler = { ...base, ...clone(n.handlerPatch ?? {}) };
   }
+  for (const k of n.stateRemoved ?? []) delete out[k];
   return n.statePatch ? { ...out, ...clone(n.statePatch) } : out;
+}
+
+/** The state's own keys as a save would write them, its handler aside. */
+export function stateKeys(n: CanvasNode): JsonObject {
+  const out: JsonObject = { ...n.raw, ...(n.statePatch ?? {}) };
+  for (const k of n.stateRemoved ?? []) delete out[k];
+  return out;
 }
 
 /** Rebuild the stored `definition` from the model.
