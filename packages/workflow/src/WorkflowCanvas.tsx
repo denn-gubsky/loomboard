@@ -44,6 +44,8 @@ import {
 } from "lucide-react";
 import { useWalkPause } from "./useWalkPause";
 import { PauseBar } from "./PauseBar";
+import { LimitsPanel } from "./inspector/LimitsPanel";
+import { limitPatch, patchEdge, patchState, renameInRoutes, type LoopLimit } from "./lib/limits";
 import { armablePhases, isArmed, pruneArmed, type BreakPhase } from "./lib/breakpoints";
 import { useTeamDocument } from "./useTeamDocument";
 import { useJsonDraft } from "./useJsonDraft";
@@ -70,6 +72,7 @@ import {
   toDataEdges,
   markTaken,
   toFlowEdges,
+  toLimitEdges,
   type FlowEdge,
   toFlowNodes,
   visibleEdges,
@@ -655,6 +658,7 @@ function WorkflowCanvasInner({
         ? visibleEdges(
             [
               ...markTaken(toFlowEdges(model, findings), progress?.taken),
+              ...toLimitEdges(model),
               ...toDataEdges(channelViews, agentViews),
               ...toBindingEdges(bindingViews),
               ...toVariableEdges(variableViews),
@@ -916,21 +920,30 @@ function WorkflowCanvasInner({
     setModel((m) => (m ? { ...m, walkHooksPatch: { hooks: next } } : m));
   }, []);
 
+  // Loop limits: a state's own keys, and its transitions' entries.
+  const setStateLimit = useCallback((id: string, limit: LoopLimit) => {
+    setModel((m) => (m ? { ...m, nodes: m.nodes.map((n) => (n.id === id ? patchState(n, limitPatch("max_iterations", limit)) : n)) } : m));
+  }, []);
+  const setEdgeLimit = useCallback((index: number, limit: LoopLimit) => {
+    setModel((m) => (m ? { ...m, edges: m.edges.map((e, i) => (i === index ? patchEdge(e, limitPatch("max_takes", limit)) : e)) } : m));
+  }, []);
+
   const onRename = useCallback(
     (next: string) => {
       setModel((m) => {
         if (!m || !selectedId) return m;
         return {
-          ...m,
+          // A limit's route names a state too.
+          ...renameInRoutes(m, selectedId, next),
           entry: m.entry === selectedId ? next : m.entry,
-          nodes: m.nodes.map((n) =>
+          nodes: renameInRoutes(m, selectedId, next).nodes.map((n) =>
             n.id === selectedId
               ? { ...n, id: next, statePatch: { ...(n.statePatch ?? {}), state: next } }
               : n,
           ),
           // A rename has to carry the transitions with it, or every edge the
           // node was part of silently stops resolving.
-          edges: m.edges.map((e) =>
+          edges: renameInRoutes(m, selectedId, next).edges.map((e) =>
             e.from === selectedId || e.to === selectedId
               ? {
                   ...e,
@@ -1699,6 +1712,17 @@ function WorkflowCanvasInner({
             result={
               selected && result && selected.id === endedAt ? (
                 <ResultPanel items={result.items} readChunk={dataLayer.readChunk} onOpenDocument={onOpenDocument} />
+              ) : undefined
+            }
+            limits={
+              model && selected && !selected.opaque && selected.kind !== "terminal" ? (
+                <LimitsPanel
+                  model={model}
+                  node={selected}
+                  disabled={busy || !editable}
+                  onStateLimit={(l) => setStateLimit(selected.id, l)}
+                  onEdgeLimit={setEdgeLimit}
+                />
               ) : undefined
             }
             form={

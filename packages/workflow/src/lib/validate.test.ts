@@ -188,3 +188,53 @@ describe("a transition on `cancelled` (loomcycle 1.192)", () => {
     expect(found.some((m) => m.includes("has only a `cancelled` transition"))).toBe(true);
   });
 });
+
+describe("loop limits (loomcycle 1.192)", () => {
+  const team = (state: object = {}, edge: object = {}) => ({
+    entry: "intake",
+    states: [
+      { state: "intake", handler: { kind: "starter", source: { kind: "input" }, fanout: { agent: "dev", per: "message", max: 1 } } },
+      { state: "develop", handler: { kind: "agent", agent: "dev" }, ...state },
+      { state: "review", handler: { kind: "agent", agent: "reviewer" } },
+      { state: "ask", handler: { kind: "agent", agent: "lead" } },
+      { state: "done", handler: { kind: "terminal" } },
+    ],
+    transitions: [
+      { from: "intake", to: "develop", on: "success" },
+      { from: "develop", to: "review", on: "success" },
+      { from: "review", to: "develop", on: "pushback:rework", ...edge },
+      { from: "review", to: "done", on: "success" },
+      { from: "ask", to: "done", on: "success" },
+    ],
+  });
+  const errors = (def: unknown) =>
+    validateModel(fromDefinition(def))
+      .filter((f) => f.level === "error")
+      .map((f) => f.message);
+
+  it("takes a state's and a transition's limit, and counts a route as a way into its state", () => {
+    // `ask` is entered only when a limit is used up.
+    expect(errors(team({ max_iterations: 6, on_exhausted: "ask" }, { max_takes: 3 }))).toEqual([]);
+    expect(errors(team({}, { max_takes: 3, on_exhausted: "ask" }))).toEqual([]);
+    expect(errors(team()).some((m) => m.includes('"ask" is unreachable'))).toBe(true);
+  });
+
+  it.each([
+    [{ max_iterations: 1001, on_exhausted: "ask" }, {}, "max_iterations 1001 is outside 0 to 1000"],
+    [{ on_exhausted: "develop" }, { max_takes: 1, on_exhausted: "ask" }, "names itself in on_exhausted"],
+    [{ on_exhausted: "gone" }, { max_takes: 1, on_exhausted: "ask" }, 'on_exhausted "gone" does not resolve to a state'],
+    [{ on_exhausted: "intake" }, { max_takes: 1, on_exhausted: "ask" }, "is a starter that reads the walk's input"],
+    [{ on_exhausted: "ask" }, { max_takes: -1 }, "max_takes -1 is outside 0 to 1000"],
+    [{ on_exhausted: "ask" }, { on_exhausted: "ask" }, "sets on_exhausted without max_takes"],
+    [{ on_exhausted: "ask" }, { max_takes: 2, on_exhausted: "develop" }, "is where the transition already goes"],
+    [{ on_exhausted: "ask" }, { max_takes: 2, on_exhausted: "gone" }, 'on_exhausted "gone" does not resolve to a state'],
+  ])("refuses %j with %j", (state, edge, text) => {
+    expect(errors(team(state, edge)).filter((m) => m.includes(text))).toHaveLength(1);
+  });
+
+  it("refuses a limit on a terminal state, where a walk ends", () => {
+    const def = team({ on_exhausted: "ask" });
+    (def.states[4] as Record<string, unknown>).max_iterations = 2;
+    expect(errors(def).filter((m) => m.includes('state "done" is terminal'))).toHaveLength(1);
+  });
+});

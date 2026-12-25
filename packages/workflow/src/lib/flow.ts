@@ -18,7 +18,7 @@
 // exists to make visible, so both are drawn and never merged.
 
 import type { CanvasEdge, CanvasModel, CanvasNode } from "./model";
-import { handlerAgents, handlerChannels, handlerOf } from "./model";
+import { handlerAgents, handlerChannels, handlerOf, stateKeys } from "./model";
 import type { BreakPhase } from "./breakpoints";
 import type { Finding } from "./validate";
 import type { ChannelNodeView } from "./channelNodes";
@@ -31,7 +31,10 @@ import { en, type WorkflowMessages } from "../i18n/en";
 
 /** Which relation an edge represents. `control` is a transition the operator
  *  drew; `data` is derived from channel wiring and is never draggable. */
-export type FlowEdgeKind = "control" | "data";
+/** `limit`: where a used-up loop limit leads (`on_exhausted`). Derived from
+ *  the definition like a data edge, and part of the walk's route like a
+ *  transition. */
+export type FlowEdgeKind = "control" | "data" | "limit";
 
 /** A node's stop toggles, as its face draws them. */
 export interface NodeStops {
@@ -131,6 +134,9 @@ export interface FlowEdge {
   /** `smoothstep` for a backward edge so it arcs cleanly below the row;
    *  the default bezier for a forward one. */
   type?: "smoothstep";
+  /** How far below its handles a smoothstep edge turns (xyflow's default is
+   *  20). A limit's route turns lower, clear of the transitions under the row. */
+  pathOptions?: { offset: number };
   markerEnd: { type: "arrowclosed"; width: number; height: number; color: string };
   animated?: boolean;
   /** Data edges are derived, so xyflow must not offer to remove them — the way
@@ -366,7 +372,13 @@ export function markTaken(edges: FlowEdge[], taken: ReadonlySet<string> | undefi
  *  not what reaches it. */
 export function transitionLabel(e: CanvasEdge): string {
   const step = `${e.from} → ${e.to}`;
-  return e.on === "success" ? step : `${step} · ${e.on}`;
+  return (e.on === "success" ? step : `${step} · ${e.on}`) + takesMark(e, " ");
+}
+
+/** `×3` on a transition one walk may take three times (`max_takes`). */
+function takesMark(e: CanvasEdge, gap: string): string {
+  const n = e.raw.max_takes;
+  return typeof n === "number" && n > 0 ? `${gap}×${n}` : "";
 }
 
 /** What is written on a transition. A short forward hop between neighbours
@@ -376,7 +388,7 @@ export function transitionLabel(e: CanvasEdge): string {
  *  the row, and one that runs beside a data edge. */
 export function drawnLabel(e: CanvasEdge, plainHop: boolean): string {
   if (!plainHop) return transitionLabel(e);
-  return e.on === "success" ? "" : routeText(e.on);
+  return e.on === "success" ? takesMark(e, "") : routeText(e.on) + takesMark(e, " ");
 }
 
 /** How many characters of a route fit between two neighbouring nodes. */
@@ -395,7 +407,55 @@ export function routeText(on: string): string {
 /** The edges to draw: everything, or — with transitions switched off — only
  *  the derived ones (data, dispatch, bindings), so the data row reads alone. */
 export function visibleEdges(edges: readonly FlowEdge[], showTransitions: boolean): FlowEdge[] {
-  return showTransitions ? [...edges] : edges.filter((e) => e.data.kind !== "control");
+  return showTransitions ? [...edges] : edges.filter((e) => e.data.kind === "data");
+}
+
+/** Where used-up loop limits lead (loomcycle 1.192): one edge from a state to
+ *  each state its own `on_exhausted`, or one of its transitions', names.
+ *  Without these a state entered only that way would stand alone on the
+ *  canvas. Derived: changed in the Inspector, never dragged or deleted. A
+ *  route that does not resolve is the validator's to report, and is not drawn. */
+const LIMIT_DROP = 48;
+
+export function toLimitEdges(model: CanvasModel): FlowEdge[] {
+  const states = new Set(model.nodes.map((n) => n.id));
+  const starters = new Set(model.nodes.filter(dispatchesAgent).map((n) => n.id));
+  // from → to → what is used up, in the definition's order.
+  const routes = new Map<string, Map<string, string[]>>();
+  const add = (from: string, to: unknown, what: string) => {
+    if (typeof to !== "string" || !states.has(to) || !states.has(from) || to === from) return;
+    const out = routes.get(from) ?? new Map<string, string[]>();
+    routes.set(from, out.set(to, [...(out.get(to) ?? []), what]));
+  };
+  const times = (n: unknown) => (typeof n === "number" && n > 0 ? ` ×${n}` : "");
+  for (const n of model.nodes) {
+    const keys = stateKeys(n);
+    add(n.id, keys.on_exhausted, `${n.id}${times(keys.max_iterations)}`);
+  }
+  for (const e of model.edges) add(e.from, e.raw.on_exhausted, `${e.on}${times(e.raw.max_takes)}`);
+
+  const out: FlowEdge[] = [];
+  for (const [from, tos] of routes) {
+    for (const [to, what] of tos) {
+      const fromAgent = starters.has(from);
+      out.push({
+        id: `limit ${from} ${to}`,
+        source: fromAgent ? agentNodeId(model, from) : from,
+        target: to,
+        sourceHandle: fromAgent ? AGENT_HANDLE.control : HANDLE.sourceBottom,
+        targetHandle: HANDLE.targetBottom,
+        type: "smoothstep",
+        pathOptions: { offset: LIMIT_DROP },
+        label: what.join(", "),
+        ariaLabel: `${from} → ${to} · used up: ${what.join(", ")}`,
+        className: "lb-wf-edge lb-wf-edge--limit",
+        markerEnd: { type: ARROW, width: 14, height: 14, color: ARROW_COLOR },
+        deletable: false,
+        data: { kind: "limit", on: "", findings: [] },
+      });
+    }
+  }
+  return out;
 }
 
 export function toFlowEdges(model: CanvasModel, findings: Finding[]): FlowEdge[] {

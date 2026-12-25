@@ -26,22 +26,58 @@ export function PauseBar({ pause, sent, busy, error, onAnswer }: PauseBarProps) 
   const count = Math.min(Math.max(1, Math.floor(Number(typed)) || 1), Math.max(1, pause.pending));
   const off = busy || sent;
   // Before an agent or parallel state the members start together.
-  const staged = !pause.answers || pause.answers.includes("release");
+  const staged = !pause.cap && (!pause.answers || pause.answers.includes("release"));
+  const cap = pause.cap;
+  const routes = cap && pause.answers?.includes("reroute") ? cap.rerouteTo : [];
+  const [picked, setPicked] = useState("");
+  const route = routes.includes(picked) ? picked : (routes[0] ?? "");
   const expires = pause.expiresAt ? new Date(pause.expiresAt) : undefined;
 
   return (
     <section className="lb-wf-pause" aria-label={t.pause.label} data-testid="pause-bar">
       <div className="lb-wf-pause__row">
-        <strong>{t.pause.title(pause.state, pause.pending, pause.waveSize)}</strong>
+        <strong>
+          {!cap
+            ? t.pause.title(pause.state, pause.pending, pause.waveSize)
+            : cap.kind === "iteration"
+              ? t.pause.stateCap(pause.state, cap.limit)
+              : t.pause.takesCap(pause.state, cap.on ?? "", cap.to ?? "", cap.limit)}
+        </strong>
         <button
           type="button"
           className="lb-wf-btn lb-wf-btn--primary"
-          title={t.pause.continueTitle}
+          title={!cap ? t.pause.continueTitle : cap.kind === "iteration" ? t.pause.againStateTitle : t.pause.againTakeTitle}
           disabled={off}
           onClick={() => onAnswer({ action: "continue" })}
         >
-          {t.pause.continue}
+          {cap ? t.pause.again : t.pause.continue}
         </button>
+        {routes.length > 0 && (
+          <>
+            <select
+              className="lb-wf-input lb-wf-pause__route"
+              aria-label={t.pause.rerouteTo}
+              value={route}
+              disabled={off}
+              onChange={(e) => setPicked(e.target.value)}
+            >
+              {routes.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              className="lb-wf-btn"
+              title={t.pause.rerouteTitle}
+              disabled={off || !route}
+              onClick={() => onAnswer({ action: "reroute", state: route })}
+            >
+              {t.pause.reroute}
+            </button>
+          </>
+        )}
         {staged && (
           <>
             <input

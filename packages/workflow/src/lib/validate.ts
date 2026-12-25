@@ -20,7 +20,7 @@
 import type { CanvasModel, CanvasNode, Json, JsonObject } from "./model";
 import { questionFaults, routeAnswers, routeEdge } from "./decision";
 import type { JsonPath } from "./teamJson";
-import { handlerOf } from "./model";
+import { handlerOf, stateKeys } from "./model";
 import { parseJsonPath } from "./jsonpath";
 import { validateStateHooks, validateWalkHooks } from "./hooks";
 import { effectiveLocal, validateTeamLocal } from "./teamLocal";
@@ -901,6 +901,56 @@ export function validateModel(model: CanvasModel): Finding[] {
         { nodeId: n.id, path: ["states", i, "handler", "route"] },
       );
     }
+  });
+
+  // ---- loop limits (mirrors validateLimits, loomcycle 1.192) ----
+  // A used-up limit's route is a way into a state, so it joins the graph.
+  const badRoute = (id: string): string => {
+    const to = byId.get(id);
+    if (!to) return "does not resolve to a state";
+    return isInputStarter(to) ? "is a starter that reads the walk's input, which cannot be entered again" : "";
+  };
+  const outside = (n: unknown): n is number => typeof n === "number" && (n < 0 || n > MAX_ALLOWED_ITERATIONS);
+  model.nodes.forEach((n, i) => {
+    const keys = stateKeys(n);
+    const own = keys.max_iterations;
+    const route = typeof keys.on_exhausted === "string" ? keys.on_exhausted : "";
+    const at = (field: string) => ({ nodeId: n.id, path: ["states", i, field] });
+    const say = (field: string, text: string) => err(`state ${JSON.stringify(n.id)} ${text}`, at(field));
+    if (outside(own)) say("max_iterations", `max_iterations ${own} is outside 0 to ${MAX_ALLOWED_ITERATIONS} (0 = the team's)`);
+    if (n.kind === "terminal" && ((typeof own === "number" && own !== 0) || route)) {
+      say("handler", "is terminal: a walk ends there, so max_iterations and on_exhausted have nothing to limit");
+      return;
+    }
+    if (!route || !n.id.trim()) return;
+    if (route === n.id) {
+      say("on_exhausted", "names itself in on_exhausted: the state it leaves is the one that is used up");
+      return;
+    }
+    const why = badRoute(route);
+    if (why) say("on_exhausted", `on_exhausted ${JSON.stringify(route)} ${why}`);
+    else adj.set(n.id, [...(adj.get(n.id) ?? []), route]);
+  });
+  model.edges.forEach((e, i) => {
+    const takes = e.raw.max_takes;
+    const route = typeof e.raw.on_exhausted === "string" ? e.raw.on_exhausted : "";
+    if (outside(takes)) {
+      err(`transition[${i}] max_takes ${takes} is outside 0 to ${MAX_ALLOWED_ITERATIONS} (0 = no limit)`, { edgeIndex: i, nodeId: e.from });
+    }
+    if (!route) return;
+    if (typeof takes !== "number" || takes === 0) {
+      err(`transition[${i}] sets on_exhausted without max_takes, so it is never used up`, { edgeIndex: i, nodeId: e.from });
+    }
+    if (route === e.to) {
+      err(
+        `transition[${i}] on_exhausted ${JSON.stringify(route)} is where the transition already goes, so max_takes would limit nothing`,
+        { edgeIndex: i, nodeId: e.from },
+      );
+      return;
+    }
+    const why = badRoute(route);
+    if (why) err(`transition[${i}] on_exhausted ${JSON.stringify(route)} ${why}`, { edgeIndex: i, nodeId: e.from });
+    else if (byId.has(e.from)) adj.set(e.from, [...(adj.get(e.from) ?? []), route]);
   });
 
   // ---- reachability from entry (BFS, mirroring validate.go) ----

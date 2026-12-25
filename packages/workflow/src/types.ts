@@ -284,12 +284,36 @@ export interface WalkPause {
   answers?: PauseAnswer["action"][];
   /** Read from the runtime's data, not from the question's text. */
   typed?: boolean;
+  /** Set when the walk waits on a used-up loop limit, not at a breakpoint:
+   *  nothing is pending, and the answer says whether it goes round again. */
+  cap?: PauseCap;
   /** When an unanswered pause aborts the walk. */
   expiresAt?: string;
 }
 
-/** `release` starts the first `count` and pauses again with the rest. */
-export type PauseAnswer = { action: "continue" } | { action: "release"; count: number } | { action: "abort" };
+/** A used-up loop limit a walk asks a person about (loomcycle 1.192, a walk
+ *  started with `interrupt_on_cap`). */
+export interface PauseCap {
+  /** `iteration`: `state` would be entered once more than its limit.
+   *  `transition`: the transition `on` out of `state` into `to` was selected
+   *  once more than its limit. */
+  kind: "iteration" | "transition";
+  /** The entry or take that was refused, and the limit. */
+  count?: number;
+  limit?: number;
+  on?: string;
+  to?: string;
+  /** The states a `reroute` may name. */
+  rerouteTo: string[];
+}
+
+/** `release` starts the first `count` and pauses again with the rest.
+ *  `reroute` answers a used-up limit only: the walk goes to `state`. */
+export type PauseAnswer =
+  | { action: "continue" }
+  | { action: "release"; count: number }
+  | { action: "reroute"; state: string }
+  | { action: "abort" };
 
 /** A person's ruling on a run held for review. `sendBack` gives it another
  *  turn with the feedback, after which it is held again; `reject` ends it. */
@@ -362,7 +386,8 @@ export interface WorkflowDataLayer {
   setBreakpoints?(runId: string, breakpoints: string[]): Promise<{ armed: string[] }>;
   /** What a paused walk is waiting on, or null when it waits on nothing the
    *  canvas can answer: the walk may be announced as paused a moment before
-   *  its question can be read, or be asking about a used-up limit.
+   *  its question can be read, or (before loomcycle 1.192) be asking about a
+   *  used-up limit.
    *  lib/breakpoints.ts reads loomcycle's question: `readPauseData` from its
    *  `walk_pause` (1.192), `readPauseQuestion` from its text before that.
    *  Optional, with `answerPause`: without both a paused walk can only be

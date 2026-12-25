@@ -272,6 +272,25 @@ describe("WorkflowCanvas: a paused walk", () => {
     expect(within(bar).getByText("#1 · writer · cut short")).toBeTruthy();
   });
 
+  it("asks about a used-up limit: once more, another state, or stop", async () => {
+    const pause: WalkPause = {
+      id: "i1",
+      state: "write",
+      pending: 0,
+      cap: { kind: "transition", count: 4, limit: 3, on: "pushback:rework", to: "wave", rerouteTo: ["done", "vote"] },
+      answers: ["continue", "reroute", "abort"],
+      typed: true,
+    };
+    const { answerPause } = await park({ readPause: vi.fn(async () => pause) });
+    const bar = await pauseBar();
+    expect(within(bar).getByText(/The transition pushback:rework from write to wave has been taken as often as allowed \(3\)/)).toBeTruthy();
+    expect(within(bar).queryByRole("button", { name: /^Release/ })).toBeNull();
+    expect(within(bar).getByRole("button", { name: "Once more" })).toBeTruthy();
+    fireEvent.change(within(bar).getByLabelText("The state to go to instead"), { target: { value: "vote" } });
+    fireEvent.click(within(bar).getByRole("button", { name: "Go there" }));
+    expect(answerPause).toHaveBeenCalledWith("r_walk", "i1", { action: "reroute", state: "vote" });
+  });
+
   it("reads again when the walk is announced as paused before its question is stored", async () => {
     let n = 0;
     const readPause = vi.fn(async () => (++n === 1 ? null : pauseOf("i1", 3)));
