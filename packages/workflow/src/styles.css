@@ -2087,3 +2087,81 @@
   gap: 6px 8px;
   padding: 4px 8px 8px;
 }
+/* The canvas's own conversation with one member, a card over the canvas. */
+.loomboard-workflow .lb-wf-chat-panel {
+  z-index: 6;
+  /* Never wider than the canvas it lies on, margins included. */
+  width: min(360px, calc(100% - 30px));
+}
+.loomboard-workflow .lb-wf-chat {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 100%;
+  max-height: min(460px, 60vh);
+  border: 1px solid var(--lb-wf-border);
+  border-radius: 8px;
+  background: var(--lb-wf-surface);
+  color: var(--lb-wf-fg);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.18);
+  font-size: 13px;
+}
+.loomboard-workflow .lb-wf-chat__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--lb-wf-border);
+}
+.loomboard-workflow .lb-wf-chat__head strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.loomboard-workflow .lb-wf-chat__lines {
+  flex: 1 1 auto;
+  min-height: 80px;
+  overflow: auto;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.loomboard-workflow .lb-wf-chat__line {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 4px 8px;
+  border-radius: 6px;
+  max-width: 92%;
+}
+.loomboard-workflow .lb-wf-chat__line--assistant {
+  align-self: flex-start;
+  background: var(--lb-wf-bg);
+}
+.loomboard-workflow .lb-wf-chat__line--user {
+  align-self: flex-end;
+  background: color-mix(in srgb, var(--lb-wf-accent) 14%, transparent);
+}
+.loomboard-workflow .lb-wf-chat__line--tool,
+.loomboard-workflow .lb-wf-chat__line--thinking,
+.loomboard-workflow .lb-wf-chat__line--notice {
+  background: none;
+  padding: 0 8px;
+  color: var(--lb-wf-muted);
+  font-size: 12px;
+}
+.loomboard-workflow .lb-wf-chat__compose {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  padding: 6px 8px 8px;
+  border-top: 1px solid var(--lb-wf-border);
+}
+.loomboard-workflow .lb-wf-chat__input {
+  flex: 1 1 auto;
+  box-sizing: border-box;
+  resize: vertical;
+}
+.loomboard-workflow .lb-wf-chat__status {
+  padding: 0 8px 6px;
+}

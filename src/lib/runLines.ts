@@ -1,7 +1,7 @@
 import type { AgentEvent } from "@loomcycle/client";
 import { chatReducer, initialChatState, type ChatState } from "../chat/lib/eventReducer";
 import type { ChatEvent } from "../chat/lib/events";
-import { previewFromMessages, type PreviewLine } from "./tilePreview";
+import { linesFromMessages, previewFromMessages, type PreviewLine } from "./tilePreview";
 
 // A member run's stream (streamRunByID) → the few lines its canvas node shows.
 //
@@ -21,6 +21,23 @@ export function runLineFolder(maxLines = 3): RunLineFolder {
     push(ev) {
       state = chatReducer(state, { kind: "event", event: ev as ChatEvent });
       const lines = previewFromMessages(state.messages, maxLines);
+      const key = JSON.stringify(lines);
+      if (key === last) return undefined;
+      last = key;
+      return lines;
+    },
+  };
+}
+
+/** The same stream folded into the run's WHOLE conversation, uncut: what the
+ *  canvas's own chat with a member shows. */
+export function runChatFolder(): RunLineFolder {
+  let state: ChatState = initialChatState;
+  let last = "";
+  return {
+    push(ev) {
+      state = chatReducer(state, { kind: "event", event: ev as ChatEvent });
+      const lines = linesFromMessages(state.messages);
       const key = JSON.stringify(lines);
       if (key === last) return undefined;
       last = key;

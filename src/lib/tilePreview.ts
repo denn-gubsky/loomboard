@@ -66,3 +66,30 @@ export function previewFromMessages(
   }
   return all.slice(-maxLines);
 }
+
+/** The whole transcript as lines (oldest→newest), for a plain-text chat: text
+ *  is kept as written, line breaks included, and nothing is cut. Tool, thinking
+ *  and file parts are one short line each, as in the preview. */
+export function linesFromMessages(messages: ChatMessage[], t: AppMessages = en): PreviewLine[] {
+  const all: PreviewLine[] = [];
+  for (const m of messages) {
+    if (m.role === "user") {
+      const text = m.text.trim();
+      if (text) all.push({ role: "user", kind: "text", text });
+    } else if (m.role === "channel") {
+      const last = m.deliveries[m.deliveries.length - 1];
+      if (last) all.push({ role: "assistant", kind: "tool", text: last.channel });
+    } else {
+      for (const p of m.parts) {
+        if (p.type === "text") {
+          const text = p.text.trim();
+          if (text) all.push({ role: "assistant", kind: "text", text });
+          continue;
+        }
+        const line = partToLine(p, Number.MAX_SAFE_INTEGER, t);
+        if (line) all.push({ role: "assistant", ...line });
+      }
+    }
+  }
+  return all;
+}

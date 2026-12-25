@@ -10,7 +10,7 @@ import type {
 } from "@loomboard/workflow";
 import { getChunk, queryChunks, queryDocuments } from "./workflowApi";
 import { hookNamesOf, pauseAction, pauseReply, readDecision, readPauseData, readPauseQuestion, StaleReviewError } from "@loomboard/workflow";
-import { runLineFolder } from "./runLines";
+import { runChatFolder, runLineFolder, type RunLineFolder } from "./runLines";
 import type { PreviewLine } from "./tilePreview";
 
 /** How often a run's lines may redraw its node at most. */
@@ -66,6 +66,40 @@ export function workflowDataLayer(client: LoomcycleClient, t: AppMessages = en):
   // The pauses read as data, with how many runs each has pending: they take a
   // typed answer. A walk asks few questions, so nothing is removed.
   const typedPauses = new Map<string, number>();
+
+  // One run's stream folded into lines, coalesced, until the returned function
+  // is called.
+  const follow = (
+    runId: string,
+    fold: RunLineFolder,
+    onLines: (lines: PreviewLine[]) => void,
+    onError?: (e: unknown) => void,
+  ): (() => void) => {
+      const ac = new AbortController();
+      let pending: PreviewLine[] | undefined;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const flush = () => {
+        timer = undefined;
+        if (pending) onLines(pending);
+        pending = undefined;
+      };
+      (async () => {
+        for await (const ev of client.streamRunByID(runId, { signal: ac.signal })) {
+          const lines = fold.push(ev);
+          if (!lines) continue;
+          pending = lines;
+          timer ??= setTimeout(flush, LINES_COALESCE_MS);
+        }
+        if (timer) clearTimeout(timer);
+        flush();
+      })().catch((e) => {
+        if (!ac.signal.aborted) onError?.(e);
+      });
+      return () => {
+        ac.abort();
+        if (timer) clearTimeout(timer);
+      };
+    };
 
   return {
     async listTeams(): Promise<TeamSummary[]> {
@@ -227,31 +261,21 @@ export function workflowDataLayer(client: LoomcycleClient, t: AppMessages = en):
     // are coalesced, since a replay — and a model streaming text — arrive in
     // bursts that would otherwise redraw the canvas per token.
     watchRunLines(runId, onLines, onError) {
-      const ac = new AbortController();
-      const fold = runLineFolder();
-      let pending: PreviewLine[] | undefined;
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      const flush = () => {
-        timer = undefined;
-        if (pending) onLines(pending);
-        pending = undefined;
-      };
-      (async () => {
-        for await (const ev of client.streamRunByID(runId, { signal: ac.signal })) {
-          const lines = fold.push(ev);
-          if (!lines) continue;
-          pending = lines;
-          timer ??= setTimeout(flush, LINES_COALESCE_MS);
-        }
-        if (timer) clearTimeout(timer);
-        flush();
-      })().catch((e) => {
-        if (!ac.signal.aborted) onError?.(e);
-      });
-      return () => {
-        ac.abort();
-        if (timer) clearTimeout(timer);
-      };
+      return follow(runId, runLineFolder(), onLines, onError);
+    },
+
+    // The canvas's own chat with a member: the run's whole conversation. The
+    // stream replays a run from its start, the person's own turns included,
+    // so a chat opened late shows everything.
+    watchRunChat(runId, onLines, onError) {
+      return follow(runId, runChatFolder(), onLines, onError);
+    },
+
+    // The message shows in the chat when the run's stream carries it; nothing
+    // is added here. A run that has ended refuses it (404), which the chat
+    // shows as it is.
+    async sendRunMessage(runId, text) {
+      await client.sendRunInput(runId, text);
     },
 
     // The counts are on the walk's own run. A runtime before 1.192 has none.

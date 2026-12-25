@@ -3,6 +3,7 @@ import {
   Background,
   Controls,
   MiniMap,
+  Panel,
   ReactFlow,
   ReactFlowProvider,
   type Connection,
@@ -53,6 +54,7 @@ import { useJsonDraft } from "./useJsonDraft";
 import { TeamJsonView, type TeamJsonViewHandle } from "./TeamJsonView";
 import { LOCAL_KINDS, localKind, localNames, localRef, teamOwnEntries, teamVars, type LocalKind } from "./lib/teamLocal";
 import { addLocal, localNameError, removeLocal, renameLocal, setLocal } from "./lib/localEdit";
+import { MemberChat } from "./MemberChat";
 import { RunChatColumn } from "./RunChatColumn";
 import { InputFieldsPanel } from "./inspector/InputFieldsPanel";
 import { ResultPanel } from "./inspector/ResultPanel";
@@ -469,6 +471,12 @@ function WorkflowCanvasInner({
   // The run picked in the trace, opened in that column. An object per click,
   // so a second click opens a row closed since; dropped with the selection.
   const [focusRun, setFocusRun] = useState<{ state: string; runId: string }>();
+  // The member the canvas's own conversation is open with (MemberChat), as a
+  // card over the canvas. Offered when the host can both read a run's
+  // conversation and write to it.
+  const [chatRunId, setChatRunId] = useState<string>();
+  const canChat = !!(dataLayer.watchRunChat && dataLayer.sendRunMessage);
+  const chatRow = chatRunId ? walk?.members.get(chatRunId) : undefined;
   useEffect(() => setFocusRun((f) => (f?.state === selectedId ? f : undefined)), [selectedId]);
   const onTraceSelect = useCallback((state: string, runId: string) => {
     // A run that names no state has no node to select.
@@ -1613,6 +1621,21 @@ function WorkflowCanvasInner({
                 return `is-${d?.node?.kind || "unset"}`;
               }}
             />
+            {chatRow?.state && dataLayer.watchRunChat && dataLayer.sendRunMessage && (
+              // A card over the canvas's corner, not tied to the node's place:
+              // at the node it would leave the view with it, and be cut by
+              // the canvas's edge on a graph that fills it.
+              <Panel position="top-right" className="lb-wf-chat-panel">
+                <MemberChat
+                  key={chatRow.runId}
+                  row={chatRow}
+                  watch={dataLayer.watchRunChat}
+                  send={dataLayer.sendRunMessage}
+                  holdRun={dataLayer.holdRun}
+                  onClose={() => setChatRunId(undefined)}
+                />
+              </Panel>
+            )}
           </ReactFlow>
         </div>
         {walk && (
@@ -1679,6 +1702,7 @@ function WorkflowCanvasInner({
             focusRun={focusRun}
             reviewRun={dataLayer.reviewRun}
             holdRun={dataLayer.holdRun}
+            chatRun={canChat ? setChatRunId : undefined}
             readHeldAnswer={dataLayer.readHeldAnswer}
           />
         ) : !readonly && (
@@ -1721,6 +1745,7 @@ function WorkflowCanvasInner({
                     focusRun={focusRun}
                     reviewRun={dataLayer.reviewRun}
                     holdRun={dataLayer.holdRun}
+                    chatRun={canChat ? setChatRunId : undefined}
                     readHeldAnswer={dataLayer.readHeldAnswer}
                     noRuns={selected.kind === "decision" ? <DecisionWalkNote visits={decisionsOf(decided, selected.id)} taken={decisionWent(selected.id)} /> : undefined}
                   />

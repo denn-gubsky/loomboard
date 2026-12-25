@@ -460,6 +460,17 @@ export interface WorkflowDataLayer {
   /** Rule on a run held for review. A refusal must reject: the run is still
    *  held. Optional: without it a held run is shown and cannot be ruled on. */
   reviewRun?(runId: string, verdict: ReviewVerdict): Promise<void>;
+  /** Follow ONE member run's whole conversation, from its start, re-sent as
+   *  it grows, until the returned function is called: the canvas's own chat
+   *  with a member (MemberChat). Unlike `watchRunLines` nothing is cut: every
+   *  turn, with its line breaks. Lines are untrusted text. Optional, and of
+   *  use only together with `sendRunMessage`. */
+  watchRunChat?(runId: string, onLines: (lines: RunLine[]) => void, onError?: (e: unknown) => void): () => void;
+  /** Write to a live member run. A member stopped at the end of its turn
+   *  (`holdRun`) answers and stops again; a working one reads the message
+   *  after its current step. The message shows in the conversation when the
+   *  run's own stream carries it. Rejects when the run is no longer live. */
+  sendRunMessage?(runId: string, text: string): Promise<void>;
   /** Stop one member of a walk without ending it (loomcycle 1.192), or let it
    *  go. `hold: true`: the member parks at the end of its turn and waits for a
    *  message, and its walk waits with it; it is then `awaited: "input"` on its

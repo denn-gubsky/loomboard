@@ -53,6 +53,22 @@ describe("workflowDataLayer — run and channel reads", () => {
     expect(got).toEqual([[{ role: "assistant", kind: "text", text: "Hello" }]]);
   });
 
+  it("watchRunChat follows the same stream into the run's whole conversation, and sendRunMessage writes to the run", async () => {
+    const text = "one\ntwo " + "y".repeat(200);
+    const streamRunByID = vi.fn(async function* () {
+      yield { type: "agent", run_id: "m1", session_id: "s1" };
+      yield { type: "text", text };
+    });
+    const sendRunInput = vi.fn(async () => ({ run_id: "m1", delivered: true }));
+    const layer = workflowDataLayer(client({ streamRunByID, sendRunInput }));
+    const got: unknown[] = [];
+    layer.watchRunChat!("m1", (lines) => got.push(lines));
+    await vi.waitFor(() => expect(got.length).toBeGreaterThan(0));
+    expect(got.at(-1)).toEqual([{ role: "assistant", kind: "text", text }]);
+    await layer.sendRunMessage!("m1", "use the new parser");
+    expect(sendRunInput).toHaveBeenCalledWith("m1", "use the new parser");
+  });
+
   it("watchRunLines stops following when told to, and does not report the abort as an error", async () => {
     let signal: AbortSignal | undefined;
     const streamRunByID = vi.fn(async function* (_id: string, o: { signal: AbortSignal }) {
