@@ -45,7 +45,8 @@ import {
 import { useWalkPause } from "./useWalkPause";
 import { PauseBar } from "./PauseBar";
 import { LimitsPanel } from "./inspector/LimitsPanel";
-import { limitPatch, patchEdge, patchState, renameInRoutes, type LoopLimit } from "./lib/limits";
+import { limitPatch, patchEdge, patchState, renameInRoutes, runLimitRows, type LoopLimit } from "./lib/limits";
+import { useWalkCounts } from "./useWalkCounts";
 import { armablePhases, isArmed, pruneArmed, type BreakPhase } from "./lib/breakpoints";
 import { useTeamDocument } from "./useTeamDocument";
 import { useJsonDraft } from "./useJsonDraft";
@@ -73,6 +74,7 @@ import {
   markTaken,
   toFlowEdges,
   toLimitEdges,
+  markTakes,
   type FlowEdge,
   toFlowNodes,
   visibleEdges,
@@ -132,7 +134,7 @@ import { DecisionQuestionsEditor } from "./inspector/DecisionQuestionsEditor";
 import { AnswerView, DecisionLab, type DecisionLabSeed } from "./DecisionLab";
 import { newStartKey, startAttempt, startPrint, type StartAttempt } from "./lib/startKey";
 import { checkSummary, unlistedIssues } from "./lib/check";
-import type { ChannelInfo, DecisionModelInfo, ReleaseOutcome, TeamCheck, WalkDecision, WorkflowCanvasProps } from "./types";
+import type { ChannelInfo, DecisionModelInfo, ReleaseOutcome, RunLimits, TeamCheck, WalkDecision, WorkflowCanvasProps } from "./types";
 import { WorkflowLocaleProvider, useWorkflowI18n } from "./i18n";
 import { rich } from "./i18n/rich";
 
@@ -243,6 +245,7 @@ function WorkflowCanvasInner({
     [canArm, live, model, session.armed],
   );
   const parked = useWalkPause(dataLayer, session.runId, session.phase === "parked", walk?.walk);
+  const counts = useWalkCounts(dataLayer, session.runId, walk);
 
   // What a COMPLETED walk produced, for its End node: read from the walk's
   // own run (RFC DI — the run holds the output), once it has finished.
@@ -480,6 +483,11 @@ function WorkflowCanvasInner({
   // on screen is what it declares.
   const savedVars = useMemo(() => (model ? teamVars(model) : {}), [model]);
   const declaresVars = Object.keys(savedVars).length > 0;
+  // The numbers a start may change. A team that limits a state or a transition
+  // by itself gets the Start dialog for them; the team's one number alone does
+  // not open it.
+  const limitRows = useMemo(() => (model ? runLimitRows(model) : []), [model]);
+  const ownLimits = limitRows.length > 1;
   // The team's own agents and channels are offered beside the global ones, as
   // "./name" — the only spelling that means the team's own (RFC DV).
   const agentChoices = useMemo(
@@ -616,6 +624,10 @@ function WorkflowCanvasInner({
                     data: {
                       ...n.data,
                       ...(p ? { progress: p, current: p === "active" } : {}),
+                      // Which entry of its state the walk is on, beside "now".
+                      ...(p === "active" && counts?.state === n.id && counts.iteration
+                        ? { round: { n: counts.iteration, ...(counts.iterationLimit ? { of: counts.iterationLimit } : {}) } }
+                        : {}),
                       ...(lines ? { lines } : {}),
                       ...(last ? { decided: decisionFace(last, route, t) } : {}),
                     },
@@ -643,7 +655,7 @@ function WorkflowCanvasInner({
             ...toVariableFlowNodes(variableViews, selectedId, measured),
           ]
         : [],
-    [model, findings, selectedId, measured, channelViews, bindingViews, variableViews, agentViews, pulses, progress, runLines, decided, endedAt, result, plan, canRun, openStart, canArm, armed, live, busy, stops.saving, stops.toggle],
+    [model, findings, selectedId, measured, channelViews, bindingViews, variableViews, agentViews, pulses, progress, runLines, decided, endedAt, result, plan, canRun, openStart, canArm, armed, live, busy, stops.saving, stops.toggle, counts],
   );
   // Control edges and the DERIVED data edges, in one array because xyflow takes
   // one. Data edges come second so a control edge wins the z-order where they
@@ -657,7 +669,7 @@ function WorkflowCanvasInner({
       model
         ? visibleEdges(
             [
-              ...markTaken(toFlowEdges(model, findings), progress?.taken),
+              ...markTakes(markTaken(toFlowEdges(model, findings), progress?.taken), counts?.takes),
               ...toLimitEdges(model),
               ...toDataEdges(channelViews, agentViews),
               ...toBindingEdges(bindingViews),
@@ -666,7 +678,7 @@ function WorkflowCanvasInner({
             showTransitions,
           ).map(withWholeStep)
         : [],
-    [model, findings, channelViews, bindingViews, variableViews, agentViews, showTransitions, progress],
+    [model, findings, channelViews, bindingViews, variableViews, agentViews, showTransitions, progress, counts],
   );
 
   const selected = useMemo(
@@ -1169,7 +1181,7 @@ function WorkflowCanvasInner({
   // key, so the runtime answers with the walk it may already have started
   // (lib/startKey.ts).
   const pendingStart = useRef<StartAttempt | undefined>(undefined);
-  const startRun = useCallback(async (form?: FormResult, vars?: Record<string, string>) => {
+  const startRun = useCallback(async (form?: FormResult, vars?: Record<string, string>, limits?: RunLimits) => {
     if (!model || !dataLayer.runTeamDetached || !canStart(session)) return;
     const name = doc.name;
     if (!name) {
@@ -1190,6 +1202,7 @@ function WorkflowCanvasInner({
         ...(form ? { input: form.input } : {}),
         ...(vars ? { vars } : {}),
         ...(breakpoints.length ? { breakpoints } : {}),
+        ...(limits ? { limits } : {}),
       };
       const attempt = startAttempt(pendingStart.current, startPrint(target), newStartKey);
       pendingStart.current = attempt;
@@ -1380,7 +1393,7 @@ function WorkflowCanvasInner({
           <button
             className="lb-wf-btn"
             // A team with an Input node starts from its form.
-            onClick={() => (plan || declaresVars ? openStart() : void startRun())}
+            onClick={() => (plan || declaresVars || ownLimits ? openStart() : void startRun())}
             disabled={!model || busy || errorCount > 0 || !doc.name}
             title={
               !doc.name
@@ -1502,10 +1515,11 @@ function WorkflowCanvasInner({
       )}
       {dialog === "import" && editable && <ImportDialog onImport={importDef} onClose={() => setDialog(null)} />}
 
-      {startOpen && (plan || declaresVars) && model && (
+      {startOpen && (plan || declaresVars || ownLimits) && model && (
         <InputDialog
           fields={plan ? inputFields(model.nodes.find((n) => n.id === plan.input)!) : []}
           vars={savedVars}
+          limits={limitRows}
           listDocuments={dataLayer.listDocuments}
           listChunks={dataLayer.listChunks}
           busy={busy}
@@ -1517,7 +1531,7 @@ function WorkflowCanvasInner({
                 : undefined
           }
           error={startError}
-          onStart={(form, vars) => void startRun(form, vars)}
+          onStart={(form, vars, limits) => void startRun(form, vars, limits)}
           onClose={() => setStartOpen(false)}
         />
       )}

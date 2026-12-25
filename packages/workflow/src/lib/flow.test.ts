@@ -13,6 +13,7 @@ import {
   toDataEdges,
   toFlowEdges,
   toLimitEdges,
+  markTakes,
   routeText,
   ROUTE_CHARS,
   toVariableEdges,
@@ -626,5 +627,32 @@ describe("where a used-up limit leads", () => {
     const all = [...toFlowEdges(m, []), ...toLimitEdges(m)];
     expect(visibleEdges(all, true)).toHaveLength(all.length);
     expect(visibleEdges(all, false)).toEqual([]);
+  });
+});
+
+describe("what a walk has used of a limit", () => {
+  it("replaces the definition's mark with the walk's count, on the transition it belongs to", () => {
+    const m = fromDefinition({
+      entry: "a",
+      states: [
+        { state: "a", handler: { kind: "agent", agent: "x" } },
+        { state: "b", handler: { kind: "agent", agent: "y" } },
+        { state: "end", handler: { kind: "terminal" } },
+      ],
+      transitions: [
+        { from: "a", to: "b", on: "success", max_takes: 2 },
+        { from: "b", to: "a", on: "pushback:rework", max_takes: 3 },
+        { from: "b", to: "end", on: "success" },
+      ],
+    });
+    const edges = markTakes(toFlowEdges(m, []), [
+      { from: "a", on: "success", to: "b", taken: 1, max: 2 },
+      // A start gave this walk another number than the definition's.
+      { from: "b", on: "pushback:rework", to: "a", taken: 1, max: 5 },
+    ]);
+    expect(edges[0].label).toBe("1/2");
+    expect(edges[1].ariaLabel).toBe("b → a · pushback:rework 1/5");
+    expect(edges[2].ariaLabel).toBe("b → end");
+    expect(markTakes(edges, undefined)).toBe(edges);
   });
 });

@@ -24,7 +24,7 @@ import { useWorkflowI18n } from "../i18n";
 export function StateNode({ data, selected }: NodeProps) {
   const { t } = useWorkflowI18n();
   const d = data as unknown as FlowNodeData;
-  const { node, agents, wait, consolidator, channels, fanout, assigns, hooks, isEntry, findings, pulse, held, result, start, progress, current, lines, decided, stops } =
+  const { node, agents, wait, consolidator, channels, fanout, assigns, hooks, isEntry, findings, pulse, held, result, start, progress, current, round, lines, decided, stops } =
     d;
   // A Starter reading the walk's input is the team's front door, like an
   // Input state: it shows the form and Start.
@@ -62,6 +62,7 @@ export function StateNode({ data, selected }: NodeProps) {
       {current && (
         <div className="lb-wf-node__marker" data-testid={`current-${node.id}`} aria-label={t.node.walkHere}>
           ▼ {t.node.now(node.id)}
+          {round ? ` · ${t.node.round(round.n, round.of)}` : ""}
         </div>
       )}
       {/* Three handle pairs, one per relation. A forward CONTROL edge runs

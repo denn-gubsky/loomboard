@@ -222,6 +222,19 @@ export function workflowDataLayer(client: LoomcycleClient, t: AppMessages = en):
       };
     },
 
+    // The counts are on the walk's own run. A runtime before 1.192 has none.
+    async readWalkCounts(runId) {
+      const p = (await client.getRun(runId)).team_progress;
+      if (!p) return null;
+      return {
+        state: p.state,
+        ...(p.iteration === undefined ? {} : { iteration: p.iteration }),
+        ...(p.iteration_limit === undefined ? {} : { iterationLimit: p.iteration_limit }),
+        ...(p.limit ? { limit: p.limit } : {}),
+        takes: (p.takes ?? []).map((k) => ({ from: k.from, on: k.on, to: k.to, taken: k.taken, max: k.max_takes })),
+      };
+    },
+
     async readRun(runId) {
       const a = await client.getRun(runId);
       return {

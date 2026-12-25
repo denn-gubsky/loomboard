@@ -2064,3 +2064,12 @@
   color: var(--lb-wf-muted);
   overflow-wrap: anywhere;
 }
+
+/* ---- other loop limits for one walk, in the Start dialog ---- */
+.loomboard-workflow .lb-wf-start__limits {
+  margin: 8px 0;
+}
+.loomboard-workflow .lb-wf-start__limits > summary {
+  cursor: pointer;
+  font-size: 13px;
+}

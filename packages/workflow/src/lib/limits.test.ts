@@ -1,6 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { fromDefinition, toDefinition } from "./model";
-import { edgeLimit, exhaustTargets, limitPatch, patchEdge, patchState, renameInRoutes, stateLimit } from "./limits";
+import {
+  edgeLimit,
+  exhaustTargets,
+  limitPatch,
+  patchEdge,
+  patchState,
+  renameInRoutes,
+  runLimitFault,
+  runLimitRows,
+  runLimits,
+  stateLimit,
+} from "./limits";
 
 const def = {
   entry: "intake",
@@ -68,5 +79,33 @@ describe("changing a limit", () => {
     const m = renameInRoutes(model(), "ask", "lead");
     expect(stateLimit(m.nodes[1]).onExhausted).toBe("lead");
     expect(edgeLimit(m.edges[2]).onExhausted).toBe("lead");
+  });
+});
+
+describe("other numbers for one walk", () => {
+  const rows = runLimitRows(model());
+
+  it("offers the team's number, then each state and transition with its own", () => {
+    expect(rows).toEqual([
+      { key: "team", kind: "team", value: 10 },
+      { key: "state develop", kind: "state", state: "develop", value: 6 },
+      { key: "transition review pushback:rework", kind: "transition", from: "review", on: "pushback:rework", to: "develop", value: 3 },
+    ]);
+  });
+
+  it("sends only what was changed, in the wire's shape", () => {
+    expect(runLimits(rows, {})).toBeUndefined();
+    expect(runLimits(rows, { team: "10", "state develop": " 6 " })).toBeUndefined();
+    expect(runLimits(rows, { team: "5", "state develop": "4", "transition review pushback:rework": "1" })).toEqual({
+      max_iterations: 5,
+      states: { develop: 4 },
+      transitions: [{ from: "review", on: "pushback:rework", max_takes: 1 }],
+    });
+  });
+
+  it("refuses a number the runtime would refuse, and never sends it", () => {
+    expect(["0", "1001", "2.5", "x"].map(runLimitFault)).toEqual([true, true, true, true]);
+    expect(["", " ", "1", "1000"].map(runLimitFault)).toEqual([false, false, false, false]);
+    expect(runLimits(rows, { team: "0", "state develop": "4" })).toEqual({ states: { develop: 4 } });
   });
 });
