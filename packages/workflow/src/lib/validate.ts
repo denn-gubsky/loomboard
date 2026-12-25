@@ -488,9 +488,14 @@ export function validateWait(wait: string): string | null {
   return `invalid wait ${JSON.stringify(wait)} (want all|any|at_least:<N>)`;
 }
 
-/** Mirrors validateOn: success | pushback:<reason> | conditional:<expr>. */
+/** The kinds that run agents and need their answers (loomcycle's
+ *  takesCancelled). A starter's cancelled run goes to its sink instead. */
+const TAKES_CANCELLED: ReadonlySet<string> = new Set(["agent", "parallel", "consolidator"]);
+
+/** Mirrors validateOn: success | pushback:<reason> | conditional:<expr> |
+ *  cancelled (loomcycle 1.192: taken when a person cancels a run of the state). */
 export function validateOn(on: string): string | null {
-  if (on === "success") return null;
+  if (on === "success" || on === "cancelled") return null;
   for (const prefix of ["pushback", "conditional"] as const) {
     if (on.startsWith(prefix + ":")) {
       const rest = on.slice(prefix.length + 1).trim();
@@ -502,7 +507,7 @@ export function validateOn(on: string): string | null {
       return null;
     }
   }
-  return `invalid \`on\` ${JSON.stringify(on)} (want success | pushback:<reason> | conditional:<expr>)`;
+  return `invalid \`on\` ${JSON.stringify(on)} (want success | pushback:<reason> | conditional:<expr> | cancelled)`;
 }
 
 /** Mirrors validateHandler for the kinds this canvas knows. Returns [] for an
@@ -827,6 +832,15 @@ export function validateModel(model: CanvasModel): Finding[] {
       });
     }
 
+    const fromNode = byId.get(e.from)!;
+    if (e.on === "cancelled" && !fromNode.opaque && !TAKES_CANCELLED.has(fromNode.kind)) {
+      err(
+        `transition[${i}] leaves ${fromNode.kind} state ${JSON.stringify(e.from)} on \`cancelled\` — only an agent, parallel or ` +
+          "consolidator state takes it, when somebody cancels one of its runs",
+        { nodeId: e.from, edgeIndex: i },
+      );
+    }
+
     let labels = outbound.get(e.from);
     if (!labels) outbound.set(e.from, (labels = new Set()));
     if (labels.has(e.on)) {
@@ -920,6 +934,13 @@ export function validateModel(model: CanvasModel): Finding[] {
       err(`non-terminal state ${JSON.stringify(n.id)} has no outbound transition (dead end)`, {
         nodeId: n.id,
       });
+    }
+    const out = outbound.get(n.id);
+    if (out?.size === 1 && out.has("cancelled") && TAKES_CANCELLED.has(n.kind)) {
+      err(
+        `state ${JSON.stringify(n.id)} has only a \`cancelled\` transition, so the walk could not go on when it finishes — add one \`on\` success`,
+        { nodeId: n.id },
+      );
     }
   }
 

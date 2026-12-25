@@ -602,6 +602,7 @@ export const en = {
     howMany: "How many to release",
     abort: "Abort",
     abortTitle: "Stop the walk.",
+    cut: "cut short",
     prompts: "What is waiting",
     sent: "Answer sent. Waiting for the walk…",
     failed: (error: string) => `The answer was not taken: ${error}`,

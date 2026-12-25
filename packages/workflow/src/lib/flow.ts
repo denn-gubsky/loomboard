@@ -89,7 +89,7 @@ export interface FlowNodeData {
 
 export interface FlowEdgeData {
   kind: FlowEdgeKind;
-  /** The transition label — success | pushback:<reason> | conditional:<expr>.
+  /** The transition label — success | pushback:<reason> | conditional:<expr> | cancelled.
    *  Empty on a data edge, which carries a channel rather than a label. */
   on: string;
   /** data edges only: the channel that produced this edge. */
@@ -195,6 +195,7 @@ function str(v: unknown): string {
 export function edgeClass(on: string): string {
   if (on.startsWith("pushback")) return "lb-wf-edge lb-wf-edge--pushback";
   if (on.startsWith("conditional")) return "lb-wf-edge lb-wf-edge--conditional";
+  if (on === "cancelled") return "lb-wf-edge lb-wf-edge--cancelled";
   return "lb-wf-edge lb-wf-edge--success";
 }
 

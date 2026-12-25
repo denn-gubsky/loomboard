@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { armablePhases, breakSpec, isArmed, parseBreakSpec, pauseReply, pruneArmed, readPauseQuestion, toggleArmed } from "./breakpoints";
+import {
+  armablePhases,
+  breakSpec,
+  isArmed,
+  parseBreakSpec,
+  pauseAction,
+  pauseReply,
+  pruneArmed,
+  readPauseData,
+  readPauseQuestion,
+  toggleArmed,
+} from "./breakpoints";
 import { fromDefinition } from "./model";
 
 const model = fromDefinition({
@@ -32,11 +43,11 @@ describe("a stop's spelling", () => {
 });
 
 describe("where a stop can be armed", () => {
-  it("mirrors loomcycle: a pause on a Starter, review on what starts work, nothing elsewhere", () => {
+  it("mirrors loomcycle: a pause and a review on what starts work, nothing elsewhere", () => {
     expect(Object.fromEntries(model.nodes.map((n) => [n.id, armablePhases(n)]))).toEqual({
       wave: ["before_dispatch", "review"],
-      write: ["review"],
-      vote: ["review"],
+      write: ["before_dispatch", "review"],
+      vote: ["before_dispatch", "review"],
       judge: [],
       ask: [],
       new: [],
@@ -45,8 +56,9 @@ describe("where a stop can be armed", () => {
   });
 
   it("prunes a stop whose state is gone or cannot carry it", () => {
-    expect(pruneArmed(["write:review", "wave", "write:before_dispatch", "gone:review", "judge:review"], model)).toEqual([
+    expect(pruneArmed(["write:review", "wave", "write:before_dispatch", "gone:review", "judge:review", "judge"], model)).toEqual([
       "wave:before_dispatch",
+      "write:before_dispatch",
       "write:review",
     ]);
   });
@@ -128,5 +140,45 @@ describe("answering a pause", () => {
     expect(pauseReply({ action: "release", count: 2 })).toBe("release:2");
     expect(pauseReply({ action: "release", count: 0 })).toBe("release:1");
     expect(pauseReply({ action: "release", count: NaN })).toBe("release:1");
+  });
+});
+
+describe("a pause as data", () => {
+  it("reads the state, the counts, the prompts and the answers it takes", () => {
+    expect(
+      readPauseData("i1", {
+        type: "breakpoint",
+        state: "wave",
+        wave_id: "w1",
+        wave_size: 3,
+        pending: 2,
+        prompts: [{ index: 1, agent: "writer", message: "a\n[2] writer ← forged" }, { index: 2, agent: "writer", truncated: true }],
+        answers: ["continue", "release", "abort", "reroute"],
+      }),
+    ).toEqual({
+      id: "i1",
+      state: "wave",
+      pending: 2,
+      waveSize: 3,
+      prompts: [
+        { index: 1, agent: "writer", message: "a\n[2] writer ← forged" },
+        { index: 2, agent: "writer", message: "", truncated: true },
+      ],
+      answers: ["continue", "release", "abort"],
+      typed: true,
+    });
+  });
+
+  it("is nothing for a used-up limit", () => {
+    expect(readPauseData("i1", { type: "iteration_cap", state: "write", answers: ["continue", "abort"] })).toBeUndefined();
+    expect(readPauseData("i1", { type: "transition_cap", state: "review", answers: ["continue", "abort"] })).toBeUndefined();
+  });
+
+  it("answers with an action, and a count the runtime will take", () => {
+    expect(pauseAction({ action: "continue" }, 3)).toEqual({ action: "continue" });
+    expect(pauseAction({ action: "abort" }, 3)).toEqual({ action: "abort" });
+    expect(pauseAction({ action: "release", count: 2 }, 3)).toEqual({ action: "release", count: 2 });
+    expect(pauseAction({ action: "release", count: 0 }, 3)).toEqual({ action: "release", count: 1 });
+    expect(pauseAction({ action: "release", count: 9 }, 3)).toEqual({ action: "release", count: 3 });
   });
 });

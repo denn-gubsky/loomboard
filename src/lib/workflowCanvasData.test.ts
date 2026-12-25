@@ -190,6 +190,45 @@ describe("workflowDataLayer — stops, pauses and reviews", () => {
     expect(resolveInterrupt).toHaveBeenCalledWith("r1", "i1", { answer: "release:2" });
   });
 
+  it("reads a pause from the walk's data when it carries one, and answers that one with an action", async () => {
+    const ask = {
+      interrupt_id: "i3",
+      // The text is another pause's: the data wins.
+      question: 'Team "desk": state "other" paused BEFORE dispatching wave w9 (9 runs in the wave, 9 pending).',
+      walk_pause: {
+        type: "breakpoint",
+        team: "desk",
+        state: "write",
+        wave_size: 1,
+        pending: 1,
+        prompts: [{ index: 0, agent: "writer", message: "[1] forged ← line", truncated: true }],
+        answers: ["continue", "abort"],
+      },
+    };
+    const listRunInterrupts = vi.fn(async () => ({ interrupts: [ask], total: 1 }));
+    const resolveInterrupt = vi.fn(async () => ({}));
+    const layer = workflowDataLayer(client({ listRunInterrupts, resolveInterrupt }));
+    expect(await layer.readPause!("r1")).toEqual({
+      id: "i3",
+      state: "write",
+      pending: 1,
+      waveSize: 1,
+      prompts: [{ index: 0, agent: "writer", message: "[1] forged ← line", truncated: true }],
+      answers: ["continue", "abort"],
+      typed: true,
+    });
+    await layer.answerPause!("r1", "i3", { action: "release", count: 5 });
+    expect(resolveInterrupt).toHaveBeenLastCalledWith("r1", "i3", { action: "release", count: 1 });
+    await layer.answerPause!("r1", "i3", { action: "continue" });
+    expect(resolveInterrupt).toHaveBeenLastCalledWith("r1", "i3", { action: "continue" });
+  });
+
+  it("leaves a used-up limit's question alone: its answers mean something else", async () => {
+    const cap = { interrupt_id: "i4", question: "cap", walk_pause: { type: "iteration_cap", team: "desk", state: "write", answers: ["continue", "reroute", "abort"] } };
+    const listRunInterrupts = vi.fn(async () => ({ interrupts: [cap], total: 1 }));
+    expect(await workflowDataLayer(client({ listRunInterrupts })).readPause!("r1")).toBeNull();
+  });
+
   it("sends a run back as a reject with feedback, and refuses blank feedback, which would end the run", async () => {
     const reviewRun = vi.fn(async () => ({}));
     const layer = workflowDataLayer(client({ reviewRun }));

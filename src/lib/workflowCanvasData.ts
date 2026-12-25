@@ -9,7 +9,7 @@ import type {
   WorkflowDataLayer,
 } from "@loomboard/workflow";
 import { getChunk, queryChunks, queryDocuments } from "./workflowApi";
-import { hookNamesOf, pauseReply, readDecision, readPauseQuestion } from "@loomboard/workflow";
+import { hookNamesOf, pauseAction, pauseReply, readDecision, readPauseData, readPauseQuestion } from "@loomboard/workflow";
 import { runLineFolder } from "./runLines";
 import type { PreviewLine } from "./tilePreview";
 
@@ -53,6 +53,9 @@ export function workflowDataLayer(client: LoomcycleClient, t: AppMessages = en):
     if (userId === undefined) userId = (await client.whoami()).subject;
     return userId;
   };
+  // The pauses read as data, with how many runs each has pending: they take a
+  // typed answer. A walk asks few questions, so nothing is removed.
+  const typedPauses = new Map<string, number>();
 
   return {
     async listTeams(): Promise<TeamSummary[]> {
@@ -122,20 +125,32 @@ export function workflowDataLayer(client: LoomcycleClient, t: AppMessages = en):
       armed: (await client.setRunBreakpoints(runId, breakpoints)).armed ?? [],
     }),
 
-    // A pause is an ordinary question on the walk's own run, and only its text
-    // says it is a breakpoint, so every pending one is looked through.
+    // A pause is a question on the walk's own run, so every pending one is
+    // looked through. Since loomcycle 1.192 it says what it is as data
+    // (`walk_pause`); before that only its text did.
     async readPause(runId) {
       const { interrupts } = await client.listRunInterrupts(runId, { status: "pending" });
       for (const i of interrupts ?? []) {
         // A question without a deadline carries Go's zero time.
         const expires = i.expires_at && !i.expires_at.startsWith("0001-") ? i.expires_at : undefined;
-        const pause = readPauseQuestion(i.interrupt_id, i.question ?? "", expires);
-        if (pause) return pause;
+        const pause = i.walk_pause
+          ? readPauseData(i.interrupt_id, i.walk_pause, expires)
+          : readPauseQuestion(i.interrupt_id, i.question ?? "", expires);
+        if (!pause) continue;
+        if (pause.typed) typedPauses.set(pause.id, pause.pending);
+        return pause;
       }
       return null;
     },
+    // A typed action only for a pause that came as data: a runtime before
+    // 1.192 does not read `action`, finds no answer, and aborts the walk.
     async answerPause(runId, pauseId, answer) {
-      await client.resolveInterrupt(runId, pauseId, { answer: pauseReply(answer) });
+      const pending = typedPauses.get(pauseId);
+      await client.resolveInterrupt(
+        runId,
+        pauseId,
+        pending === undefined ? { answer: pauseReply(answer) } : pauseAction(answer, pending),
+      );
     },
 
     // The wire has two decisions: a reject WITH feedback sends the run back,

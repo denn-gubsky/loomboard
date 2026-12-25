@@ -259,9 +259,13 @@ export interface PausePrompt {
   /** What fills the prompt's data slot, cut short by the runtime when long.
    *  Untrusted: render it as text, never as markup. */
   message: string;
+  /** The runtime cut the message, or left it out because the prompts
+   *  together are too large. */
+  truncated?: boolean;
 }
 
-/** A walk waiting for a person before it starts a wave. */
+/** A walk waiting for a person before a state starts its runs: a starter's
+ *  wave, or the members of an agent or parallel state. */
 export interface WalkPause {
   /** What an answer is addressed to. A walk that pauses again asks again,
    *  under a new id. */
@@ -274,6 +278,12 @@ export interface WalkPause {
   prompts?: PausePrompt[];
   /** The pending prompts as one text, when they could not be told apart. */
   text?: string;
+  /** The answers this pause takes, when the runtime says (loomcycle 1.192).
+   *  Before an agent or parallel state there is no `release`: its members
+   *  start together. Absent: all three are offered. */
+  answers?: PauseAnswer["action"][];
+  /** Read from the runtime's data, not from the question's text. */
+  typed?: boolean;
   /** When an unanswered pause aborts the walk. */
   expiresAt?: string;
 }
@@ -352,8 +362,9 @@ export interface WorkflowDataLayer {
   setBreakpoints?(runId: string, breakpoints: string[]): Promise<{ armed: string[] }>;
   /** What a paused walk is waiting on, or null when it waits on nothing the
    *  canvas can answer: the walk may be announced as paused a moment before
-   *  its question can be read, or be asking about its iteration cap.
-   *  lib/breakpoints.ts `readPauseQuestion` reads loomcycle's question.
+   *  its question can be read, or be asking about a used-up limit.
+   *  lib/breakpoints.ts reads loomcycle's question: `readPauseData` from its
+   *  `walk_pause` (1.192), `readPauseQuestion` from its text before that.
    *  Optional, with `answerPause`: without both a paused walk can only be
    *  aborted. */
   readPause?(runId: string): Promise<WalkPause | null>;

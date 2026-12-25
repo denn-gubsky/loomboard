@@ -99,7 +99,7 @@ describe("WorkflowCanvas: arming stops", () => {
     await open(layer().l, { mode: "readonly" });
     fireEvent.click(stop(PAUSE));
     expect(pressed(PAUSE)).toBe("true");
-    expect(within(screen.getByTestId("node-write")).getAllByRole("button", { hidden: true })).toHaveLength(1);
+    expect(within(screen.getByTestId("node-write")).getAllByRole("button", { hidden: true })).toHaveLength(2);
     expect(within(screen.getByTestId("node-done")).queryByRole("button", { hidden: true })).toBeNull();
   });
 
@@ -251,6 +251,25 @@ describe("WorkflowCanvas: a paused walk", () => {
     expect(await screen.findByText("Paused before wave starts its runs. Waiting: 1 of 3.")).toBeTruthy();
     expect(answerPause).toHaveBeenCalledWith("r_walk", "i1", { action: "release", count: 2 });
     expect(within(screen.getByTestId("pause-bar")).getByRole("button", { name: "Release 1" })).toBeTruthy();
+  });
+
+  it("offers no staged release where the runtime takes none, and says which prompt was cut", async () => {
+    const pause: WalkPause = {
+      id: "i1",
+      state: "write",
+      pending: 1,
+      waveSize: 1,
+      prompts: [{ index: 0, agent: "writer", message: "long", truncated: true }],
+      answers: ["continue", "abort"],
+      typed: true,
+    };
+    await park({ readPause: vi.fn(async () => pause) });
+    const bar = await pauseBar();
+    expect(within(bar).getByRole("button", { name: "Continue" })).toBeTruthy();
+    expect(within(bar).getByRole("button", { name: "Abort" })).toBeTruthy();
+    expect(within(bar).queryByLabelText("How many to release")).toBeNull();
+    expect(within(bar).queryByRole("button", { name: /^Release/ })).toBeNull();
+    expect(within(bar).getByText("#1 · writer · cut short")).toBeTruthy();
   });
 
   it("reads again when the walk is announced as paused before its question is stored", async () => {
