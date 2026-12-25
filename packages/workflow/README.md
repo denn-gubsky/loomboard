@@ -132,7 +132,7 @@ const dataLayer = useMemo(
 | `chatFolder` | Folds a run's events into its whole conversation. Without it the layer has neither `watchRunChat` nor `sendRunMessage`, and the canvas has no chat of its own. |
 | `messages` | Your wording of the errors the binding raises itself: `teamNotFound(name)`, `teamNoActive(name)`, `feedbackNeeded`. English by default. |
 
-The two folders come from [`@loomboard/chat`](https://www.npmjs.com/package/@loomboard/chat) (the first version after 0.18.0), so a node reads a run exactly as the chat does. This package does not depend on it: any function that returns a `RunLineFolder` will do. To word the folders' own short lines ("thinking…") yourself, wrap them: `lineFolder: (max) => runLineFolder(max, messages)`.
+The two folders come from [`@loomboard/chat`](https://www.npmjs.com/package/@loomboard/chat) (0.19.0 or later), so a node reads a run exactly as the chat does. This package does not depend on it: any function that returns a `RunLineFolder` will do. To word the folders' own short lines ("thinking…") yourself, wrap them: `lineFolder: (max) => runLineFolder(max, messages)`.
 
 `@loomcycle/client` is an optional peer dependency, imported only from this subpath. A host that writes its own `WorkflowDataLayer` does not need it.
 
@@ -198,7 +198,7 @@ Built against loomcycle 1.192. Saving needs 1.104 or later (a team's own definit
 
 ## Changes
 
-### Next version
+### 0.6.0
 
 - `@loomboard/workflow/loomcycle`: `workflowDataLayer(client, options)`, a complete data layer over `@loomcycle/client`, which is now an optional peer dependency. The main entry still imports no SDK.
 
