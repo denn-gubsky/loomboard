@@ -6,8 +6,8 @@ import type { PauseAnswer, WalkPause, WorkflowDataLayer } from "./types";
 //
 // The stream says THAT the walk waits, not on what, so the pause is read. It
 // is read again a few times while there is nothing new to show, for two
-// reasons. The runtime announces the wait before it stores the question. And
-// after `release` the walk may pause again so soon that both changes arrive as
+// reasons. A runtime before loomcycle 1.192 announces the wait before it
+// stores the question. And after `release` the walk may pause again so soon that both changes arrive as
 // one: the session then never leaves `parked`, and only a read finds the new
 // pause.
 

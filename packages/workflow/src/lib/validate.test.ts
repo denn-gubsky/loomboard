@@ -96,6 +96,7 @@ describe("validateOn", () => {
     expect(validateOn("success")).toBeNull();
     expect(validateOn("pushback:redo")).toBeNull();
     expect(validateOn("conditional:x > 1")).toBeNull();
+    expect(validateOn("cancelled")).toBeNull();
   });
 
   it("rejects an unknown label and an empty reason or expression", () => {
@@ -149,5 +150,41 @@ describe("validateModel — findings carry an anchor", () => {
       }),
     );
     expect(findings.find((f) => f.message.includes("invalid `on`"))?.edgeIndex).toBe(0);
+  });
+});
+
+describe("a transition on `cancelled` (loomcycle 1.192)", () => {
+  const team = (from: string, more: unknown[] = []) => ({
+    entry: "wave",
+    states: [
+      { state: "wave", handler: { kind: "starter", source: { channel: "in" }, fanout: { agent: "dev", per: "message", max: 8 } } },
+      { state: "develop", handler: { kind: "agent", agent: "dev" } },
+      { state: "stopped", handler: { kind: "terminal" } },
+      { state: "done", handler: { kind: "terminal" } },
+    ],
+    transitions: [
+      { from: "wave", to: "develop", on: "success" },
+      { from, to: "stopped", on: "cancelled" },
+      ...more,
+    ],
+  });
+  const errors = (def: unknown) =>
+    validateModel(fromDefinition(def))
+      .filter((f) => f.level === "error")
+      .map((f) => f.message);
+
+  it("is taken by a state that runs agents", () => {
+    expect(errors(team("develop", [{ from: "develop", to: "done", on: "success" }]))).toEqual([]);
+  });
+
+  it("is refused on a starter, whose cancelled run goes to its sink", () => {
+    const found = errors(team("wave", [{ from: "develop", to: "done", on: "success" }]));
+    expect(found).toHaveLength(1);
+    expect(found[0]).toContain("leaves starter state \"wave\" on `cancelled`");
+  });
+
+  it("cannot be a state's only way out", () => {
+    const found = errors(team("develop"));
+    expect(found.some((m) => m.includes("has only a `cancelled` transition"))).toBe(true);
   });
 });

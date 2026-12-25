@@ -795,6 +795,7 @@ export const ru: WorkflowMessages = {
     howMany: "Сколько выпустить",
     abort: "Прервать",
     abortTitle: "Остановить обход.",
+    cut: "обрезано",
     prompts: "Что ждёт запуска",
     sent: "Ответ отправлен. Ждём обход…",
     failed: (error) => `Ответ не принят: ${error}`,

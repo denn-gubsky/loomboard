@@ -25,6 +25,8 @@ export function PauseBar({ pause, sent, busy, error, onAnswer }: PauseBarProps) 
   const [typed, setTyped] = useState("1");
   const count = Math.min(Math.max(1, Math.floor(Number(typed)) || 1), Math.max(1, pause.pending));
   const off = busy || sent;
+  // Before an agent or parallel state the members start together.
+  const staged = !pause.answers || pause.answers.includes("release");
   const expires = pause.expiresAt ? new Date(pause.expiresAt) : undefined;
 
   return (
@@ -40,26 +42,30 @@ export function PauseBar({ pause, sent, busy, error, onAnswer }: PauseBarProps) 
         >
           {t.pause.continue}
         </button>
-        <input
-          type="number"
-          className="lb-wf-input lb-wf-pause__count"
-          aria-label={t.pause.howMany}
-          min={1}
-          max={Math.max(1, pause.pending)}
-          value={typed}
-          disabled={off}
-          onChange={(e) => setTyped(e.target.value)}
-          onBlur={() => setTyped(String(count))}
-        />
-        <button
-          type="button"
-          className="lb-wf-btn"
-          title={t.pause.releaseTitle}
-          disabled={off}
-          onClick={() => onAnswer({ action: "release", count })}
-        >
-          {t.pause.release(count)}
-        </button>
+        {staged && (
+          <>
+            <input
+              type="number"
+              className="lb-wf-input lb-wf-pause__count"
+              aria-label={t.pause.howMany}
+              min={1}
+              max={Math.max(1, pause.pending)}
+              value={typed}
+              disabled={off}
+              onChange={(e) => setTyped(e.target.value)}
+              onBlur={() => setTyped(String(count))}
+            />
+            <button
+              type="button"
+              className="lb-wf-btn"
+              title={t.pause.releaseTitle}
+              disabled={off}
+              onClick={() => onAnswer({ action: "release", count })}
+            >
+              {t.pause.release(count)}
+            </button>
+          </>
+        )}
         <button type="button" className="lb-wf-btn" title={t.pause.abortTitle} disabled={off} onClick={() => onAnswer({ action: "abort" })}>
           {t.pause.abort}
         </button>
@@ -82,6 +88,7 @@ export function PauseBar({ pause, sent, busy, error, onAnswer }: PauseBarProps) 
                 <li key={p.index}>
                   <div className="lb-wf-runs__meta">
                     #{p.index + 1} · {p.agent}
+                    {p.truncated ? ` · ${t.pause.cut}` : ""}
                   </div>
                   <pre className="lb-wf-runs__text">{p.message}</pre>
                 </li>

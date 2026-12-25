@@ -35,13 +35,14 @@ export function parseBreakSpec(spec: string): { state: string; phase: BreakPhase
   return state.trim() && isPhase(phase) ? { state, phase } : null;
 }
 
-/** Which stops a node can carry. Only a Starter dispatches a wave to pause
- *  before; a consolidator's answer is the walk's verdict on the work, not work
- *  to review, and the other kinds start no run. */
+/** Which stops a node can carry. A walk can wait before a starter's wave and,
+ *  since loomcycle 1.192, before an agent or parallel state starts its members
+ *  (an older runtime refuses that stop, and the canvas shows its refusal). A
+ *  consolidator judges the work and starts none, and its answer is the walk's
+ *  verdict, not work to review; the other kinds start no run. */
 export function armablePhases(node: CanvasNode): BreakPhase[] {
   if (node.opaque || !node.id.trim()) return [];
-  if (node.kind === "starter") return ["before_dispatch", "review"];
-  return node.kind === "agent" || node.kind === "parallel" ? ["review"] : [];
+  return node.kind === "starter" || node.kind === "agent" || node.kind === "parallel" ? ["before_dispatch", "review"] : [];
 }
 
 function canonical(armed: readonly string[]): string[] {
@@ -71,7 +72,55 @@ export function pruneArmed(armed: readonly string[], model: CanvasModel): string
   return canonical(armed).filter((s) => able.has(s));
 }
 
-// ---- the pause, as the runtime words it ----
+// ---- the pause, as data (loomcycle 1.192) ----
+
+/** `walk_pause` of an interrupt, as far as a breakpoint uses it. Structural,
+ *  so the package needs no SDK: a host passes the interrupt's field as it is. */
+export interface WalkPauseData {
+  type: string;
+  state: string;
+  wave_id?: string;
+  wave_size?: number;
+  pending?: number;
+  prompts?: { index: number; agent: string; message?: string; truncated?: boolean }[];
+  answers?: readonly string[];
+}
+
+const isAction = (a: string): a is PauseAnswer["action"] => a === "continue" || a === "release" || a === "abort";
+
+/** A pause, from the data the walk's question carries. undefined for a pause
+ *  of another type (a used-up limit), whose answers mean something else.
+ *
+ *  `typed` marks it as one the runtime takes an action for: a host answers it
+ *  with `pauseAction`, where a refused answer leaves the walk paused. */
+export function readPauseData(id: string, data: WalkPauseData, expiresAt?: string): WalkPause | undefined {
+  if (data.type !== "breakpoint" || !data.state) return undefined;
+  const prompts = (data.prompts ?? []).map((p) => ({
+    index: p.index,
+    agent: p.agent,
+    message: p.message ?? "",
+    ...(p.truncated ? { truncated: true } : {}),
+  }));
+  return {
+    id,
+    state: data.state,
+    pending: data.pending ?? prompts.length,
+    ...(data.wave_size === undefined ? {} : { waveSize: data.wave_size }),
+    ...(prompts.length ? { prompts } : {}),
+    answers: (data.answers ?? []).filter(isAction),
+    typed: true,
+    ...(expiresAt ? { expiresAt } : {}),
+  };
+}
+
+/** The typed answer to such a pause. A count is never below 1 or above what
+ *  is pending: the runtime refuses it, and the person would have to ask again. */
+export function pauseAction(answer: PauseAnswer, pending: number): { action: PauseAnswer["action"]; count?: number } {
+  if (answer.action !== "release") return { action: answer.action };
+  return { action: "release", count: Math.min(Math.max(1, Math.floor(answer.count) || 1), Math.max(1, pending)) };
+}
+
+// ---- the pause, as the runtime words it (before 1.192) ----
 
 const HEAD =
   /^Team "(?:[^"\\]|\\.)*": state ("(?:[^"\\]|\\.)*") paused BEFORE dispatching wave .* \((\d+) runs in the wave, (\d+) pending\)\.$/;

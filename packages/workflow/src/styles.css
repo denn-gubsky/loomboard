@@ -410,6 +410,11 @@
 .loomboard-workflow .lb-wf-edge--conditional .react-flow__edge-path {
   stroke: var(--lb-wf-conditional);
 }
+/* Taken only when a person cancels a run of the state. */
+.loomboard-workflow .lb-wf-edge--cancelled .react-flow__edge-path {
+  stroke: var(--lb-wf-muted);
+  stroke-dasharray: 2 4;
+}
 /* The label takes the pointer (xyflow turns it off) so that pointing at a
  * shortened route shows the whole step, from the <title> inside it. */
 .loomboard-workflow .react-flow__edge-text {

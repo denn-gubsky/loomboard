@@ -203,12 +203,14 @@ export {
   breakSpec,
   isArmed,
   parseBreakSpec,
+  pauseAction,
   pauseReply,
   pruneArmed,
+  readPauseData,
   readPauseQuestion,
   toggleArmed,
 } from "./lib/breakpoints";
-export type { BreakPhase } from "./lib/breakpoints";
+export type { BreakPhase, WalkPauseData } from "./lib/breakpoints";
 
 export { Palette } from "./Palette";
 export type { PaletteProps } from "./Palette";
