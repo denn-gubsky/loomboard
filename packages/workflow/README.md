@@ -62,10 +62,12 @@ export function TeamEditor({ dataLayer, team }: { dataLayer: WorkflowDataLayer; 
 | `teamName` | The team to open, at its active version. |
 | `defId` | Or one specific version. |
 | `template` | With neither of the above: the definition a new team starts from. See `TEAM_TEMPLATES`. It is created on its first save, under a name the operator gives. Must be a stable reference. |
-| `mode` | `"edit"` (default) or `"readonly"`. |
+| `runId` | A walk to show: one started elsewhere or earlier. The canvas follows it as if it had started it, and turns to another when the value changes. Pass `defId` with it to see the version it runs. |
+| `mode` | `"edit"` (default) or `"readonly"`. A read-only canvas given a `runId` only watches: it stops no walk, arms no stops and answers no pause. |
 | `onSaved` | Called after a save, and after a save under a new name, with `{def_id, name, version}`. |
 | `theme` | `"dark"` or `"light"`. Defaults to the nearest ancestor's `data-theme`. |
-| `renderRunChat` | The host's chat for one run, shown in Run mode. The package has no chat of its own. |
+| `renderRunChat` | The host's chat for one run, shown in Run mode beside the graph. Without it the canvas still has its own small chat with a member, when the data layer can read and write one (`watchRunChat`, `sendRunMessage`). |
+| `locale`, `messages` | The canvas's language as a BCP 47 tag (English, Russian and Ukrainian ship with the package), and strings over the language's own. |
 | `onOpenDocument` | Opens a document in the host, offered on a result that is a document chunk. |
 
 ## The data layer
@@ -80,8 +82,12 @@ Five methods are required. Each of the others turns on one part of the canvas, a
 | `listAgents` | Agent pickers. |
 | `runTeamDetached`, `watchWalk`, `cancelWalk` | Run mode: start a walk, follow it, stop it. |
 | `setBreakpoints`, `getBreakpoints` | Stops: pause before a Starter's wave, or hold a node's answers for review. Without `setBreakpoints` the canvas shows no stop controls. |
-| `readPause`, `answerPause` | Answering a paused walk: continue, release some, abort. Without both, a paused walk can only be aborted. |
-| `reviewRun` | Ruling on a run held for review: approve, send back, reject. |
+| `readPause`, `answerPause` | Answering a paused walk: continue, release some, abort; on a used-up loop limit, once more or another state. Without both, a paused walk can only be aborted. |
+| `reviewRun`, `readHeldAnswer` | Ruling on a run held for review: approve, send back, reject. With `readHeldAnswer` the held answer is shown with the verdict, and the verdict names its round (loomcycle 1.192 or later). |
+| `holdRun` | Stopping one member at the end of its turn, and letting it go (loomcycle 1.192 or later). |
+| `watchRunChat`, `sendRunMessage` | The canvas's own chat with a member. Both, or no Chat button. |
+| `readWalkCounts` | Which round a walk is on, and what it has used of a limited transition (loomcycle 1.192 or later). |
+| `listWalks`, `readWalkTeam` | The picker of a team's walks in the toolbar, and the note that a walk runs another version than the graph on screen. |
 | `readRun`, `readRunPrompt`, `watchRunLines` | A run's result, its prompt, and its last lines on the node. The run trace also reads each finished run once, for its tokens. |
 | `watchWalkDecisions` | What a walk's Decision nodes answered (loomcycle 1.110 or later). Without it a Decision node says only which way the walk went. |
 | `listDecisionModels`, `decide` | The Decision lab, and the decision model names shown for a team's own agents (loomcycle 1.107 or later). |
@@ -97,7 +103,11 @@ What the canvas relies on:
 - **`createTeam` under a name that already exists is not refused by loomcycle**; it becomes that team's next active version. The canvas checks `listTeams` first and refuses a taken name itself.
 - **`runTeamDetached` is given an `idempotencyKey`**, one per press of Start and the same one on a retry of that press. Pass it to the runtime (loomcycle 1.109 or later), so a start whose answer was lost does not start a second walk.
 - **Stops are an argument of one walk.** They never reach the definition, its JSON or a save. A start carries them as `breakpoints` on `runTeamDetached`: pass it on. On a live walk `setBreakpoints` is given the whole set and must resolve with the set the runtime then holds; let a refusal reject. Turning review off releases the answers held at that moment as approved.
-- **A pause is a question in text.** loomcycle asks it as an ordinary question on the walk's run. `readPauseQuestion` reads it and `pauseReply` words the answer, so a host does not have to.
+- **A pause is read as data where the runtime gives it** (loomcycle 1.192: `walk_pause` on the walk's question), and answered with a typed action. `readPauseData` and `pauseAction` do both. An older runtime asks the pause as text: `readPauseQuestion` reads it and `pauseReply` words the answer. Send a typed action only for a pause that was read as data: an older runtime ignores the action and aborts the walk.
+- **Loop limits for one walk** ride on `runTeamDetached` as `limits`: pass them on. Only the numbers a person changed are sent.
+- **A verdict names the round it read.** `reviewRun` is given `round` when the canvas read the held answer; pass it on, and reject with `StaleReviewError` when the runtime refuses it as `round_mismatch`. The canvas then reads the answer held now.
+- **That a member is stopped is read from its row** (`awaited: "input"`), never assumed from the press. `holdRun(runId, false)` lets it go; nothing is cancelled either way.
+- **A message shows in the canvas's chat when the run's own conversation carries it.** `watchRunChat` hands over the whole conversation, uncut, each time it grows.
 - **`watchWalk` hands over every run of the walk as a row**, sub-agents included. A row's `parentRunId` is what tells them apart: a member's is the walk's own run, a sub-agent's is the run that started it. The canvas lists a sub-agent under its run and does not count it towards its state.
 - **`decide` is a real call.** The Decision lab says so before the operator presses Ask: the runtime charges it to the caller.
 
@@ -146,7 +156,7 @@ if (!canSave(findings)) console.log(findings.filter((f) => f.level === "error"))
 
 ## Compatibility
 
-Built against loomcycle 1.111. Saving needs 1.104 or later (a team's own definitions and variables). On an older runtime the calls below fail, or the feature is absent, and the canvas says why.
+Built against loomcycle 1.192. Saving needs 1.104 or later (a team's own definitions and variables). On an older runtime the calls below fail, or the feature is absent, and the canvas says why.
 
 | Feature | loomcycle |
 |---|---|
@@ -156,13 +166,32 @@ Built against loomcycle 1.111. Saving needs 1.104 or later (a team's own definit
 | The Decision node; a Start that is safe to retry | 1.109 |
 | A Decision node's answer after a walk | 1.110 |
 | A run's sub-agents as rows | 1.111 |
+| Stops before an agent or parallel state; a pause read as data; `cancelled` transitions | 1.192 |
+| Loop limits on states and transitions, and for one walk; a walk's counts | 1.192 |
+| The held answer with its round | 1.192 |
+| Stopping one member of a walk | 1.192 |
 
 ## Changes
 
-### Unreleased
+### 0.5.0
 
 - The run trace: a timeline of the walk under the graph, and `RunTrace`, `traceOf` and `formatDuration` for a host that draws it elsewhere. `foldWalk` now keeps a run's earliest known start, the walk's own included; `WalkRunRow` gains `firstSeenAt`, which `foldWalk` fills.
-- Stops: arm a pause before a Starter's wave, or hold a node's answers for review, before a start or on a live walk. A paused walk is answered above the graph, and a held run is ruled on in its row and above its conversation. New optional data-layer methods: `getBreakpoints`, `setBreakpoints`, `readPause`, `answerPause`, `reviewRun`; `runTeamDetached` may be given `breakpoints`.
+- Stops: arm a pause before a Starter, agent or parallel state, or hold a node's answers for review, before a start or on a live walk. A paused walk is answered above the graph, and a held run is ruled on in its row and above its conversation. New optional data-layer methods: `getBreakpoints`, `setBreakpoints`, `readPause`, `answerPause`, `reviewRun`; `runTeamDetached` may be given `breakpoints`.
+- A pause read as data and answered with a typed action (`readPauseData`, `pauseAction`), on loomcycle 1.192.
+- Loop limits: `max_iterations` and `on_exhausted` on a state, `max_takes` and `on_exhausted` on a transition, edited in the Inspector, checked as the runtime checks them, and drawn as routes. A pause on a used-up limit offers once more, another state, or abort.
+- Loop limits for one walk in the Start dialog, and on a live walk the round it is on and what it has used of a limited transition. New: `readWalkCounts`; `runTeamDetached` may be given `limits`.
+- The held answer shown with its verdict, and the verdict ruled by round. New: `readHeldAnswer`, `StaleReviewError`; `ReviewVerdict` gains `round`.
+- Stop one member of a walk at the end of its turn, and let it go. New: `holdRun`, `HoldBar`.
+- The canvas's own chat with a member. New: `watchRunChat`, `sendRunMessage`, `MemberChat`.
+- Open a walk by its run id (`runId`), and pick among a team's walks. New: `listWalks`, `readWalkTeam`, `WalkPicker`. A read-only canvas given a walk only watches it.
+- Transitions on `cancelled`, drawn apart from the others.
+- Russian and Ukrainian throughout (`locale`, `messages`).
+- An icon rail for the palette, an icon toolbar, and side and bottom panels that resize and fold. A run header that says how the walk is going.
+- Routes that fit between nodes; a short forward transition shows only its route.
+- `@loomcycle/i18n` is a new dependency; `@xyflow/react` is now 13.1.
+
+### 0.3.0 to 0.4.1
+
 - The JSON view runs on `@loomcycle/code-editor`: long lines wrap (a Wrap toggle, remembered per browser), and keys and values are coloured in light and dark. Hosts add `import "@loomcycle/code-editor/styles.css"`.
 - `codemirror` and `@codemirror/*` are no longer direct dependencies.
 
