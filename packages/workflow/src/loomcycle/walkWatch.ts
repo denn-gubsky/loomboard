@@ -1,5 +1,5 @@
 import type { LoomcycleClient } from "@loomcycle/client";
-import type { WalkRunRow } from "@loomboard/workflow";
+import type { WalkRunRow } from "../lib/runs";
 import { belongsToWalk, rowFromAgent, rowFromEvent } from "./walkRows";
 
 // Follow one team walk (RFC CZ M3): the host half of WorkflowDataLayer.watchWalk.

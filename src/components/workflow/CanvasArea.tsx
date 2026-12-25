@@ -9,12 +9,13 @@ import {
   type TeamSummary,
   type TeamTemplate,
 } from "@loomboard/workflow";
+import { workflowDataLayer } from "@loomboard/workflow/loomcycle";
 import "@loomcycle/code-editor/styles.css";
 import "@loomboard/workflow/styles.css";
 import { useConnection, useLoomcycle } from "../../state/connection";
+import { runChatFolder, runLineFolder } from "../../chat";
 import { buildConnection } from "../../lib/buildConnection";
 import { RunChatPane } from "./RunChatPane";
-import { workflowDataLayer } from "../../lib/workflowCanvasData";
 import { useAppI18n } from "../../i18n";
 import { rich } from "../../i18n/rich";
 
@@ -35,7 +36,10 @@ export default function CanvasArea({ onOpenDocument }: { onOpenDocument?: (targe
   const { t, locale } = useAppI18n();
   // The canvas's own pack, for the team templates this header lists.
   const wf = useMemo(() => resolveWorkflowMessages(locale), [locale]);
-  const dataLayer = useMemo(() => workflowDataLayer(client, t), [client, t]);
+  const dataLayer = useMemo(
+    () => workflowDataLayer(client, { messages: t.canvas, lineFolder: runLineFolder, chatFolder: runChatFolder }),
+    [client, t],
+  );
   // Run mode's chat for a member run: the app's own <Chat>, which the package
   // does not carry (it renders whatever the host gives it).
   const { settings, signIn } = useConnection();

@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import type { InterruptRow } from "@loomcycle/client";
 import { BoardAction, BoardCard, BoardMini, BoardPill, KanbanBoard, type DragInfo } from "@loomboard/board";
 import "@loomboard/board/styles.css";
-import type { ChunkRow } from "../../lib/workflowApi";
+import type { ChunkRow } from "@loomboard/workflow/loomcycle";
 import type { RunTile } from "../../lib/runStates";
 import { allowedTargets, handlerAgents, type TeamGraph } from "../../lib/teamGraph";
 import { agentIdentity } from "../../lib/agentIdentity";

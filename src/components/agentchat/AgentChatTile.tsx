@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 import { AlertTriangle, HelpCircle, type LucideIcon } from "lucide-react";
 import type { TileDisplayState } from "../../lib/runStates";
-import type { PreviewLine } from "../../lib/tilePreview";
+import type { PreviewLine } from "../../chat";
 import AgentChatPreview from "./AgentChatPreview";
 import { useAppI18n } from "../../i18n";
 

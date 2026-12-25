@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Bot } from "lucide-react";
-import type { BoardScope, DocRow } from "../../lib/workflowApi";
+import type { BoardScope, DocRow } from "@loomboard/workflow/loomcycle";
 import { useWorkflowLists, useBoard } from "../../hooks/useWorkflowBoard";
 import { useConnection, useLoomcycle } from "../../state/connection";
 import { useUserRunStates } from "../../hooks/useUserRunStates";

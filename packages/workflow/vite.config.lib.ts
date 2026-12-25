@@ -7,13 +7,20 @@ import { fileURLToPath } from "node:url";
 // copied in — see the build:lib script. Everything imported by bare specifier
 // (react, react-dom, @xyflow/react) is externalized so it isn't duplicated into
 // the consumer's bundle; only our own relative source is bundled.
+//
+// Two entries, built TOGETHER so that what both use is one shared chunk: the
+// canvas tells a stale verdict by `instanceof StaleReviewError`, which a second
+// copy of the class in ./loomcycle would fail.
 export default defineConfig({
   plugins: [react()],
   build: {
     lib: {
-      entry: fileURLToPath(new URL("./src/index.ts", import.meta.url)),
+      entry: {
+        index: fileURLToPath(new URL("./src/index.ts", import.meta.url)),
+        "loomcycle/index": fileURLToPath(new URL("./src/loomcycle/index.ts", import.meta.url)),
+      },
       formats: ["es", "cjs"],
-      fileName: (format) => (format === "es" ? "index.js" : "index.cjs"),
+      fileName: (format, name) => `${name}.${format === "es" ? "js" : "cjs"}`,
     },
     outDir: "dist",
     sourcemap: true,

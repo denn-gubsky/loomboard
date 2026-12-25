@@ -1,5 +1,4 @@
-import type { ChatMessage, MessagePart } from "../chat";
-import { en, type AppMessages } from "../i18n/en";
+import type { ChatMessage, MessagePart } from "./eventReducer";
 
 // Turn the message view model into a few compact lines for a tiny tile preview —
 // "just enough to show something is happening here." Deliberately lossy: no
@@ -12,6 +11,19 @@ export interface PreviewLine {
   text: string;
 }
 
+/** The words the lines use for parts that carry none of their own. */
+export interface PreviewMessages {
+  thinking: string;
+  page: (title: string) => string;
+  untitledPage: string;
+}
+
+const english: PreviewMessages = {
+  thinking: "thinking…",
+  page: (title) => `page: ${title}`,
+  untitledPage: "untitled",
+};
+
 function collapse(s: string): string {
   return s.replace(/\s+/g, " ").trim();
 }
@@ -20,20 +32,20 @@ function truncate(s: string, max: number): string {
   return s.length > max ? s.slice(0, max - 1) + "…" : s;
 }
 
-function partToLine(p: MessagePart, maxChars: number, t: AppMessages): Omit<PreviewLine, "role"> | null {
+function partToLine(p: MessagePart, maxChars: number, t: PreviewMessages): Omit<PreviewLine, "role"> | null {
   switch (p.type) {
     case "text": {
       const t = collapse(p.text);
       return t ? { kind: "text", text: truncate(t, maxChars) } : null;
     }
     case "thinking":
-      return { kind: "thinking", text: t.tiles.thinking };
+      return { kind: "thinking", text: t.thinking };
     case "tool":
       return { kind: "tool", text: p.call.name };
     case "notice":
       return { kind: "notice", text: truncate(collapse(p.text), maxChars) };
     case "surface":
-      return { kind: "tool", text: truncate(t.tiles.page(p.surface.title || t.tiles.untitledPage), maxChars) };
+      return { kind: "tool", text: truncate(t.page(p.surface.title || t.untitledPage), maxChars) };
     case "file":
       return { kind: "tool", text: truncate(p.file.path.split("/").pop() || p.file.path, maxChars) };
   }
@@ -46,7 +58,7 @@ export function previewFromMessages(
   messages: ChatMessage[],
   maxLines = 3,
   maxChars = 140,
-  t: AppMessages = en,
+  t: PreviewMessages = english,
 ): PreviewLine[] {
   const all: PreviewLine[] = [];
   for (const m of messages) {
@@ -70,7 +82,7 @@ export function previewFromMessages(
 /** The whole transcript as lines (oldest→newest), for a plain-text chat: text
  *  is kept as written, line breaks included, and nothing is cut. Tool, thinking
  *  and file parts are one short line each, as in the preview. */
-export function linesFromMessages(messages: ChatMessage[], t: AppMessages = en): PreviewLine[] {
+export function linesFromMessages(messages: ChatMessage[], t: PreviewMessages = english): PreviewLine[] {
   const all: PreviewLine[] = [];
   for (const m of messages) {
     if (m.role === "user") {

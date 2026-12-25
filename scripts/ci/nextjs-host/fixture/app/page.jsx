@@ -3,8 +3,9 @@
 // import the package ships, on the client and in the server render.
 import * as Chat from "@loomboard/chat";
 import * as Workflow from "@loomboard/workflow";
+import * as WorkflowLoomcycle from "@loomboard/workflow/loomcycle";
 
-const packages = { Chat, Workflow };
+const packages = { Chat, Workflow, WorkflowLoomcycle };
 
 export default function Page() {
   return (

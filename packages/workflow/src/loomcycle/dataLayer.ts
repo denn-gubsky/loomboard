@@ -1,31 +1,65 @@
-import { en, type AppMessages } from "../i18n/en";
-import { LoomcycleError, type LoomcycleClient } from "@loomcycle/client";
+import { LoomcycleError, type AgentEvent, type LoomcycleClient } from "@loomcycle/client";
+import { pauseAction, pauseReply, readPauseData, readPauseQuestion } from "../lib/breakpoints";
+import { hookNamesOf } from "../lib/hooks";
+import { readDecision } from "../lib/walkDecisions";
+import { StaleReviewError } from "../types";
 import type {
   ChannelInfo,
   DetachedRun,
+  RunLine,
   SavedTeam,
   TeamDefDetail,
   TeamSummary,
   WorkflowDataLayer,
-} from "@loomboard/workflow";
-import { getChunk, queryChunks, queryDocuments } from "./workflowApi";
-import { hookNamesOf, pauseAction, pauseReply, readDecision, readPauseData, readPauseQuestion, StaleReviewError } from "@loomboard/workflow";
-import { runChatFolder, runLineFolder, type RunLineFolder } from "./runLines";
-import type { PreviewLine } from "./tilePreview";
+} from "../types";
+import { getChunk, queryChunks, queryDocuments } from "./documents";
+import { watchWalk } from "./walkWatch";
 
 /** How often a run's lines may redraw its node at most. */
 const LINES_COALESCE_MS = 250;
 /** How many of a team's walks the canvas offers to turn to. */
 const WALKS_LISTED = 50;
-import { watchWalk } from "./walkWatch";
 
-// loomboard's binding of @loomboard/workflow's injected data layer to
+// The binding of @loomboard/workflow's injected data layer to
 // @loomcycle/client.
 //
-// The canvas package deliberately depends on no SDK (loomcycle's own web
+// The canvas itself deliberately depends on no SDK (loomcycle's own web
 // console will bind the same interface to its hand-rolled api.ts), so this
-// adapter is where the two meet. It is thin on purpose: anything that looks
-// like workflow logic belongs in the package, not here.
+// adapter is where the two meet, and the main entry must never import it. It
+// is thin on purpose: anything that looks like workflow logic belongs in the
+// canvas's own lib/, not here.
+
+/** Folds one run's event stream into lines. `@loomboard/chat` exports two that
+ *  read a run as its chat does: `runLineFolder` and `runChatFolder`. */
+export interface RunLineFolder {
+  /** Fold one frame; the new lines when they changed, else undefined. */
+  push(ev: AgentEvent): RunLine[] | undefined;
+}
+
+/** The errors this binding words itself. */
+export interface WorkflowDataMessages {
+  teamNotFound: (name: string) => string;
+  teamNoActive: (name: string) => string;
+  feedbackNeeded: string;
+}
+
+const englishMessages: WorkflowDataMessages = {
+  teamNotFound: (name) => `team ${name} not found`,
+  teamNoActive: (name) => `team ${name} has no active version`,
+  feedbackNeeded: "feedback is needed to send a run back",
+};
+
+export interface WorkflowDataLayerOptions {
+  /** The host's own wording; what is left out stays English. */
+  messages?: Partial<WorkflowDataMessages>;
+  /** A run's last few lines, for its node. Without it the layer has no
+   *  `watchRunLines`, and a node shows none. */
+  lineFolder?: (maxLines?: number) => RunLineFolder;
+  /** A run's whole conversation. Without it the layer has neither
+   *  `watchRunChat` nor `sendRunMessage`, and the canvas has no chat of its
+   *  own. */
+  chatFolder?: () => RunLineFolder;
+}
 
 /** Resolve a team's ACTIVE version.
  *
@@ -33,14 +67,14 @@ import { watchWalk } from "./walkWatch";
  *  `active_def_id`, and `op=get` fetches by def_id. Two calls, which is why
  *  the package declares this as its own method rather than making every host
  *  rediscover the sequence. */
-async function getActiveTeamDef(client: LoomcycleClient, name: string, t: AppMessages): Promise<TeamDefDetail> {
+async function getActiveTeamDef(client: LoomcycleClient, name: string, messages: WorkflowDataMessages): Promise<TeamDefDetail> {
   const { names } = await client.listTeams();
   const summary = (names ?? []).find((t) => t.name === name);
-  if (!summary) throw new Error(t.canvas.teamNotFound(name));
+  if (!summary) throw new Error(messages.teamNotFound(name));
   if (!summary.active_def_id) {
     // Every version retired, or a name with no promoted pointer. Saying so
     // beats a confusing "not found" from op=get with an empty def_id.
-    throw new Error(t.canvas.teamNoActive(name));
+    throw new Error(messages.teamNoActive(name));
   }
   return (await client.getTeamDef(summary.active_def_id)) as TeamDefDetail;
 }
@@ -55,7 +89,9 @@ function roundOf(body: string | undefined): number | undefined {
   }
 }
 
-export function workflowDataLayer(client: LoomcycleClient, t: AppMessages = en): WorkflowDataLayer {
+export function workflowDataLayer(client: LoomcycleClient, options: WorkflowDataLayerOptions = {}): WorkflowDataLayer {
+  const { lineFolder, chatFolder } = options;
+  const messages: WorkflowDataMessages = { ...englishMessages, ...options.messages };
   // Resolved once per adapter, and only when a user-scoped publish needs it.
   // `subject` IS the user id: loomcycle's own self-access check is
   // `pathUserID == p.Subject`, and a session's UserID is compared to it the
@@ -74,11 +110,11 @@ export function workflowDataLayer(client: LoomcycleClient, t: AppMessages = en):
   const follow = (
     runId: string,
     fold: RunLineFolder,
-    onLines: (lines: PreviewLine[]) => void,
+    onLines: (lines: RunLine[]) => void,
     onError?: (e: unknown) => void,
   ): (() => void) => {
       const ac = new AbortController();
-      let pending: PreviewLine[] | undefined;
+      let pending: RunLine[] | undefined;
       let timer: ReturnType<typeof setTimeout> | undefined;
       const flush = () => {
         timer = undefined;
@@ -111,7 +147,7 @@ export function workflowDataLayer(client: LoomcycleClient, t: AppMessages = en):
       return names ?? [];
     },
 
-    getActiveTeamDef: (name) => getActiveTeamDef(client, name, t),
+    getActiveTeamDef: (name) => getActiveTeamDef(client, name, messages),
 
     getTeamDef: (defId) => client.getTeamDef(defId) as Promise<TeamDefDetail>,
 
@@ -219,7 +255,7 @@ export function workflowDataLayer(client: LoomcycleClient, t: AppMessages = en):
       };
       if (verdict.action !== "sendBack") return send(verdict.action);
       const feedback = verdict.feedback.trim();
-      if (!feedback) throw new Error(t.canvas.feedbackNeeded);
+      if (!feedback) throw new Error(messages.feedbackNeeded);
       await send("reject", feedback);
     },
     // One member of a walk parks at the end of its turn, or is let go
@@ -262,9 +298,9 @@ export function workflowDataLayer(client: LoomcycleClient, t: AppMessages = en):
     // replays the run from its start, then tails it until it ends; updates
     // are coalesced, since a replay — and a model streaming text — arrive in
     // bursts that would otherwise redraw the canvas per token.
-    watchRunLines(runId, onLines, onError) {
-      return follow(runId, runLineFolder(), onLines, onError);
-    },
+    ...(lineFolder && {
+      watchRunLines: (runId, onLines, onError) => follow(runId, lineFolder(), onLines, onError),
+    }),
 
     // The caller's own walks of one team, newest first. A walk's own run is
     // named `team:<name>` (loomcycle teamWalkAgentPrefix); the listing has no
@@ -296,16 +332,16 @@ export function workflowDataLayer(client: LoomcycleClient, t: AppMessages = en):
     // The canvas's own chat with a member: the run's whole conversation. The
     // stream replays a run from its start, the person's own turns included,
     // so a chat opened late shows everything.
-    watchRunChat(runId, onLines, onError) {
-      return follow(runId, runChatFolder(), onLines, onError);
-    },
+    ...(chatFolder && {
+      watchRunChat: (runId, onLines, onError) => follow(runId, chatFolder(), onLines, onError),
 
-    // The message shows in the chat when the run's stream carries it; nothing
-    // is added here. A run that has ended refuses it (404), which the chat
-    // shows as it is.
-    async sendRunMessage(runId, text) {
-      await client.sendRunInput(runId, text);
-    },
+      // The message shows in the chat when the run's stream carries it;
+      // nothing is added here. A run that has ended refuses it (404), which
+      // the chat shows as it is.
+      sendRunMessage: async (runId, text) => {
+        await client.sendRunInput(runId, text);
+      },
+    }),
 
     // The counts are on the walk's own run. A runtime before 1.192 has none.
     async readWalkCounts(runId) {
@@ -426,8 +462,8 @@ export function workflowDataLayer(client: LoomcycleClient, t: AppMessages = en):
       }));
     },
 
-    // The Input node's pickers (x-loomcycle-picker): the board's own Document
-    // wrappers, so the canvas package stays SDK-free.
+    // The Input node's pickers (x-loomcycle-picker): this binding's
+    // Document wrappers, so the canvas itself stays SDK-free.
     listDocuments: async ({ scope, underPath }) =>
       (await queryDocuments(client, scope, underPath)).documents.map((d) => ({ id: d.document_id, title: d.title })),
     listChunks: async (documentId, { scope }) =>

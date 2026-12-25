@@ -5,12 +5,11 @@ import {
   queryDocuments,
   queryChunks,
   getChunk,
-  updateChunkStatus,
-  updateChunkFields,
   type BoardScope,
   type ChunkRow,
   type DocRow,
-} from "../lib/workflowApi";
+} from "@loomboard/workflow/loomcycle";
+import { updateChunkStatus, updateChunkFields } from "../lib/workflowApi";
 import { parseTeamGraph, type TeamGraph } from "../lib/teamGraph";
 import { readBoardConfig, withBoardTeam } from "../lib/boardBinding";
 

@@ -1,9 +1,9 @@
 import type { Agent, ParentContext, RunStateEvent } from "@loomcycle/client";
-import type { WalkRunRow } from "@loomboard/workflow";
+import type { WalkRunRow } from "../lib/runs";
 
 // The SDK's run shapes → the canvas's WalkRunRow. Pure, and the only place the
-// app translates between the two: the package depends on no SDK, so this
-// mapping is the contract between them (RFC CZ M3).
+// two are translated: the canvas depends on no SDK, so this mapping is the
+// contract between them (RFC CZ M3).
 
 function fromContext(pc: ParentContext | undefined): Partial<WalkRunRow> {
   if (!pc) return {};
