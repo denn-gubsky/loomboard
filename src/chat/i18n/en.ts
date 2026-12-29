@@ -16,6 +16,7 @@ export const en = {
     empty: "Send a message to begin.",
     recap: "Recap",
     copyMessage: "Copy message",
+    jumpToLatest: "Jump to the latest message",
   },
   thinking: {
     active: (elapsed: string) => `Thinking… ${elapsed}`,

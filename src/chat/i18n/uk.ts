@@ -18,6 +18,7 @@ export const uk: ChatMessages = {
     empty: "Надішліть повідомлення, щоб почати.",
     recap: "Підсумок",
     copyMessage: "Копіювати повідомлення",
+    jumpToLatest: "До останнього повідомлення",
   },
   thinking: {
     active: (elapsed) => `Обмірковує… ${elapsed}`,

@@ -57,6 +57,9 @@ Persist `conversation` however you like (localStorage, your DB, server state). R
 | `theme` | `"light" \| "dark"` | Optional. Omit to inherit a `data-theme` ancestor (e.g. an app that themes `<html>`); defaults to dark. |
 | `voice` | `false \| { output?, input?, language?, ensureMicrophone? }` | Optional. Voice controls, shown where loomcycle offers them — see [Voice](#voice). |
 | `suggestions` | `boolean` | Optional, default `true`. Show the runtime's suggested next message — see [Suggested messages](#suggested-messages). |
+| `initialInput` | `string` | Optional. Text put in the input on first mount, for the user to review and send. |
+| `submit` | `{ id: string \| number; text: string }` | Optional. A message the host sends as the user — see [Sending a message from the host](#sending-a-message-from-the-host). |
+| `onSubmitted` | `(id: string \| number, ok: boolean) => void` | Optional. Told once per `submit.id` whether the runtime took the message. |
 
 Also exported: `ConversationConfig`, `Connection`, `createLoomcycleClient`, and the pure helpers `configIsCustom` / `sameConfig`.
 
@@ -93,6 +96,22 @@ The `voice` prop tunes this per host. `false` turns voice off. `{ output: false 
 When an agent has `suggestions` turned on in loomcycle, the runtime predicts what the user will type next after each reply. The chat shows it as grey text in the empty input. **Tab**, **→** or the Tab button beside the input puts it in the input, where it can be edited; Enter then sends it. Typing or Esc removes it. Nothing is ever sent without the user pressing send.
 
 Each suggestion is a paid model call, so `suggestions={false}` does more than hide them: each message to a live run also asks loomcycle not to make the next one. A new run still makes one, after its first reply. Needs a loomcycle and a `@loomcycle/client` later than 1.190.
+
+## Sending a message from the host
+
+`submit` sends a message as if the user had typed it and pressed Enter: it steers a live run, or resumes the session when the last run has ended. What the user is typing stays in the input.
+
+```tsx
+const [submit, setSubmit] = useState<{ id: string; text: string }>();
+
+<button onClick={() => setSubmit({ id: crypto.randomUUID(), text: "Break this card down" })}>Break down</button>
+<Chat {...props} submit={submit} onSubmitted={() => setSubmit(undefined)} />
+```
+
+- Each `id` is sent once. A new message needs a new object with a new `id`.
+- It waits while the chat cannot send: the conversation is loading, its first run is starting, no agent is picked, or the agent's question is open. It goes to the conversation on screen when it can be sent.
+- `onSubmitted(id, true)` means the runtime took the message. `false` means it did not (the error is in the transcript, or the text was blank), or that the send was cut off before the runtime confirmed it, for example when the chat was closed.
+- Clear `submit` in `onSubmitted`. A `<Chat>` mounted again with the same object does not resend it, but one given a copy (after a page reload, say) does.
 
 ## Styling & theming
 
