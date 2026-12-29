@@ -148,6 +148,11 @@ export interface ChatProps {
    *  since each is a paid model call. A new run still makes one, after its
    *  first reply. Default true. */
   suggestions?: boolean;
+  /** Let what is behind the chat show through the surfaces it paints itself:
+   *  message bubbles, tool cards, code blocks and the input. The chat has no
+   *  background of its own behind them, so the host makes its panel see-through
+   *  too. Menus and pop-ups stay solid. Default false. */
+  translucent?: boolean;
 }
 
 // The `submit` objects already sent by any <Chat> on the page, so one that is
@@ -184,6 +189,7 @@ export default function Chat({
   locale,
   workspaceStatus = true,
   suggestions = true,
+  translucent = false,
   messages,
 }: ChatProps) {
   const i18n = useMemo<ChatI18n>(
@@ -360,7 +366,7 @@ export default function Chat({
 
   return (
     <I18nContext.Provider value={i18n}>
-    <section className="loomchat" data-theme={theme} style={style} lang={locale}>
+    <section className="loomchat" data-theme={theme} data-translucent={translucent ? "" : undefined} style={style} lang={locale}>
       {bar && (
         <ChatHeader
           options={bar}

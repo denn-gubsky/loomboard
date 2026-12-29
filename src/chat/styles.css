@@ -69,6 +69,28 @@
   color-scheme: light;
 }
 
+/* ---- translucent (the `translucent` prop) ----
+   The surfaces the chat paints itself let the host's panel, and what is behind
+   it, show through. Menus and pop-ups keep their solid background. Override
+   --translucent-fill on `.loomchat` for more or less of it. */
+.loomchat[data-translucent] {
+  --translucent-fill: 62%;
+}
+.loomchat[data-translucent] .msg.assistant .bubble {
+  background: color-mix(in srgb, var(--bg-elevated) var(--translucent-fill), transparent);
+}
+.loomchat[data-translucent] .msg.user .bubble {
+  background: color-mix(in srgb, var(--bubble) var(--translucent-fill), transparent);
+}
+.loomchat[data-translucent] .tool-head,
+.loomchat[data-translucent] .composer-input {
+  background: color-mix(in srgb, var(--bg-input) var(--translucent-fill), transparent);
+}
+.loomchat[data-translucent] .tool-pre,
+.loomchat[data-translucent] .markdown pre {
+  background: color-mix(in srgb, var(--bg) var(--translucent-fill), transparent);
+}
+
 /* ---- scoped base / utilities ---- */
 .loomchat,
 .loomchat *,
