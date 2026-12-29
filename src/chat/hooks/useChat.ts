@@ -27,7 +27,13 @@ export interface UseChat {
   state: ChatState;
   running: boolean;
   tokensPerSec: number;
-  send: (text: string, attachments?: StagedAttachment[]) => void;
+  /** True once the conversation on screen has loaded: its transcript is read
+   *  (or failed to) and its run re-attached. A send before that would take over
+   *  the load and leave the history unread. */
+  loaded: boolean;
+  /** Resolves true once the runtime took the message, false when it did not or
+   *  nothing confirmed it; the error itself is in the transcript. */
+  send: (text: string, attachments?: StagedAttachment[]) => Promise<boolean>;
   cancel: () => void;
   compact: () => Promise<CompactRunResult | undefined>;
   /** True while a compaction request is in flight (drives the in-chat progress). */
@@ -72,6 +78,11 @@ export function useChat(
   const stoppingRef = useRef(false);
   const [tokensPerSec, setTps] = useState(0);
 
+  // The id of the conversation that has loaded, and the load in progress: a
+  // superseded load (a switch, StrictMode's second mount) must not report.
+  const [loadedId, setLoadedId] = useState<string | null>(null);
+  const loadRef = useRef(0);
+
   const abortRef = useRef<AbortController | null>(null);
   const genRef = useRef(0); // active-stream generation
   const runIdRef = useRef("");
@@ -105,11 +116,14 @@ export function useChat(
   // newer stream (gen bump) makes this one stop dispatching and stop owning the
   // running/live flags. `rethrowStartError` lets the re-attach path detect a
   // dead run (error before any frame) and fall back to the transcript.
+  // `onTaken` hears whether the runtime took the turn this stream carries: its
+  // first frame says so. Only the first call counts (it resolves a promise).
   const consume = useCallback(
-    async (stream: AsyncIterable<AgentEvent>, gen: number) => {
+    async (stream: AsyncIterable<AgentEvent>, gen: number, onTaken?: (ok: boolean) => void) => {
       liveRef.current = true;
       try {
         for await (const ev of stream) {
+          onTaken?.(ev.type !== "error");
           if (genRef.current !== gen) break;
           const event = ev as ChatEvent;
           if (event.type === "agent") {
@@ -187,6 +201,7 @@ export function useChat(
           });
         }
       } finally {
+        onTaken?.(false);
         if (genRef.current === gen) {
           setRunning(false);
           liveRef.current = false;
@@ -197,12 +212,12 @@ export function useChat(
   );
 
   const send = useCallback(
-    async (text: string, attachments: StagedAttachment[] = []) => {
+    async (text: string, attachments: StagedAttachment[] = []): Promise<boolean> => {
       const convo = conversation;
       const trimmed = text.trim();
-      if (!convo || !convo.baseAgent) return;
+      if (!convo || !convo.baseAgent) return false;
       const ready = attachments.filter((a) => a.status === "ready");
-      if (!trimmed && ready.length === 0) return;
+      if (!trimmed && ready.length === 0) return false;
 
       // Read before the user's message clears it. Files make it another message.
       const suggestionUsed = ready.length === 0 && trimmed === state.suggestion?.text;
@@ -258,9 +273,9 @@ export function useChat(
               ...(suggestionUsed && { suggestionUsed }),
               ...(!suggestions && { skipSuggestion: true }),
             });
-            return;
+            return true;
           } catch (e) {
-            if (isAbortError(e)) return;
+            if (isAbortError(e)) return false;
             liveRef.current = false;
             console.warn("[chat] steer failed; resuming via continueSession", e);
           }
@@ -271,7 +286,7 @@ export function useChat(
         const segments = buildUserSegments(trimmed, ready);
         if (segments.length === 0) {
           setRunning(false);
-          return;
+          return false;
         }
         const gen = ++genRef.current;
         abortRef.current?.abort();
@@ -314,7 +329,7 @@ export function useChat(
           });
         }
         appliedConfigRef.current = { ...convo.config };
-        void consume(stream, gen);
+        return await new Promise<boolean>((taken) => void consume(stream, gen, taken));
       } catch (e) {
         if (!isAbortError(e)) {
           setRunning(false);
@@ -323,6 +338,7 @@ export function useChat(
             event: { type: "error", error: describeError(e, messages.current) } as ChatEvent,
           });
         }
+        return false;
       }
     },
     [conversation, client, onChange, consume, beginTurnTiming, state.suggestion, suggestions],
@@ -409,6 +425,8 @@ export function useChat(
   useEffect(() => {
     const convo = conversation;
     const gen = ++genRef.current;
+    const load = ++loadRef.current;
+    setLoadedId(null);
     abortRef.current?.abort();
     abortRef.current = null;
     runIdRef.current = "";
@@ -433,7 +451,10 @@ export function useChat(
       seed: { sessionId: convo.sessionId ?? null, runId: convo.runId ?? null },
     });
 
-    if (!convo.sessionId) return;
+    if (!convo.sessionId) {
+      setLoadedId(convo.id);
+      return;
+    }
 
     // Reload history from the transcript (role-aware: keeps user turns, skips
     // the system prompt), THEN re-attach to the session's live interactive run
@@ -499,6 +520,8 @@ export function useChat(
             event: { type: "error", error: describeError(e, messages.current) } as ChatEvent,
           });
         }
+      } finally {
+        if (loadRef.current === load) setLoadedId(convo.id);
       }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -510,6 +533,7 @@ export function useChat(
   return {
     state,
     running,
+    loaded: !!conversation && loadedId === conversation.id,
     tokensPerSec,
     send,
     cancel,

@@ -18,6 +18,7 @@ export const ru: ChatMessages = {
     empty: "Отправьте сообщение, чтобы начать.",
     recap: "Сводка",
     copyMessage: "Копировать сообщение",
+    jumpToLatest: "К последнему сообщению",
   },
   thinking: {
     active: (elapsed) => `Обдумывает… ${elapsed}`,

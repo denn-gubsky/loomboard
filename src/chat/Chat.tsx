@@ -75,6 +75,19 @@ export interface ChatProps {
    *  it). Lets a host open a chat pre-filled with a task — e.g. the workflow
    *  board starting an orchestrator with the board's context. */
   initialInput?: string;
+  /** A message the host sends as the user, at once: as if typed and sent with
+   *  Enter, so it steers a live run or resumes an ended one, but the user's own
+   *  draft stays as it is. Each `id` is sent once; a new message is a new object
+   *  with a new `id`. It waits while the composer could not send (no agent, an
+   *  open question), while the conversation is loading, and while its first run
+   *  is starting. It goes to the conversation on screen when it can be sent.
+   *  Clear it on `onSubmitted`: a <Chat> mounted again with the same object does
+   *  not resend it, but one given a copy of it does. */
+  submit?: { id: string | number; text: string };
+  /** Told once per `submit.id`: `ok` when the runtime took the message. False
+   *  when it did not (blank text, or an error the transcript shows) or when the
+   *  send was cut off before the runtime confirmed it. */
+  onSubmitted?: (id: string | number, ok: boolean) => void;
   /** Show a document the agent linked (`[title](loom:doc/<id>)` or
    *  `loom:chunk/<id>`, and the ids in its Document tool results). A chunk link
    *  arrives with its document already looked up. Omit it and the links still
@@ -137,6 +150,10 @@ export interface ChatProps {
   suggestions?: boolean;
 }
 
+// The `submit` objects already sent by any <Chat> on the page, so one that is
+// remounted with the same object does not send it again.
+const sentSubmits = new WeakSet<object>();
+
 // The embeddable chat surface for a single conversation: agent picker, model /
 // thinking config, streamed messages (text, reasoning, tools), token metrics,
 // context compaction, interrupts, and an attachment-aware composer. The host
@@ -154,6 +171,8 @@ export default function Chat({
   agentFilter,
   escapeStops = true,
   initialInput,
+  submit,
+  onSubmitted,
   onOpenDocument,
   voice,
   onSurface,
@@ -253,7 +272,7 @@ export default function Chat({
   const canVoiceReply = !!voiceInput && !!readAloud && !readAloud.state.unavailable;
   const send = (text: string, attachments: StagedAttachment[], origin: { voice: boolean }) => {
     voiceReplies.sent(origin.voice && canVoiceReply && !!conversation.voiceReplies, chat.state.messages.length);
-    void chat.send(text, attachments);
+    return chat.send(text, attachments);
   };
   const stop = () => {
     voiceReplies.cancel();
@@ -305,6 +324,24 @@ export default function Chat({
 
   const custom = configIsCustom(pinned.config);
   const noAgent = !pinned.baseAgent;
+  const composerDisabled = noAgent || !!chat.state.pendingInterrupt;
+
+  // The host's message goes out through the composer's own send. A first run
+  // that is still starting has no id to steer by, and a second send would start
+  // another run beside it, so that is waited out too.
+  const canSubmit = chat.loaded && !composerDisabled && !(chat.running && !chat.state.runId);
+  const submittedIds = useRef(new Set<string | number>());
+  const onSubmittedRef = useRef(onSubmitted);
+  onSubmittedRef.current = onSubmitted;
+  useEffect(() => {
+    if (!submit || !canSubmit || submittedIds.current.has(submit.id) || sentSubmits.has(submit)) return;
+    submittedIds.current.add(submit.id);
+    sentSubmits.add(submit);
+    void send(submit.text, [], { voice: false }).then((ok) => onSubmittedRef.current?.(submit.id, ok));
+    // `send` is new on every render; this render's is the one to use.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [submit, canSubmit]);
+
   const m = chat.state.metrics;
   // What the whole conversation weighs, beside what the last prompt carried.
   const conversationTokens = useMemo(
@@ -420,14 +457,14 @@ export default function Chat({
       <Composer
         ref={composerRef}
         voice={voiceInput}
-        disabled={noAgent || !!chat.state.pendingInterrupt}
+        disabled={composerDisabled}
         running={chat.running}
         freeTokens={freeTokens}
         history={userInputs}
         historyKey={conversation.id}
         initialText={initialInput}
         suggestion={suggestions && !chat.running && !chat.state.pendingInterrupt ? chat.state.suggestion : null}
-        onSend={send}
+        onSend={(...args) => void send(...args)}
         onStop={stop}
         voiceReplies={
           canVoiceReply

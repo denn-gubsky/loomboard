@@ -501,6 +501,35 @@
   justify-content: center;
 }
 
+/* Jump to latest: floats over the transcript's bottom edge. The row takes no
+   height, so the button coming and going never moves the transcript. */
+.loomchat .jump-latest-row {
+  position: relative;
+  height: 0;
+}
+.loomchat .jump-latest {
+  position: absolute;
+  bottom: 0.75rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--bg-elevated);
+  color: var(--text);
+  box-shadow: 0 2px 8px var(--shadow);
+}
+.loomchat .jump-latest:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
 /* Ghost recap: the conversation's stored summary, shown as a faded note at the
    BOTTOM of the transcript (the tail is what the autoscroll lands on, so a
    glanceable digest belongs there, not up top where it's never seen). */
