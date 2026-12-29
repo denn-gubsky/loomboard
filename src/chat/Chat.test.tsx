@@ -192,3 +192,13 @@ describe("Chat submit", () => {
     expect(input().value).toBe("my draft");
   });
 });
+
+describe("Chat's translucent prop", () => {
+  it("marks the root only when asked, for the styles to key on", () => {
+    const { container, rerender } = render(<Host first={fresh} />);
+    const root = () => container.querySelector(".loomchat")!;
+    expect(root().hasAttribute("data-translucent")).toBe(false);
+    rerender(<Host first={fresh} translucent />);
+    expect(root().hasAttribute("data-translucent")).toBe(true);
+  });
+});

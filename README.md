@@ -58,6 +58,7 @@ Persist `conversation` however you like (localStorage, your DB, server state). R
 | `voice` | `false \| { output?, input?, language?, ensureMicrophone? }` | Optional. Voice controls, shown where loomcycle offers them — see [Voice](#voice). |
 | `suggestions` | `boolean` | Optional, default `true`. Show the runtime's suggested next message — see [Suggested messages](#suggested-messages). |
 | `initialInput` | `string` | Optional. Text put in the input on first mount, for the user to review and send. |
+| `translucent` | `boolean` | Optional. Lets what is behind the chat show through its message bubbles, tool cards, code blocks and input; the host makes its own panel see-through too. Default `false`. |
 | `submit` | `{ id: string \| number; text: string }` | Optional. A message the host sends as the user — see [Sending a message from the host](#sending-a-message-from-the-host). |
 | `onSubmitted` | `(id: string \| number, ok: boolean) => void` | Optional. Told once per `submit.id` whether the runtime took the message. |
 
