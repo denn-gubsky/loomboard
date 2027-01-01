@@ -70,7 +70,9 @@ export function StateNode({ data, selected }: NodeProps) {
           through the bottom pair, so it arcs below the row rather than curving
           back through the nodes it connects; a DATA edge runs over the top.
           Separate sides are what keep a control and a data edge between the
-          same two nodes from stacking into one path. See lib/flow.ts. */}
+          same two nodes from stacking into one path. Where the layout puts the
+          next state elsewhere, a control edge uses the anchors on the
+          remaining sides, which nobody drags. See lib/flow.ts. */}
       {!inRow && (
         <Handle
           id={HANDLE.targetLeft}
@@ -78,6 +80,12 @@ export function StateNode({ data, selected }: NodeProps) {
           position={Position.Left}
           className="lb-wf-handle"
         />
+      )}
+      {!inRow && (
+        <>
+          <Handle id={HANDLE.targetTop} type="target" position={Position.Top} className="lb-wf-handle" isConnectable={false} />
+          <Handle id={HANDLE.targetRight} type="target" position={Position.Right} className="lb-wf-handle" isConnectable={false} />
+        </>
       )}
       <Handle
         id={HANDLE.targetBottom}
@@ -91,27 +99,65 @@ export function StateNode({ data, selected }: NodeProps) {
           (lib/channelWiring.ts). An unconditional pair would put dead dots on
           every agent tile, implying a connection the kind cannot make. */}
       {/* A variable read from this state (a form field, a capture, a set)
-          leaves from the bottom, at the far end from the binding handle. */}
+          leaves from the bottom, at the far end from the binding handle — or
+          from the top or right, when the variable is there. */}
       {!node.opaque && node.kind !== "terminal" && (
-        <Handle
-          id={HANDLE.sourceVar}
-          type="source"
-          position={Position.Bottom}
-          className="lb-wf-handle lb-wf-handle--variable"
-          style={{ left: "88%" }}
-          isConnectable={false}
-        />
+        <>
+          <Handle
+            id={HANDLE.sourceVar}
+            type="source"
+            position={Position.Bottom}
+            className="lb-wf-handle lb-wf-handle--variable"
+            style={{ left: "88%" }}
+            isConnectable={false}
+          />
+          <Handle
+            id={HANDLE.sourceVarTop}
+            type="source"
+            position={Position.Top}
+            className="lb-wf-handle lb-wf-handle--variable"
+            style={{ left: "88%" }}
+            isConnectable={false}
+          />
+          <Handle
+            id={HANDLE.sourceVarRight}
+            type="source"
+            position={Position.Right}
+            className="lb-wf-handle lb-wf-handle--variable"
+            style={{ top: "88%" }}
+            isConnectable={false}
+          />
+        </>
       )}
       {/* Bindings feed in from below, beside the loop handle rather than on
-          it, so a binding edge and a pushback loop never share a path. */}
+          it, so a binding edge and a pushback loop never share a path. A
+          variable above the state, or to its right, feeds in from there. */}
       {takesBindings && (
-        <Handle
-          id={HANDLE.targetBind}
-          type="target"
-          position={Position.Bottom}
-          className="lb-wf-handle lb-wf-handle--binding"
-          style={{ left: "25%" }}
-        />
+        <>
+          <Handle
+            id={HANDLE.targetBind}
+            type="target"
+            position={Position.Bottom}
+            className="lb-wf-handle lb-wf-handle--binding"
+            style={{ left: "25%" }}
+          />
+          <Handle
+            id={HANDLE.targetBindTop}
+            type="target"
+            position={Position.Top}
+            className="lb-wf-handle lb-wf-handle--binding"
+            style={{ left: "25%" }}
+            isConnectable={false}
+          />
+          <Handle
+            id={HANDLE.targetBindRight}
+            type="target"
+            position={Position.Right}
+            className="lb-wf-handle lb-wf-handle--binding"
+            style={{ top: "25%" }}
+            isConnectable={false}
+          />
+        </>
       )}
       {/* Nothing feeds a Starter that reads the walk's input: no channel. */}
       {inRow && !readsInput && (
@@ -308,7 +354,7 @@ export function StateNode({ data, selected }: NodeProps) {
       )}
 
       {/* A terminal state accepts inbound edges only; teamgraph refuses an
-          outbound one, so withholding BOTH source handles makes that rule a
+          outbound one, so withholding EVERY source handle makes that rule a
           property of the UI rather than an error message after the fact. */}
       {/* A Starter has no outbound control handle of its own: its
           transitions leave from its agent node, where its runs end. */}
@@ -326,6 +372,8 @@ export function StateNode({ data, selected }: NodeProps) {
             position={Position.Bottom}
             className="lb-wf-handle lb-wf-handle--loop"
           />
+          <Handle id={HANDLE.sourceTop} type="source" position={Position.Top} className="lb-wf-handle" isConnectable={false} />
+          <Handle id={HANDLE.sourceLeft} type="source" position={Position.Left} className="lb-wf-handle" isConnectable={false} />
         </>
       )}
     </div>

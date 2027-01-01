@@ -210,6 +210,7 @@ export const en = {
       `"${state}" now has its own input, so it no longer receives the previous state's output (a loomcycle limit, gap G17). Add what it needs to its input template.`,
     alreadyEnded: (runId: string) => `${runId} had already ended; nothing was stopped.`,
     transitionsTitle: "Show or hide the transitions between states — the walk's order. Hiding them changes nothing in the definition.",
+    variablesTitle: "Show or hide the team's variables and their lines. Hiding them changes nothing in the definition.",
     jsonBroken: (line: number, column: number, message: string) =>
       `The JSON has an error at line ${line}, column ${column}: ${message}. The canvas shows the last valid version, and Save is off until the JSON is fixed.`,
     noWalk: "No walk is running.",
@@ -256,7 +257,15 @@ export const en = {
     runStartFailed: (error: string) => `Could not start the run: ${error}`,
     aborted: (runId: string) => `Aborted ${runId}.`,
     stopFailed: (error: string) => `Could not stop the walk — it is still running: ${error}`,
-    autoLayout: "Auto-layout",
+    layout: "Layout",
+    layouts: {
+      line: "Line",
+      snake: "Snake",
+      topDown: "Top to bottom",
+      circle: "Circle",
+      triangle: "Triangle",
+      rectangle: "Rectangle",
+    },
     saveTitle:
       "Saves a new version and makes it the team's active one: what a run, a schedule or a publish will use from now on.",
     saving: "Saving…",
@@ -281,6 +290,7 @@ export const en = {
     backTitle: "Discards the run trace and reloads the active version.",
     back: "Back to Edit",
     transitions: "Transitions",
+    variables: "Variables",
     view: "View",
     views: { canvas: "Canvas", json: "JSON", split: "Split" },
     problems: (n: number) => `${n} ${n === 1 ? "problem" : "problems"}`,

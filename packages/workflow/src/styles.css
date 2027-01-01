@@ -84,7 +84,8 @@
   font: inherit;
   cursor: pointer;
 }
-.loomboard-workflow .lb-wf-btn:disabled {
+.loomboard-workflow .lb-wf-btn:disabled,
+.loomboard-workflow .lb-wf-btn[aria-disabled="true"] {
   opacity: 0.5;
   cursor: not-allowed;
 }
@@ -369,6 +370,19 @@
 .loomboard-workflow .react-flow__handle-bottom[data-handleid="s-bottom"] {
   left: 65%;
 }
+/* The anchors of the other sides, across from the handle each pairs with, so
+ * two neighbours that lead to each other get two lines and not one. s-left is
+ * left exactly on t-left: a drop takes the nearest handle, and between equals
+ * the one that can accept it. */
+.loomboard-workflow .react-flow__handle-top[data-handleid="t-top"] {
+  left: 65%;
+}
+.loomboard-workflow .react-flow__handle-top[data-handleid="s-top"] {
+  left: 35%;
+}
+.loomboard-workflow .react-flow__handle-right[data-handleid="t-right"] {
+  top: 75%;
+}
 
 /* ---- findings ---- */
 .loomboard-workflow .lb-wf-finding {
@@ -552,8 +566,16 @@
 .loomboard-workflow {
   --lb-wf-variable: #b45309;
 }
+/* Lighter on dark, where the light theme's brown is hard to see. */
+.loomboard-workflow[data-theme="dark"],
+[data-theme="dark"] .loomboard-workflow:not([data-theme="light"]) {
+  --lb-wf-variable: #f59e0b;
+}
 .loomboard-workflow .lb-wf-node--variable {
   min-width: 150px;
+  /* With its padding, inside one cell of the block (lib/variableBlock.ts): a
+   * long name is cut, and whole in its tooltip. */
+  max-width: 180px;
   border-radius: 14px;
   border-color: var(--lb-wf-variable);
 }
@@ -570,14 +592,37 @@
 .loomboard-workflow .lb-wf-edge--variable .react-flow__edge-path {
   stroke: var(--lb-wf-variable);
   stroke-dasharray: 4 3;
-  stroke-width: 1.5;
+  stroke-width: 2;
 }
 /* Derived from the definition, so not draggable or deletable. */
 .loomboard-workflow .lb-wf-edge--variable {
   pointer-events: none;
 }
+/* The frame behind them. Faint: it groups, and must not read as a node. */
+.loomboard-workflow .lb-wf-variable-frame {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  border: 1px solid color-mix(in srgb, var(--lb-wf-variable) 30%, transparent);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--lb-wf-variable) 5%, transparent);
+}
+.loomboard-workflow .lb-wf-variable-frame__caption {
+  display: block;
+  padding: 9px 20px 0;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--lb-wf-muted);
+}
+.loomboard-workflow .react-flow__minimap-node.is-variable {
+  fill: var(--lb-wf-variable);
+}
 .loomboard-workflow .react-flow__minimap-node.is-binding {
   fill: var(--lb-wf-muted);
+}
+/* Filled, it would cover the variables it stands behind. */
+.loomboard-workflow .react-flow__minimap-node.is-frame {
+  fill: none;
 }
 
 .loomboard-workflow .lb-wf-node__channel {

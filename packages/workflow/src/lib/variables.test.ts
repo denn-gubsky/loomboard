@@ -1,7 +1,19 @@
 import { describe, expect, it } from "vitest";
 import { forkOverlay } from "./fork";
 import { fromDefinition, toDefinition } from "./model";
-import { declareVariable, nextVariableName, setVariableDefault, undeclareVariable, variableFindings, variableNodes } from "./variables";
+import {
+  declareVariable,
+  moveVariable,
+  moveVariables,
+  nextVariableName,
+  setVariableDefault,
+  undeclareVariable,
+  VARIABLE_FRAME_PADDING,
+  variableFindings,
+  variableFrame,
+  variableNodes,
+} from "./variables";
+import { blockTopBelow, VARIABLE_CELL, variableGrid } from "./variableBlock";
 
 
 // The screenshot team: draft → edit → published, with a revise loop.
@@ -86,6 +98,109 @@ describe("variableNodes", () => {
   it("keeps a position the operator dragged it to", () => {
     const m = { ...blog({ input_template: "${var.tone}" }), derivedPositions: { "var:tone": { x: 7, y: 9 } } };
     expect(variableNodes(m)[0]).toMatchObject({ position: { x: 7, y: 9 }, placed: true });
+  });
+
+  it("stands the unplaced ones together in one grid under the states, in declaration order", () => {
+    // Regression: each went under its own readers and was pushed right off the
+    // last, so a team with many variables got a second row as wide as itself.
+    const m = many(7);
+    const views = variableNodes(m);
+    expect(views.map((v) => v.name)).toEqual(["v1", "v2", "v3", "v4", "v5", "v6", "v7"]);
+    expect(views.map((v) => v.position)).toEqual(variableGrid(7, blockTopBelow(m.nodes.map((n) => n.position))));
+    expect(new Set(views.map((v) => v.position.x)).size).toBe(3);
+    expect(views.every((v) => !v.placed)).toBe(true);
+  });
+
+  it("gives a placed variable no cell: the others close up", () => {
+    const m = { ...many(3), derivedPositions: { "var:v2": { x: -500, y: -40 } } };
+    const grid = variableGrid(2, blockTopBelow(m.nodes.map((n) => n.position)));
+    expect(variableNodes(m).map((v) => [v.position, v.placed])).toEqual([
+      [grid[0], false],
+      [{ x: -500, y: -40 }, true],
+      [grid[1], false],
+    ]);
+  });
+});
+
+/** The screenshot team with `count` declared variables, v1, v2, … */
+const many = (count: number) => {
+  let m = blog();
+  for (let i = 1; i <= count; i++) m = declareVariable(m, `v${i}`);
+  return m;
+};
+
+describe("variableFrame", () => {
+  const at = { "var:v1": { x: 100, y: 200 }, "var:v2": { x: 400, y: 260 } };
+  const views = variableNodes({ ...many(2), derivedPositions: at });
+  const { side, top } = VARIABLE_FRAME_PADDING;
+
+  it("is the variables' bounding box, by their measured sizes, and its padding", () => {
+    const sizes = { "var:v1": { width: 150, height: 180 }, "var:v2": { width: 160, height: 70 } };
+    expect(variableFrame(views, sizes)).toEqual({
+      position: { x: 100 - side, y: 200 - top },
+      width: 460 + 2 * side,
+      height: 180 + top + side,
+    });
+  });
+
+  it("counts a variable not measured yet as one cell", () => {
+    expect(variableFrame(views)).toEqual({
+      position: { x: 100 - side, y: 200 - top },
+      width: 300 + VARIABLE_CELL.x + 2 * side,
+      height: 60 + VARIABLE_CELL.y + top + side,
+    });
+  });
+
+  it("is absent when the team has no variables", () => {
+    expect(variableFrame(variableNodes(blog()))).toBeUndefined();
+  });
+});
+
+describe("moveVariables", () => {
+  it("moves every variable by the frame's step, placed or not, and lands the frame where it was dropped", () => {
+    const m = { ...many(3), derivedPositions: { "var:v2": { x: -500, y: 90 } } };
+    const before = variableNodes(m);
+    const from = variableFrame(before)!.position;
+    const next = moveVariables(m, { x: from.x + 30, y: from.y - 12 });
+    const after = variableNodes(next);
+    expect(after.map((v) => v.position)).toEqual(before.map((v) => ({ x: v.position.x + 30, y: v.position.y - 12 })));
+    expect(after.every((v) => v.placed)).toBe(true);
+    expect(variableFrame(after)!.position).toEqual({ x: from.x + 30, y: from.y - 12 });
+    expect(next.nodes).toBe(m.nodes);
+  });
+
+  it("is saved as the variables' own whole-number positions, with nothing for the frame", () => {
+    const m = many(2);
+    const from = variableFrame(variableNodes(m))!.position;
+    const next = { ...moveVariables(m, { x: from.x + 0.4, y: from.y + 10.6 }), layoutDirty: true };
+    const saved = (toDefinition(next).layout as { nodes: Record<string, { x: number; y: number }> }).nodes;
+    expect(Object.keys(saved).sort()).toEqual(["draft", "edit", "published", "var:v1", "var:v2"]);
+    for (const p of Object.values(saved)) expect(Number.isInteger(p.x) && Number.isInteger(p.y)).toBe(true);
+  });
+
+  it("leaves a team with no variables alone", () => {
+    const m = blog();
+    expect(moveVariables(m, { x: 5, y: 5 })).toBe(m);
+  });
+});
+
+describe("moveVariable", () => {
+  it("moves the one and leaves every other where it stood, placed or not", () => {
+    const m = many(5);
+    const before = variableNodes(m);
+    const after = variableNodes(moveVariable(m, "var:v1", { x: -900, y: 40 }));
+    expect(after.map((v) => v.position)).toEqual(before.map((v) => (v.id === "var:v1" ? { x: -900, y: 40 } : v.position)));
+    expect(after.every((v) => v.placed)).toBe(true);
+  });
+});
+
+describe("a variable added after the others were placed", () => {
+  it("stands under them, not on one", () => {
+    const m = many(3);
+    const first = variableNodes(m)[0];
+    const added = variableNodes(declareVariable(moveVariable(m, first.id, first.position), "late"));
+    const late = added.find((v) => v.name === "late")!;
+    expect(late.position.y).toBe(Math.max(...added.filter((v) => v !== late).map((v) => v.position.y)) + 100);
   });
 });
 

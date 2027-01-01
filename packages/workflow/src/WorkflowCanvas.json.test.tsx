@@ -120,7 +120,8 @@ describe("WorkflowCanvas — the JSON view (RFC DX)", () => {
     type(v, JSON.stringify(t, null, 2));
     await screen.findByTestId("node-ship");
     // A canvas edit after it.
-    fireEvent.click(screen.getByRole("button", { name: "Auto-layout" }));
+    fireEvent.click(screen.getByText("Layout"));
+    fireEvent.click(screen.getByRole("button", { name: "Line" }));
     await waitFor(() => expect((screen.getByRole("button", { name: "Save new version" }) as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(screen.getByRole("button", { name: "Save new version" }));
     await waitFor(() => expect(forkTeam).toHaveBeenCalled());

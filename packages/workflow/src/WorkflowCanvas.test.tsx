@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { agentDefRegistry } from "@loomcycle/def-fields";
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, createEvent, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WorkflowCanvas } from "./WorkflowCanvas";
 import type { RunChatTarget, RunLine, TeamDefDetail, WorkflowDataLayer } from "./types";
@@ -54,6 +54,23 @@ async function clickRun() {
   const run = (await screen.findByRole("button", { name: "Run" })) as HTMLButtonElement;
   await waitFor(() => expect(run.disabled).toBe(false));
   fireEvent.click(run);
+}
+
+/** Drags a node of the graph some way down and to the right. */
+async function drag(node: Element) {
+  // d3-drag follows the pointer on the event's `view`, which jsdom refuses to
+  // take from vitest's window in the constructor: set on the event instead.
+  const send = (type: "mouseDown" | "mouseMove" | "mouseUp", target: Element | Window, x: number, y: number) => {
+    const e = createEvent[type](target, { button: 0, clientX: x, clientY: y });
+    Object.defineProperty(e, "view", { value: window });
+    fireEvent(target, e);
+  };
+  send("mouseDown", node, 10, 10);
+  send("mouseMove", window, 40, 30);
+  send("mouseMove", window, 70, 50);
+  send("mouseUp", window, 70, 50);
+  // xyflow swallows the click that ends a drag, until the next tick.
+  await act(() => new Promise<void>((r) => setTimeout(r, 0)));
 }
 
 // Without `globals: true`, @testing-library/react registers no automatic
@@ -1179,6 +1196,80 @@ describe("WorkflowCanvas — variable nodes (RFC CZ Data nodes)", () => {
     fireEvent.change(screen.getByLabelText("Default value"), { target: { value: "warm" } });
     fireEvent.blur(screen.getByLabelText("Default value"));
     await waitFor(() => expect(screen.getByTestId("variable-tone").textContent).toContain("default: warm"));
+  });
+
+  it("frames the variables, and draws no frame for a team that has none", async () => {
+    const { unmount } = render(<WorkflowCanvas dataLayer={layer(blog({ input_template: "${var.tone}" }))} teamName="blog" />);
+    expect((await screen.findByTestId("variable-frame")).textContent).toBe("Variables");
+    unmount();
+    render(<WorkflowCanvas dataLayer={layer(blog())} teamName="blog" />);
+    await screen.findByTestId("node-draft");
+    expect(screen.queryByTestId("variable-frame")).toBeNull();
+  });
+
+  it("lets the frame be dragged only where the graph can be edited", async () => {
+    const team = blog({ input_template: "${var.tone}" });
+    const wrapper = async () => (await screen.findByTestId("variable-frame")).closest(".react-flow__node")!;
+    const { unmount } = render(<WorkflowCanvas dataLayer={layer(team)} teamName="blog" />);
+    const frame = await wrapper();
+    await waitFor(() => expect(frame.classList.contains("draggable")).toBe(true));
+    expect(frame.classList.contains("selectable")).toBe(false);
+    unmount();
+    render(<WorkflowCanvas dataLayer={layer(team)} teamName="blog" mode="readonly" />);
+    expect((await wrapper()).classList.contains("draggable")).toBe(false);
+  });
+
+  it("saves a drag of the frame as its variables' positions", async () => {
+    const forkTeam = vi.fn(async () => ({ def_id: "d2", name: "blog", version: 2 }));
+    const team = { ...blog({ input_template: "${var.tone} ${var.audience}" }), vars: { tone: "warm", audience: "all" } };
+    render(<WorkflowCanvas dataLayer={layer(team, { forkTeam })} teamName="blog" />);
+    const frame = (await screen.findByTestId("variable-frame")).closest(".react-flow__node")!;
+    await waitFor(() => expect(frame.classList.contains("draggable")).toBe(true));
+    await drag(frame);
+    fireEvent.click(screen.getByRole("button", { name: /Save new version/ }));
+    await waitFor(() => expect(forkTeam).toHaveBeenCalled());
+    const saved = JSON.stringify(forkTeam.mock.calls[0]);
+    expect(saved).toContain('"var:tone"');
+    expect(saved).toContain('"var:audience"');
+    expect(saved).not.toContain("frame:variables");
+  });
+
+  it("keeps the other variables where they are when one is dragged", async () => {
+    const forkTeam = vi.fn(async (_n: string, _d: unknown) => ({ def_id: "d2", name: "blog", version: 2 }));
+    const team = { ...blog(), vars: { a: "", b: "", c: "" } };
+    render(<WorkflowCanvas dataLayer={layer(team, { forkTeam })} teamName="blog" />);
+    const at = (name: string) =>
+      (screen.getByTestId(`variable-${name}`).closest(".react-flow__node") as HTMLElement).style.transform;
+    const wrapper = (await screen.findByTestId("variable-a")).closest(".react-flow__node")!;
+    await waitFor(() => expect(wrapper.classList.contains("draggable")).toBe(true));
+    const before = { a: at("a"), b: at("b"), c: at("c") };
+    await drag(wrapper);
+    expect(at("a")).not.toBe(before.a);
+    expect([at("b"), at("c")]).toEqual([before.b, before.c]);
+    fireEvent.click(screen.getByRole("button", { name: /Save new version/ }));
+    await waitFor(() => expect(forkTeam).toHaveBeenCalled());
+    const saved = (forkTeam.mock.calls[0][1] as { layout: { nodes: object } }).layout.nodes;
+    expect(Object.keys(saved)).toEqual(expect.arrayContaining(["var:a", "var:b", "var:c"]));
+  });
+
+  it("switches variables off with their frame, lets go of a selected one, and brings them back to place a new one", async () => {
+    render(<WorkflowCanvas dataLayer={layer(blog({ input_template: "Tone: ${var.tone}" }))} teamName="blog" />);
+    const toggle = await screen.findByRole("button", { name: "Variables" });
+    expect(toggle.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(await screen.findByTestId("variable-tone"));
+    expect(await screen.findByRole("button", { name: "Declare" })).toBeTruthy();
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute("aria-pressed")).toBe("false");
+    expect(screen.queryByTestId("variable-tone")).toBeNull();
+    expect(screen.queryByTestId("variable-frame")).toBeNull();
+    // The Inspector is back on the team, not on something off screen.
+    expect(screen.queryByRole("button", { name: "Declare" })).toBeNull();
+    expect(screen.getByTestId("node-edit")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Variable" }));
+    expect(await screen.findByTestId("variable-var1")).toBeTruthy();
+    // The one hidden meanwhile is still there: hiding never touched the model.
+    expect(screen.getByTestId("variable-tone")).toBeTruthy();
+    expect(toggle.getAttribute("aria-pressed")).toBe("true");
   });
 });
 

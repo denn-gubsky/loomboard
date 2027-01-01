@@ -20,8 +20,10 @@
 //
 // Pure: no React, no network.
 
-import type { CanvasModel, CanvasNode, XY } from "./model";
+import type { CanvasModel, CanvasNode, JsonObject, XY } from "./model";
 import type { Finding } from "./validate";
+import { agentNodes } from "./agentNodes";
+import { crosses, loopBoxes, straightRuns, type Box } from "./routes";
 import { BINDING_LAYOUT_PREFIX, handlerOf } from "./model";
 
 /** varinject.go varTokenPattern — a complete ${…} token, allowed INSIDE a ref. */
@@ -155,7 +157,87 @@ export function bindingNodeId(b: Binding): string {
 /** How far below the states they feed unplaced bindings sit — channels go
  *  above (C9's top handles); bindings go below, into their own handle. */
 export const BINDING_DROP = 170;
+/** A binding node at its widest and its usual height (styles.css). */
 export const BINDING_CLEARANCE = { x: 250, y: 100 };
+/** How far a binding steps aside looking for a free place, in steps. */
+const MAX_STEPS = 200;
+/** A state node as the placement reckons it, and the gap a binding beside one
+ *  keeps, when no return runs there. */
+const STATE_BOX = { x: 220, y: 110 };
+const BINDING_GAP = 80;
+/** Between a binding and a transition that passes it. */
+const LINE_MARGIN = 12;
+
+/** Where the transitions run: what a binding must not stand on. */
+interface Lines {
+  straight: readonly (readonly [XY, XY])[];
+  loops: readonly Box[];
+}
+
+/** The default place of a binding read by states at `readers`: the first of
+ *  below, right, left and above them that covers no node in `solid`, no
+ *  binding already in `taken` and none of `lines`. Below and right are as far
+ *  out as the loops there need. Below is where a row has room; a column or a
+ *  ring has its next state there. Below, several step to the right of each
+ *  other. With no free side, that same step goes on past the states. */
+function bindingPlace(readers: readonly XY[], solid: readonly XY[], taken: readonly XY[], lines: Lines): XY {
+  const onNode = (p: XY) =>
+    solid.some(
+      (s) => p.x < s.x + STATE_BOX.x && s.x < p.x + BINDING_CLEARANCE.x && p.y < s.y + STATE_BOX.y && s.y < p.y + BINDING_CLEARANCE.y,
+    );
+  const onBinding = (p: XY) =>
+    taken.some((t) => Math.abs(t.x - p.x) < BINDING_CLEARANCE.x && Math.abs(t.y - p.y) < BINDING_CLEARANCE.y);
+  const boxOf = (p: XY): Box => ({
+    left: p.x - LINE_MARGIN,
+    top: p.y - LINE_MARGIN,
+    right: p.x + BINDING_CLEARANCE.x + LINE_MARGIN,
+    bottom: p.y + BINDING_CLEARANCE.y + LINE_MARGIN,
+  });
+  const loopAt = (p: XY) => {
+    const b = boxOf(p);
+    return lines.loops.find((l) => l.left < b.right && l.right > b.left && l.top < b.bottom && l.bottom > b.top);
+  };
+  const onLine = (p: XY) => !!loopAt(p) || lines.straight.some(([a, b]) => crosses(a, b, boxOf(p)));
+  /** Out past the loops in the way, one after another. */
+  const past = (from: XY, out: (loop: Box) => Partial<XY>) => {
+    let p = from;
+    // Bounded, as `stepped` is: once past each loop is enough.
+    for (let l, n = 0; n <= lines.loops.length && (l = loopAt(p)); n++) p = { ...p, ...out(l) };
+    return p;
+  };
+  const stepped = (from: XY, blocked: (p: XY) => boolean) => {
+    let p = from;
+    // Bounded: positions come from a saved definition, and one too large for a
+    // step to change it would never come clear. Past the limit the place is
+    // taken as it is; a binding on top of something is better than a canvas
+    // that hangs for everyone who opens the team.
+    for (let n = 0; n < MAX_STEPS && blocked(p); n++) p = { x: p.x + BINDING_CLEARANCE.x, y: p.y };
+    return p;
+  };
+
+  const xs = readers.map((p) => p.x);
+  const ys = readers.map((p) => p.y);
+  const mean = (of: readonly number[]) => Math.round(of.reduce((a, b) => a + b, 0) / Math.max(1, of.length));
+  const x = mean(xs);
+  const under = { x, y: readers.length ? Math.round(Math.max(...ys)) + BINDING_DROP : BINDING_DROP };
+  const below = readers.length ? past(under, (l) => ({ y: Math.ceil(l.bottom) + LINE_MARGIN })) : under;
+  const first = stepped(below, onBinding);
+  if (!onNode(first) && !(readers.length && onLine(first))) return first;
+  const sides = [
+    past({ x: Math.round(Math.max(...xs)) + STATE_BOX.x + BINDING_GAP, y: mean(ys) }, (l) => ({
+      x: Math.ceil(l.right) + LINE_MARGIN,
+    })),
+    { x: Math.round(Math.min(...xs)) - BINDING_CLEARANCE.x - BINDING_GAP, y: mean(ys) },
+    { x, y: Math.round(Math.min(...ys)) - BINDING_DROP },
+  ];
+  // With no readers there are no sides: their places are not numbers.
+  const free = readers.length ? sides.find((p) => !onNode(p) && !onBinding(p) && !onLine(p)) : undefined;
+  return free ?? stepped(below, (p) => onBinding(p) || onNode(p) || (readers.length > 0 && onLine(p)));
+}
+
+function isObj(v: unknown): v is JsonObject {
+  return typeof v === "object" && v !== null && !Array.isArray(v);
+}
 
 function isXY(v: unknown): v is XY {
   if (typeof v !== "object" || v === null) return false;
@@ -174,6 +256,24 @@ function storedPosition(model: CanvasModel, id: string): XY | undefined {
   if (typeof nodes !== "object" || nodes === null) return undefined;
   const p = (nodes as Record<string, unknown>)[id];
   return isXY(p) ? { x: p.x, y: p.y } : undefined;
+}
+
+/** Forget where the bindings that states read were put, so each is placed by
+ *  rule again, beside its readers (bindingNodes). The definition's own layout
+ *  is filtered too: it is what a save keeps derived places from. One nothing
+ *  reads keeps its place, because that place is all there is of it. */
+export function releaseBindings(model: CanvasModel): CanvasModel {
+  const states = new Set(model.nodes.map((n) => n.id));
+  const read = new Set(bindingUses(model).map(bindingNodeId).filter((id) => !states.has(id)));
+  const without = <T>(places: Record<string, T>): Record<string, T> =>
+    Object.fromEntries(Object.entries(places).filter(([id]) => !read.has(id)));
+  const layout = model.source.layout;
+  const saved = isObj(layout) ? layout.nodes : undefined;
+  return {
+    ...model,
+    ...(isObj(layout) && isObj(saved) ? { source: { ...model.source, layout: { ...layout, nodes: without(saved) } } } : {}),
+    ...(model.derivedPositions ? { derivedPositions: without(model.derivedPositions) } : {}),
+  };
 }
 
 /** Every binding the model's prompts name, with who reads it. */
@@ -223,21 +323,15 @@ export function bindingNodes(model: CanvasModel): BindingNodeView[] {
   }
 
   const pos = new Map(model.nodes.map((n) => [n.id, n.position]));
+  // A Starter's agent is half of its state's face.
+  const solid = [...pos.values(), ...agentNodes(model).map((a) => a.position)];
   const taken: XY[] = [];
-  const overlaps = (p: XY) =>
-    taken.some((t) => Math.abs(t.x - p.x) < BINDING_CLEARANCE.x && Math.abs(t.y - p.y) < BINDING_CLEARANCE.y);
+  const lines = byId.size ? { straight: straightRuns(model), loops: loopBoxes(model) } : { straight: [], loops: [] };
   const out: BindingNodeView[] = [];
   for (const id of [...byId.keys()].sort()) {
     const { b, readers } = byId.get(id)!;
     const stored = storedPosition(model, id);
-    let position = stored;
-    if (!position) {
-      const pts = readers.map((r) => pos.get(r.state)).filter(isXY);
-      const x = pts.reduce((a, p) => a + p.x, 0) / Math.max(1, pts.length);
-      const y = pts.length ? Math.max(...pts.map((p) => p.y)) + BINDING_DROP : BINDING_DROP;
-      position = { x: Math.round(x), y: Math.round(Number.isFinite(y) ? y : BINDING_DROP) };
-      while (overlaps(position)) position = { x: position.x + BINDING_CLEARANCE.x, y: position.y };
-    }
+    const position = stored ?? bindingPlace(readers.map((r) => pos.get(r.state)).filter(isXY), solid, taken, lines);
     taken.push(position);
     out.push({
       ...b,

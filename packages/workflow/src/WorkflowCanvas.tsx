@@ -42,6 +42,7 @@ import {
   ShieldCheck,
   Spline,
   Square,
+  Variable,
 } from "lucide-react";
 import { useWalkPause } from "./useWalkPause";
 import { PauseBar } from "./PauseBar";
@@ -60,6 +61,7 @@ import { RunChatColumn } from "./RunChatColumn";
 import { InputFieldsPanel } from "./inspector/InputFieldsPanel";
 import { ResultPanel } from "./inspector/ResultPanel";
 import { autoLayout, needsAutoLayout, withLayout } from "./lib/layout";
+import { rearrange, type ArrangeOptions, type LayoutPattern } from "./lib/layouts";
 import { viewDefinition } from "./lib/jsonDraft";
 import { exportFileName } from "./lib/newTeam";
 import { formatDefinition } from "./lib/teamJson";
@@ -67,14 +69,18 @@ import { ImportDialog, SaveAsDialog } from "./TeamFileDialogs";
 import {
   edgeId,
   mergeMeasured,
+  minimapClass,
   toAgentFlowNodes,
   toBindingEdges,
   toBindingFlowNodes,
+  VARIABLE_FRAME_ID,
   toVariableEdges,
   toVariableFlowNodes,
+  toVariableFrameNode,
   toChannelFlowNodes,
   toDataEdges,
   markTaken,
+  clearLabels,
   toFlowEdges,
   toLimitEdges,
   markTakes,
@@ -101,14 +107,20 @@ import { outputChannels, walkResult, type ResultItem } from "./lib/output";
 import { OutputPanel } from "./OutputPanel";
 import { RunsPanel } from "./inspector/RunsPanel";
 import { BindingNode } from "./nodes/BindingNode";
+import { VariableFrameNode } from "./nodes/VariableFrameNode";
 import { VariableNode } from "./nodes/VariableNode";
+import { ClearLabelEdge } from "./edges/ClearLabelEdge";
+import { SideLoopEdge } from "./edges/SideLoopEdge";
 import { applyDataWire, bindingRefError, dataConnection, losesHandoff, placeBinding, planDataWire, removeBinding } from "./lib/dataWiring";
 import {
   declareVariable,
+  moveVariable,
+  moveVariables,
   nextVariableName,
   setVariableDefault,
   undeclareVariable,
   variableNodeId,
+  variableFrame,
   variableNodes,
 } from "./lib/variables";
 import { channelNodes, type ChannelNodeView } from "./lib/channelNodes";
@@ -147,7 +159,17 @@ const MINIMAP_SIZE = { width: 168, height: 116 };
 /** The side column, in px: its limits, and its own width for each content. */
 const SIDE_LIMITS = { min: 240, max: 760, side: 320, chat: 440 };
 const TRACE_LIMITS = { min: 72, max: 560 };
-const NODE_TYPES = { state: StateNode, channel: ChannelNode, binding: BindingNode, agent: AgentNode, variable: VariableNode };
+/** The Layout menu, in its order; `name` is the entry in the i18n pack. */
+const ARRANGEMENTS = [
+  { name: "line", pattern: "line" },
+  { name: "snake", pattern: "snake" },
+  { name: "topDown", pattern: "topDown" },
+  { name: "circle", pattern: "circle" },
+  { name: "triangle", pattern: "polygon", options: { sides: 3 } },
+  { name: "rectangle", pattern: "polygon", options: { sides: 4 } },
+] as const satisfies readonly { name: string; pattern: LayoutPattern; options?: ArrangeOptions }[];
+const NODE_TYPES = { state: StateNode, channel: ChannelNode, binding: BindingNode, agent: AgentNode, variable: VariableNode, variableFrame: VariableFrameNode };
+const EDGE_TYPES = { sideLoop: SideLoopEdge, clearLabel: ClearLabelEdge };
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -495,6 +517,10 @@ function WorkflowCanvasInner({
   // The Documents and Memory the prompts pull in, as nodes feeding them (P3).
   const bindingViews = useMemo(() => (model ? bindingNodes(model) : []), [model]);
   const variableViews = useMemo(() => (model ? variableNodes(model) : []), [model]);
+  // Variables can be switched off, as transitions can: what is hidden stays in
+  // the definition. The views above are kept whole, because wiring, naming a
+  // new variable and the Inspector need them whether or not they are drawn.
+  const [showVariables, setShowVariables] = useState(true);
   // Each Starter's agent, as the node between it and its sink (C2 amended).
   const agentViews = useMemo(() => (model ? agentNodes(model) : []), [model]);
   // For onNodesChange, which must not re-create on every model change: an
@@ -635,6 +661,10 @@ function WorkflowCanvasInner({
     setStartError(undefined);
     setStartOpen(true);
   }, []);
+  const variablesFrame = useMemo(
+    () => (showVariables ? variableFrame(variableViews, measured) : undefined),
+    [showVariables, variableViews, measured],
+  );
   const flowNodes = useMemo(
     () =>
       model
@@ -707,10 +737,11 @@ function WorkflowCanvasInner({
             }),
             ...toChannelFlowNodes(channelViews, selectedId, measured),
             ...toBindingFlowNodes(bindingViews, selectedId, measured),
-            ...toVariableFlowNodes(variableViews, selectedId, measured),
+            ...(variablesFrame ? [toVariableFrameNode(variablesFrame, editable)] : []),
+            ...(showVariables ? toVariableFlowNodes(variableViews, selectedId, measured) : []),
           ]
         : [],
-    [model, findings, selectedId, measured, channelViews, bindingViews, variableViews, agentViews, pulses, progress, runLines, decided, endedAt, result, plan, canRun, openStart, canArm, armed, live, busy, stops.saving, stops.toggle, counts],
+    [model, findings, selectedId, measured, channelViews, bindingViews, variableViews, showVariables, variablesFrame, editable, agentViews, pulses, progress, runLines, decided, endedAt, result, plan, canRun, openStart, canArm, armed, live, busy, stops.saving, stops.toggle, counts],
   );
   // Control edges and the DERIVED data edges, in one array because xyflow takes
   // one. Data edges come second so a control edge wins the z-order where they
@@ -724,16 +755,20 @@ function WorkflowCanvasInner({
       model
         ? visibleEdges(
             [
-              ...markTakes(markTaken(toFlowEdges(model, findings), progress?.taken), counts?.takes),
+              ...clearLabels(
+                markTakes(markTaken(toFlowEdges(model, findings, measured), progress?.taken), counts?.takes),
+                [...model.nodes, ...agentViews, ...channelViews, ...bindingViews, ...(showVariables ? variableViews : [])],
+                measured,
+              ),
               ...toLimitEdges(model),
               ...toDataEdges(channelViews, agentViews),
-              ...toBindingEdges(bindingViews),
-              ...toVariableEdges(variableViews),
+              ...toBindingEdges(bindingViews, model.nodes, measured),
+              ...(showVariables ? toVariableEdges(variableViews, model.nodes, selectedId, measured) : []),
             ],
             showTransitions,
           ).map(withWholeStep)
         : [],
-    [model, findings, channelViews, bindingViews, variableViews, agentViews, showTransitions, progress, counts],
+    [model, findings, measured, channelViews, bindingViews, variableViews, showVariables, selectedId, agentViews, showTransitions, progress, counts],
   );
 
   const selected = useMemo(
@@ -779,8 +814,13 @@ function WorkflowCanvasInner({
             // would mark a definition changed the moment a pointer twitched.
             if (c.dragging === false) dirty = true;
             const pos = c.position;
-            if (states.has(c.id)) {
+            if (c.id === VARIABLE_FRAME_ID) {
+              // The frame has no place of its own: its drag is the variables'.
+              derivedPositions = moveVariables({ ...m, nodes, derivedPositions }, pos).derivedPositions;
+            } else if (states.has(c.id)) {
               nodes = nodes.map((n) => (n.id === c.id ? { ...n, position: pos } : n));
+            } else if (variableNodes(m).some((v) => v.id === c.id)) {
+              derivedPositions = moveVariable({ ...m, nodes, derivedPositions }, c.id, pos).derivedPositions;
             } else {
               // A derived node (channel, agent): its position is presentation
               // too, kept beside the states' in layout.nodes under its key.
@@ -1060,6 +1100,8 @@ function WorkflowCanvasInner({
         // `vars`, with an empty default the Start dialog lets you change.
         const name = nextVariableName(variableViews);
         declareVar(name);
+        // Placed while variables are hidden, it would look as if nothing happened.
+        setShowVariables(true);
         setSelectedId(variableNodeId(name));
         return;
       }
@@ -1105,10 +1147,15 @@ function WorkflowCanvasInner({
     [editable, model, channelViews, agentViews, variableViews, declareVar],
   );
 
-  const relayout = useCallback(() => {
+  const layoutMenu = useRef<HTMLDetailsElement>(null);
+  const applyLayout = (pattern: LayoutPattern, options?: ArrangeOptions) => {
+    if (layoutMenu.current) layoutMenu.current.open = false;
     if (!editable) return;
-    setModel((m) => (m ? withLayout(m, autoLayout(m), true) : m));
-  }, [editable]);
+    setModel((m) => (m ? rearrange(m, pattern, options) : m));
+    // The new shape can lie outside what is on screen. After the frame that
+    // hands the graph its new positions.
+    requestAnimationFrame(() => void fitView());
+  };
 
   // ---- save ----
   const save = useCallback(async () => {
@@ -1375,7 +1422,36 @@ function WorkflowCanvasInner({
             information the operator needs (decision 4). */}
         {!readonly && teamEditable && (
           <>
-            <ToolButton icon={LayoutGrid} label={t.canvas.autoLayout} onClick={relayout} disabled={!model || !editable} />
+            {/* One name for both menus: the browser closes one as the other
+                opens, or their lists would lie over each other. */}
+            <details className="lb-wf-menu" name="lb-wf-menu" ref={layoutMenu}>
+              <summary
+                className="lb-wf-btn lb-wf-btn--icon lb-wf-tip"
+                data-tip={t.canvas.layout}
+                data-tip-side="bottom"
+                // A summary cannot be disabled: it is said, and it does not open.
+                aria-disabled={!model || !editable}
+                onClick={(e) => {
+                  if (!model || !editable) e.preventDefault();
+                }}
+              >
+                <LayoutGrid size={16} aria-hidden="true" />
+                <span className="lb-wf-sr">{t.canvas.layout}</span>
+              </summary>
+              <div className="lb-wf-menu__items">
+                {ARRANGEMENTS.map((a) => (
+                  <button
+                    key={a.name}
+                    type="button"
+                    className="lb-wf-btn"
+                    onClick={() => applyLayout(a.pattern, "options" in a ? a.options : undefined)}
+                    disabled={!model || !editable}
+                  >
+                    {t.canvas.layouts[a.name]}
+                  </button>
+                ))}
+              </div>
+            </details>
             {doc.name ? (
               <button
                 className="lb-wf-btn lb-wf-btn--primary"
@@ -1418,7 +1494,7 @@ function WorkflowCanvasInner({
         )}
 
         {model && (
-          <details className="lb-wf-menu" ref={fileMenu}>
+          <details className="lb-wf-menu" name="lb-wf-menu" ref={fileMenu}>
             <summary className="lb-wf-btn lb-wf-btn--icon lb-wf-tip" data-tip={t.canvas.teamFile} data-tip-side="bottom">
               <FolderOpen size={16} aria-hidden="true" />
               <span className="lb-wf-sr">{t.canvas.teamFile}</span>
@@ -1509,6 +1585,18 @@ function WorkflowCanvasInner({
           hint={t.canvas.transitionsTitle}
           aria-pressed={showTransitions}
           onClick={() => setShowTransitions((on) => !on)}
+        />
+        <ToolButton
+          icon={Variable}
+          label={t.canvas.variables}
+          hint={t.canvas.variablesTitle}
+          aria-pressed={showVariables}
+          onClick={() => {
+            // A hidden variable cannot stay selected: the Inspector would edit
+            // something that is not on screen.
+            if (showVariables && variableViews.some((v) => v.id === selectedId)) setSelectedId(null);
+            setShowVariables(!showVariables);
+          }}
         />
 
         {!readonly && view !== "json" && (
@@ -1635,6 +1723,7 @@ function WorkflowCanvasInner({
             nodes={flowNodes}
             edges={flowEdges}
             nodeTypes={NODE_TYPES}
+            edgeTypes={EDGE_TYPES}
             onNodesChange={onNodesChange}
             onConnect={onConnect}
             isValidConnection={isValidConnection}
@@ -1666,14 +1755,7 @@ function WorkflowCanvasInner({
               // that would drift. Without ANY of this the default fill is a
               // near-white grey on a white mask — the minimap renders as an
               // empty box, which is how it shipped.
-              nodeClassName={(n) => {
-                if (n.type === "channel") return "is-channelref";
-                if (n.type === "binding") return "is-binding";
-                if (n.type === "agent") return "is-agentref";
-                const d = n.data as unknown as { node?: { kind?: string; opaque?: boolean } };
-                if (d?.node?.opaque) return "is-opaque";
-                return `is-${d?.node?.kind || "unset"}`;
-              }}
+              nodeClassName={minimapClass}
             />
             {chatRow?.state && dataLayer.watchRunChat && dataLayer.sendRunMessage && (
               // A card over the canvas's corner, not tied to the node's place:

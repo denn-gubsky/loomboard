@@ -17,17 +17,37 @@
 // channel at all. Conflating them would hide exactly the mistakes a canvas
 // exists to make visible, so both are drawn and never merged.
 
-import type { CanvasEdge, CanvasModel, CanvasNode } from "./model";
+import type { CanvasEdge, CanvasModel, CanvasNode, XY } from "./model";
 import { handlerAgents, handlerChannels, handlerOf, stateKeys } from "./model";
 import type { BreakPhase } from "./breakpoints";
 import type { Finding } from "./validate";
 import type { ChannelNodeView } from "./channelNodes";
 import type { BindingNodeView } from "./bindings";
 import { agentNodeId, dispatchesAgent, type AgentNodeView } from "./agentNodes";
+import {
+  centreOf,
+  COLUMN_LOOP,
+  edgeSides,
+  LABEL_GAP,
+  LABEL_HEIGHT,
+  LABEL_LINE,
+  labelWidth,
+  routeText,
+  ROW_LOOP,
+  takesMark,
+  transitionRoutes,
+  USUAL_SIZE,
+  type Box,
+  type Measured,
+  type Route,
+  type Side,
+} from "./routes";
 import type { ResultItem } from "./output";
 import type { RunLine } from "../types";
-import { fromState, type VariableNodeView } from "./variables";
+import { fromState, type VariableFrame, type VariableNodeView } from "./variables";
 import { en, type WorkflowMessages } from "../i18n/en";
+
+export { ROUTE_CHARS, routeText, type Measured } from "./routes";
 
 /** Which relation an edge represents. `control` is a transition the operator
  *  drew; `data` is derived from channel wiring and is never draggable. */
@@ -99,6 +119,11 @@ export interface FlowEdgeData {
   on: string;
   /** data edges only: the channel that produced this edge. */
   channel?: string;
+  /** `sideLoop` edges only: which line of the labels at its source this one's
+   *  is, see sideLoopLabel. */
+  labelRow?: number;
+  /** `clearLabel` edges only: how far along the curve the label stands, 0…1. */
+  labelAt?: number;
   findings: Finding[];
   [k: string]: unknown;
 }
@@ -133,11 +158,12 @@ export interface FlowEdge {
   ariaLabel?: string;
   data: FlowEdgeData;
   className: string;
-  /** `smoothstep` for a backward edge so it arcs cleanly below the row;
-   *  the default bezier for a forward one. */
-  type?: "smoothstep";
-  /** How far below its handles a smoothstep edge turns (xyflow's default is
-   *  20). A limit's route turns lower, clear of the transitions under the row. */
+  /** `smoothstep` for an edge that loops under the row, so it arcs cleanly;
+   *  the default bezier for one between facing sides, and for a variable's. */
+  type?: "smoothstep" | "sideLoop" | "clearLabel";
+  /** How far from its handles a smoothstep edge turns (xyflow's default is
+   *  20). A limit's route turns lower, clear of the transitions under the row;
+   *  loops that would share a line turn at different distances. */
   pathOptions?: { offset: number };
   markerEnd: { type: "arrowclosed"; width: number; height: number; color: string };
   animated?: boolean;
@@ -156,6 +182,11 @@ export interface FlowEdge {
 // between the same pair so only one label is legible. Routing backward edges
 // through the BOTTOM handles separates them from the forward edge entirely.
 //
+// Other arrangements (lib/layouts.ts) put the next state on any side, so there
+// is a handle each way on all four. The ones a row never needed — in on the
+// top and right, out on the top and left — only anchor an edge the layout put
+// there: nobody drags from or to them, and they are not drawn.
+//
 // DATA handles are named by role, not side, because the side depends on the
 // kind (C9 amended). A Starter sits IN the data row — channel → Starter →
 // agent → channel — so it reads on its LEFT and dispatches to its agent on
@@ -169,6 +200,10 @@ export const HANDLE = {
   sourceRight: "s-right",
   sourceBottom: "s-bottom",
   targetBottom: "t-bottom",
+  targetTop: "t-top",
+  targetRight: "t-right",
+  sourceTop: "s-top",
+  sourceLeft: "s-left",
   /** Where a Starter reads its channel (its left side). */
   dataIn: "d-in",
   /** Where a Starter dispatches its agent (its right side), or a publish node
@@ -177,11 +212,33 @@ export const HANDLE = {
   /** Where a variable is read FROM this state (its capture, form or set):
    *  the bottom, at the far end from the binding handle. */
   sourceVar: "s-var",
+  /** The same, for a variable that stands above the state. */
+  sourceVarTop: "s-var-top",
+  /** The same, for a block of variables to the right of the team. */
+  sourceVarRight: "s-var-right",
   /** Where a binding (a Document / Memory its prompt names) feeds in: the
    *  bottom, offset from the loop handle so a binding edge cannot stack on a
    *  pushback loop. Only on kinds that carry a prompt. */
   targetBind: "t-bind",
+  /** Where a variable above the state feeds in. An anchor: a data node is
+   *  dropped on `targetBind`. */
+  targetBindTop: "t-bind-top",
+  /** The same, for a block of variables to the right of the team. */
+  targetBindRight: "t-bind-right",
 } as const;
+
+const SOURCE_SIDE: Record<Side, string> = {
+  top: HANDLE.sourceTop,
+  right: HANDLE.sourceRight,
+  bottom: HANDLE.sourceBottom,
+  left: HANDLE.sourceLeft,
+};
+const TARGET_SIDE: Record<Side, string> = {
+  top: HANDLE.targetTop,
+  right: HANDLE.targetRight,
+  bottom: HANDLE.targetBottom,
+  left: HANDLE.targetLeft,
+};
 
 /** `MarkerType.ArrowClosed`'s wire value. Inlined rather than imported so this
  *  module stays free of runtime dependencies and unit-testable in node. */
@@ -324,8 +381,6 @@ export function toFlowNodes(
   });
 }
 
-export type Measured = Record<string, { width: number; height: number }>;
-
 /** Merge freshly measured dimensions, returning the SAME object when nothing
  *  changed.
  *
@@ -377,12 +432,6 @@ export function transitionLabel(e: CanvasEdge): string {
   return (e.on === "success" ? step : `${step} · ${e.on}`) + takesMark(e, " ");
 }
 
-/** `×3` on a transition one walk may take three times (`max_takes`). */
-function takesMark(e: CanvasEdge, gap: string): string {
-  const n = e.raw.max_takes;
-  return typeof n === "number" && n > 0 ? `${gap}×${n}` : "";
-}
-
 /** The same edges with what a walk has used of each limit: `1/3` where the
  *  definition's mark says `×3`. The number is the walk's own, which a start
  *  may have changed. */
@@ -407,19 +456,6 @@ export function markTakes(
 export function drawnLabel(e: CanvasEdge, plainHop: boolean): string {
   if (!plainHop) return transitionLabel(e);
   return e.on === "success" ? takesMark(e, "") : routeText(e.on) + takesMark(e, " ");
-}
-
-/** How many characters of a route fit between two neighbouring nodes. */
-export const ROUTE_CHARS = 20;
-
-/** A route as it is written in that gap: its condition or reason without the
- *  kind in front (`conditional:` and `pushback:` are already the edge's colour
- *  and dash), cut to what fits. The whole route stays in the edge's
- *  aria-label and in the Inspector. */
-export function routeText(on: string): string {
-  const own = on.slice(on.indexOf(":") + 1).trim();
-  const chars = Array.from(own || on);
-  return chars.length > ROUTE_CHARS ? `${chars.slice(0, ROUTE_CHARS - 1).join("")}…` : chars.join("");
 }
 
 /** The edges to draw: everything, or — with transitions switched off — only
@@ -476,10 +512,48 @@ export function toLimitEdges(model: CanvasModel): FlowEdge[] {
   return out;
 }
 
-export function toFlowEdges(model: CanvasModel, findings: Finding[]): FlowEdge[] {
+/** Where the label of a loop beside a column starts: outside the loop, level
+ *  with where it leaves its source. Loops from one source share that height, so
+ *  each further `row` is a line away from the side the loops run to. */
+export function sideLoopLabel(p: {
+  sourceX: number;
+  sourceY: number;
+  targetX: number;
+  targetY: number;
+  offset?: number;
+  row?: number;
+}): XY {
+  const away = p.targetY < p.sourceY ? 1 : -1;
+  return {
+    x: Math.max(p.sourceX, p.targetX) + (p.offset ?? COLUMN_LOOP.turn) + LABEL_GAP,
+    y: p.sourceY + away * (p.row ?? 0) * LABEL_LINE,
+  };
+}
+
+/** How many loops beside the column leave the same source, the same way, and
+ *  turn further out than loop `i`: theirs are the lines above its label. */
+function labelRow(model: CanvasModel, routes: readonly (Route | undefined)[], i: number): number {
+  const ys = new Map(model.nodes.map((n) => [n.id, n.position.y]));
+  const upward = (e: CanvasEdge) => ys.get(e.to)! < ys.get(e.from)!;
+  const own = model.edges[i];
+  return model.edges.filter(
+    (e, j) =>
+      e.from === own.from &&
+      upward(e) === upward(own) &&
+      routes[j]?.source === "right" &&
+      (routes[j]?.loop?.offset ?? 0) > routes[i]!.loop!.offset,
+  ).length;
+}
+
+/** `measured` is what xyflow reported, by node id: where the nodes' centres are
+ *  decides which sides an edge between two ordinary states uses. */
+export function toFlowEdges(model: CanvasModel, findings: Finding[], measured: Measured = {}): FlowEdge[] {
   const inRow = new Set(model.nodes.filter(dispatchesAgent).map((n) => n.id));
-  return model.edges.map((e, i) => {
-    const backward = isBackward(model, e.from, e.to);
+  const routes = transitionRoutes(model, measured);
+  const edges = model.edges.map((e, i): FlowEdge => {
+    const route = routes[i];
+    const beside = route?.source === "right" && !!route.loop;
+    const backward = route ? route.source === "bottom" && route.target === "bottom" : isBackward(model, e.from, e.to);
     // A Starter's sides carry its data, so its control handles are the bottom
     // pair; a backward edge uses them on every kind.
     const toBottom = backward || inRow.has(e.to);
@@ -494,9 +568,14 @@ export function toFlowEdges(model: CanvasModel, findings: Finding[]): FlowEdge[]
       id: edgeId(e),
       source: fromAgent ? agentNodeId(model, e.from) : e.from,
       target: e.to,
-      sourceHandle: fromAgent ? AGENT_HANDLE.control : fromBottom ? HANDLE.sourceBottom : HANDLE.sourceRight,
-      targetHandle: toBottom ? HANDLE.targetBottom : HANDLE.targetLeft,
-      ...(fromBottom || toBottom ? { type: "smoothstep" as const } : {}),
+      sourceHandle: fromAgent
+        ? AGENT_HANDLE.control
+        : fromBottom
+          ? HANDLE.sourceBottom
+          : SOURCE_SIDE[route?.source ?? "right"],
+      targetHandle: toBottom ? HANDLE.targetBottom : TARGET_SIDE[route?.target ?? "left"],
+      ...(beside ? { type: "sideLoop" as const } : fromBottom || toBottom ? { type: "smoothstep" as const } : {}),
+      ...(route?.loop && route.loop.offset !== ROW_LOOP.turn ? { pathOptions: { offset: route.loop.offset } } : {}),
       label: drawnLabel(e, !fromBottom && !toBottom && !follows),
       ariaLabel: transitionLabel(e),
       className: edgeClass(e.on) + (follows ? " lb-wf-edge--follows" : ""),
@@ -504,9 +583,96 @@ export function toFlowEdges(model: CanvasModel, findings: Finding[]): FlowEdge[]
       data: {
         kind: "control" as const,
         on: e.on,
+        ...(beside ? { labelRow: labelRow(model, routes, i) } : {}),
         findings: findings.filter((f) => f.edgeIndex === i),
       },
     };
+  });
+  // Loops further out first: a label beside an inner loop can reach the outer
+  // one's line, and is drawn over it.
+  const out = (e: FlowEdge) => (e.type === "sideLoop" ? (e.pathOptions?.offset ?? 0) : 0);
+  return edges.sort((a, b) => out(b) - out(a));
+}
+
+/** Where along a side each handle a bezier transition joins stands: the
+ *  positions StateNode and styles.css give them. */
+const HANDLE_AT: Record<string, { side: Side; at: number }> = {
+  [HANDLE.sourceTop]: { side: "top", at: 0.35 },
+  [HANDLE.targetTop]: { side: "top", at: 0.65 },
+  [HANDLE.sourceBottom]: { side: "bottom", at: 0.65 },
+  [HANDLE.targetBottom]: { side: "bottom", at: 0.35 },
+  [HANDLE.sourceRight]: { side: "right", at: 0.5 },
+  [HANDLE.targetRight]: { side: "right", at: 0.75 },
+  [HANDLE.sourceLeft]: { side: "left", at: 0.5 },
+  [HANDLE.targetLeft]: { side: "left", at: 0.5 },
+};
+
+export interface CurveEnds {
+  sourceX: number;
+  sourceY: number;
+  sourcePosition: string;
+  targetX: number;
+  targetY: number;
+  targetPosition: string;
+}
+
+/** The point at `t`, 0…1, of the curve xyflow's getBezierPath draws between
+ *  these ends: the same control points, which it does not hand out. */
+export function pointOnCurve(p: CurveEnds, t: number): XY {
+  const pull = (distance: number) => (distance >= 0 ? 0.5 * distance : 6.25 * Math.sqrt(-distance));
+  const control = (x: number, y: number, side: string, toX: number, toY: number): XY =>
+    side === "left"
+      ? { x: x - pull(x - toX), y }
+      : side === "right"
+        ? { x: x + pull(toX - x), y }
+        : side === "top"
+          ? { x, y: y - pull(y - toY) }
+          : { x, y: y + pull(toY - y) };
+  const c1 = control(p.sourceX, p.sourceY, p.sourcePosition, p.targetX, p.targetY);
+  const c2 = control(p.targetX, p.targetY, p.targetPosition, p.sourceX, p.sourceY);
+  const u = 1 - t;
+  const mix = (a: number, b: number, c: number, d: number) => u ** 3 * a + 3 * u * u * t * b + 3 * u * t * t * c + t ** 3 * d;
+  return { x: mix(p.sourceX, c1.x, c2.x, p.targetX), y: mix(p.sourceY, c1.y, c2.y, p.targetY) };
+}
+
+/** Where a label may stand on its curve, the middle first. */
+const LABEL_PLACES = [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8];
+
+/** The same edges, with a label on a curve moved along it when its middle is
+ *  behind one of `nodes`: nodes are drawn over the edges. One that is clear
+ *  where xyflow puts it, or is clear nowhere, stays xyflow's own edge. */
+export function clearLabels(
+  edges: FlowEdge[],
+  nodes: readonly { id: string; position: XY }[],
+  measured: Measured = {},
+): FlowEdge[] {
+  const boxes = new Map(
+    nodes.map((n): [string, Box] => {
+      const { width, height } = measured[n.id] ?? USUAL_SIZE;
+      return [n.id, { left: n.position.x, top: n.position.y, right: n.position.x + width, bottom: n.position.y + height }];
+    }),
+  );
+  const end = (box: Box, { side, at }: { side: Side; at: number }): XY => ({
+    x: side === "left" ? box.left : side === "right" ? box.right : box.left + at * (box.right - box.left),
+    y: side === "top" ? box.top : side === "bottom" ? box.bottom : box.top + at * (box.bottom - box.top),
+  });
+  return edges.map((e) => {
+    const from = boxes.get(e.source);
+    const to = boxes.get(e.target);
+    const out = HANDLE_AT[e.sourceHandle];
+    const into = HANDLE_AT[e.targetHandle];
+    if (e.type || e.data.kind !== "control" || !e.label || !from || !to || !out || !into) return e;
+    const a = end(from, out);
+    const b = end(to, into);
+    const ends = { sourceX: a.x, sourceY: a.y, sourcePosition: out.side, targetX: b.x, targetY: b.y, targetPosition: into.side };
+    const half = { x: labelWidth(e.label) / 2, y: LABEL_HEIGHT / 2 };
+    const clear = LABEL_PLACES.find((t) => {
+      const p = pointOnCurve(ends, t);
+      return ![...boxes.values()].some(
+        (o) => p.x - half.x < o.right && p.x + half.x > o.left && p.y - half.y < o.bottom && p.y + half.y > o.top,
+      );
+    });
+    return clear === undefined || clear === 0.5 ? e : { ...e, type: "clearLabel" as const, data: { ...e.data, labelAt: clear } };
   });
 }
 
@@ -668,8 +834,17 @@ export function toAgentFlowNodes(
   }));
 }
 
-/** A binding node's one handle: its top, rising into the states it feeds. */
+/** A binding node's handle: its top, rising into the states it feeds. */
 export const BINDING_HANDLE = { out: "b-out" } as const;
+
+/** The same on each side, for a binding that stands beside or above its
+ *  state. All but the top only anchor an edge. */
+export const BINDING_SIDE = {
+  top: BINDING_HANDLE.out,
+  right: "b-out-right",
+  bottom: "b-out-bottom",
+  left: "b-out-left",
+} as const satisfies Record<Side, string>;
 
 export interface BindingFlowData {
   view: BindingNodeView;
@@ -709,17 +884,24 @@ export function toBindingFlowNodes(
 
 /** One edge per (binding → state that reads it). Several fields of one state
  *  naming the same binding are one edge: the relation is "this state reads
- *  it", and which field is on the panel. */
-export function toBindingEdges(views: readonly BindingNodeView[]): FlowEdge[] {
+ *  it", and which field is on the panel. `states` and `measured` say which
+ *  sides face each other; without them it is top to bottom, as in a row. */
+export function toBindingEdges(
+  views: readonly BindingNodeView[],
+  states: readonly CanvasNode[] = [],
+  measured: Measured = {},
+): FlowEdge[] {
+  const byId = new Map(states.map((n) => [n.id, n]));
   const out: FlowEdge[] = [];
   for (const v of views) {
     for (const state of [...new Set(v.readers.map((r) => r.state))]) {
+      const { side, above } = sideFacing(v, byId.get(state), measured, 0);
       out.push({
         id: `bind:${v.id} > ${state}`,
         source: v.id,
         target: state,
-        sourceHandle: BINDING_HANDLE.out,
-        targetHandle: HANDLE.targetBind,
+        sourceHandle: BINDING_SIDE[side],
+        targetHandle: above ? HANDLE.targetBindTop : HANDLE.targetBind,
         type: "smoothstep" as const,
         label: "",
         className: "lb-wf-edge lb-wf-edge--binding",
@@ -732,9 +914,16 @@ export function toBindingEdges(views: readonly BindingNodeView[]): FlowEdge[] {
   return out;
 }
 
-/** Handle ids on a variable node: its sources arrive on the left, and it
- *  feeds the states that read it from the top. */
+/** Handle ids on a variable node: where its sources arrive, and where it feeds
+ *  the states that read it — `out`, on top, is the one a drag starts from. */
 export const VARIABLE_HANDLE = { in: "v-in", out: "v-out" } as const;
+
+/** The same on each side: the block may stand in the middle of its team. All
+ *  but the two above only anchor an edge. */
+export const VARIABLE_SIDE = {
+  in: { left: VARIABLE_HANDLE.in, top: "v-in-top", right: "v-in-right", bottom: "v-in-bottom" },
+  out: { top: VARIABLE_HANDLE.out, left: "v-out-left", right: "v-out-right", bottom: "v-out-bottom" },
+} as const satisfies Record<"in" | "out", Record<Side, string>>;
 
 export interface VariableFlowData {
   view: VariableNodeView;
@@ -769,17 +958,140 @@ export function toVariableFlowNodes(
   }));
 }
 
-/** A variable's lines: one from each state it is read FROM, and one to each
- *  state whose prompt reads it. Derived from the definition, so neither is
- *  draggable or deletable. */
-export function toVariableEdges(views: readonly VariableNodeView[]): FlowEdge[] {
+/** The frame's node id. Not a `var:` key, so it can never be taken for a
+ *  variable, nor its place for one to store. */
+export const VARIABLE_FRAME_ID = "frame:variables";
+
+export interface VariableFrameFlowNode {
+  id: string;
+  type: "variableFrame";
+  position: { x: number; y: number };
+  width: number;
+  height: number;
+  measured: { width: number; height: number };
+  /** Below the edges and every node, which all sit at 0 or above. */
+  zIndex: -1;
+  draggable: boolean;
+  selectable: false;
+  focusable: false;
+  deletable: false;
+  connectable: false;
+  data: Record<string, unknown>;
+}
+
+/** The frame around the variables, as a node of its own.
+ *
+ *  A plain node and not xyflow's parent of the variables: a child's position
+ *  is relative to its parent, while a variable's is stored absolute in
+ *  `layout.nodes`, beside the states'. And the frame is computed FROM the
+ *  variables, so as their parent each would depend on the other. Its drag is
+ *  applied to the variables instead (lib/variables.ts moveVariables). */
+export function toVariableFrameNode(frame: VariableFrame, draggable: boolean): VariableFrameFlowNode {
+  const size = { width: frame.width, height: frame.height };
+  return {
+    id: VARIABLE_FRAME_ID,
+    type: "variableFrame",
+    position: frame.position,
+    ...size,
+    measured: size,
+    zIndex: -1,
+    draggable,
+    selectable: false,
+    focusable: false,
+    deletable: false,
+    connectable: false,
+    data: {},
+  };
+}
+
+/** Clear space above or below a variable from which its lines leave upright,
+ *  however far to the side the state is: a block under a long row sends them
+ *  all up, as one fan. */
+const UPRIGHT_GAP = 100;
+
+/** The side of a variable or binding `v` that faces a state, and whether `v` is
+ *  the higher of the two. With `upright` clear between them that side is the
+ *  top or the bottom, however far apart they are sideways. */
+function sideFacing(
+  v: { id: string; position: XY },
+  state: CanvasNode | undefined,
+  measured: Measured,
+  upright: number,
+): { side: Side; above: boolean } {
+  if (!state) return { side: "top", above: false };
+  const size = measured[v.id] ?? USUAL_SIZE;
+  const stateSize = measured[state.id] ?? USUAL_SIZE;
+  const from = centreOf(v.position, size);
+  const to = centreOf(state.position, stateSize);
+  const above = from.y < to.y;
+  const gap = Math.abs(to.y - from.y) - (size.height + stateSize.height) / 2;
+  return { side: gap >= upright ? (above ? "bottom" : "top") : edgeSides(from, to).source, above };
+}
+
+/** A node's class in the minimap: what its colour there goes by (styles.css). */
+export function minimapClass(n: { type?: string; data: Record<string, unknown> }): string {
+  if (n.type === "channel") return "is-channelref";
+  if (n.type === "binding") return "is-binding";
+  if (n.type === "agent") return "is-agentref";
+  if (n.type === "variable") return "is-variable";
+  if (n.type === "variableFrame") return "is-frame";
+  const { node } = n.data as { node?: { kind?: string; opaque?: boolean } };
+  return node?.opaque ? "is-opaque" : `is-${node?.kind || "unset"}`;
+}
+
+/** Where a variable's lines leave and enter a state, by the state's side. */
+const STATE_VARIABLE = {
+  out: { top: HANDLE.sourceVarTop, right: HANDLE.sourceVarRight, bottom: HANDLE.sourceVar },
+  in: { top: HANDLE.targetBindTop, right: HANDLE.targetBindRight, bottom: HANDLE.targetBind },
+} as const;
+
+/** The lines of what is selected: a variable's, one from each state it is read
+ *  FROM and one to each state whose prompt reads it, or a state's, one for
+ *  each variable it sets or reads. With neither selected there are none: most
+ *  states read most variables, and every line at once is a web nobody can
+ *  follow. Derived from the definition, so not draggable or deletable.
+ *
+ *  Curves (xyflow's default type), not `smoothstep`: orthogonal lines from one
+ *  block to many states share a horizontal run and read as one line, lying on
+ *  the return transitions.
+ *
+ *  `states` and `measured` say which side of each faces the other. A block
+ *  standing to the right of the whole team sends every line out to the left,
+ *  however high or low the state is, and into the state's right side — or, with
+ *  another state in between in its row, by the top or bottom, past that one. */
+export function toVariableEdges(
+  views: readonly VariableNodeView[],
+  states: readonly CanvasNode[],
+  selectedId?: string | null,
+  measured: Measured = {},
+): FlowEdge[] {
+  const byId = new Map(states.map((n) => [n.id, n]));
+  if (!selectedId || !(byId.has(selectedId) || views.some((v) => v.id === selectedId))) return [];
+  const box = (n: { id: string; position: XY }) => {
+    const { width, height } = measured[n.id] ?? USUAL_SIZE;
+    return { left: n.position.x, top: n.position.y, right: n.position.x + width, bottom: n.position.y + height };
+  };
+  const team = states.map(box);
+  const block = views.map(box);
+  const level =
+    Math.min(...block.map((b) => b.top)) < Math.max(...team.map((b) => b.bottom)) &&
+    Math.max(...block.map((b) => b.bottom)) > Math.min(...team.map((b) => b.top));
+  const edgeOfTeam = Math.max(...team.map((b) => b.right));
+  const facing = (v: VariableNodeView, state: string): { side: Side; at: "top" | "right" | "bottom" } => {
+    const n = byId.get(state);
+    const { side, above } = sideFacing(v, n, measured, UPRIGHT_GAP);
+    const upright = above ? "top" : "bottom";
+    if (!n || !level || v.position.x < edgeOfTeam) return { side, at: upright };
+    const own = box(n);
+    const between = team.some((b) => b.left >= own.right && b.top < own.bottom && b.bottom > own.top);
+    return { side: "left", at: between ? upright : "right" };
+  };
   const edge = (id: string, source: string, target: string, sourceHandle: string, targetHandle: string): FlowEdge => ({
     id,
     source,
     target,
     sourceHandle,
     targetHandle,
-    type: "smoothstep" as const,
     label: "",
     className: "lb-wf-edge lb-wf-edge--variable",
     markerEnd: { type: ARROW, width: 14, height: 14, color: ARROW_COLOR },
@@ -788,11 +1100,14 @@ export function toVariableEdges(views: readonly VariableNodeView[]): FlowEdge[] 
   });
   const out: FlowEdge[] = [];
   for (const v of views) {
-    for (const state of [...new Set(v.sources.filter(fromState).map((s) => s.state))]) {
-      out.push(edge(`var:${state} > ${v.id}`, state, v.id, HANDLE.sourceVar, VARIABLE_HANDLE.in));
+    const drawn = (state: string) => v.id === selectedId || state === selectedId;
+    for (const state of new Set(v.sources.filter(fromState).map((s) => s.state).filter(drawn))) {
+      const { side, at } = facing(v, state);
+      out.push(edge(`var:${state} > ${v.id}`, state, v.id, STATE_VARIABLE.out[at], VARIABLE_SIDE.in[side]));
     }
-    for (const state of [...new Set(v.readers.map((r) => r.state))]) {
-      out.push(edge(`var:${v.id} > ${state}`, v.id, state, VARIABLE_HANDLE.out, HANDLE.targetBind));
+    for (const state of new Set(v.readers.map((r) => r.state).filter(drawn))) {
+      const { side, at } = facing(v, state);
+      out.push(edge(`var:${v.id} > ${state}`, v.id, state, VARIABLE_SIDE.out[side], STATE_VARIABLE.in[at]));
     }
   }
   return out;

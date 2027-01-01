@@ -1,5 +1,5 @@
 import { Handle, Position, type NodeProps } from "@xyflow/react";
-import { BINDING_HANDLE, type BindingFlowData } from "../lib/flow";
+import { BINDING_HANDLE, BINDING_SIDE, type BindingFlowData } from "../lib/flow";
 import { useWorkflowI18n } from "../i18n";
 
 // A Document or Memory a team's prompts pull in (RFC CZ P3), drawn below the
@@ -67,6 +67,10 @@ export function BindingNode({ data, selected }: NodeProps) {
         position={Position.Top}
         className="lb-wf-handle lb-wf-handle--binding"
       />
+      {/* The other sides, for a state that stands there: anchors only. */}
+      <Handle id={BINDING_SIDE.right} type="source" position={Position.Right} className="lb-wf-handle" isConnectable={false} />
+      <Handle id={BINDING_SIDE.bottom} type="source" position={Position.Bottom} className="lb-wf-handle" isConnectable={false} />
+      <Handle id={BINDING_SIDE.left} type="source" position={Position.Left} className="lb-wf-handle" isConnectable={false} />
     </div>
   );
 }

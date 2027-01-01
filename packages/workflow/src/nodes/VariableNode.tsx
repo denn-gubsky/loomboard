@@ -1,5 +1,5 @@
 import { Handle, Position, type NodeProps } from "@xyflow/react";
-import { VARIABLE_HANDLE, type VariableFlowData } from "../lib/flow";
+import { VARIABLE_HANDLE, VARIABLE_SIDE, type VariableFlowData } from "../lib/flow";
 import type { VariableSource } from "../lib/variables";
 import { useWorkflowI18n } from "../i18n";
 import { en, type WorkflowMessages } from "../i18n/en";
@@ -15,6 +15,17 @@ export function sourceLabel(s: VariableSource, t: WorkflowMessages = en): string
   if (s.kind === "set") return v.setBy(s.state);
   return v.from(s.state, s.path || undefined);
 }
+
+/** Off the middle, which on each side belongs to one direction: a line in and
+ *  a line out on the same side then stay two. */
+const ANCHORS = [
+  { id: VARIABLE_SIDE.in.top, type: "target", position: Position.Top, style: { left: "25%" } },
+  { id: VARIABLE_SIDE.in.right, type: "target", position: Position.Right, style: { top: "25%" } },
+  { id: VARIABLE_SIDE.in.bottom, type: "target", position: Position.Bottom, style: { left: "25%" } },
+  { id: VARIABLE_SIDE.out.right, type: "source", position: Position.Right },
+  { id: VARIABLE_SIDE.out.bottom, type: "source", position: Position.Bottom },
+  { id: VARIABLE_SIDE.out.left, type: "source", position: Position.Left, style: { top: "75%" } },
+] as const;
 
 export function VariableNode({ data, selected }: NodeProps) {
   const { t } = useWorkflowI18n();
@@ -34,6 +45,10 @@ export function VariableNode({ data, selected }: NodeProps) {
         className="lb-wf-handle lb-wf-handle--variable"
         isConnectable={false}
       />
+      {/* The other sides, for a state that stands there: anchors only. */}
+      {ANCHORS.map((a) => (
+        <Handle key={a.id} {...a} className="lb-wf-handle lb-wf-handle--variable" isConnectable={false} />
+      ))}
       <div className="lb-wf-node__head">
         <span className="lb-wf-node__title" title={`\${var.${view.name}}`}>
           {`\${var.${view.name}}`}
