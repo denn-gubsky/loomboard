@@ -337,6 +337,14 @@ describe("workflowDataLayer — stops, pauses and reviews", () => {
     expect(cancelTurn).not.toHaveBeenCalled();
   });
 
+  it("cuts a member's turn off by cancelling the turn, not the run", async () => {
+    const cancelTurn = vi.fn(async () => ({ run_id: "m1", stopped: true, parked: true }));
+    const cancelAgent = vi.fn();
+    await workflowDataLayer(client({ cancelTurn, cancelAgent })).stopRunTurn!("m1");
+    expect(cancelTurn.mock.calls).toEqual([["m1"]]);
+    expect(cancelAgent).not.toHaveBeenCalled();
+  });
+
   it("reads what a run is held on, and sends its round with the verdict", async () => {
     const getRun = vi.fn(async () => ({ run_id: "m1", status: "running", held_review: { round: 2, answer: "draft two", expires_at: "2026-12-26T00:00:00Z" } }));
     const reviewRun = vi.fn(async () => ({}));

@@ -279,6 +279,6 @@ export type {
 } from "./types";
 
 export { StaleReviewError } from "./types";
-export { HoldBar, holdable, type HoldBarProps } from "./HoldBar";
+export { HoldBar, HoldAskedContext, holdable, type HoldAsked, type HoldBarProps } from "./HoldBar";
 export { MemberChat, type MemberChatProps } from "./MemberChat";
 export { WalkPicker, type WalkPickerProps } from "./WalkPicker";

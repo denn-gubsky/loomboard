@@ -184,3 +184,63 @@ describe("WorkflowCanvas: the trace's tokens", () => {
     expect(warn.mock.calls.filter((c) => String(c[0]).includes("tokens"))).toHaveLength(1);
   });
 });
+
+describe("WorkflowCanvas: a working member on its node's card", () => {
+  const chat = { watchRunChat: () => () => undefined, sendRunMessage: async () => undefined };
+  // Its buttons are found by their text, not their role: xyflow hides a node
+  // until it is measured, which jsdom never does, and a hidden button has no
+  // accessible name.
+  const card = () => within(screen.getByTestId("node-draft"));
+
+  it("pauses the member and lets it go, without selecting the node", async () => {
+    const holdRun = vi.fn(async () => undefined);
+    const { emit } = await open({ holdRun });
+    await start();
+    expect(card().queryByLabelText("Pause")).toBeNull();
+    emit(walk(), member("m1", "draft"));
+    fireEvent.click(await card().findByLabelText("Pause"));
+    await waitFor(() => expect(holdRun).toHaveBeenCalledWith("m1", true));
+    expect(await card().findByLabelText("Cancel")).toBeTruthy();
+    // Parked only when its row says so.
+    emit(walk(), member("m1", "draft", { awaited: "input", ts: at(3) }));
+    expect(await card().findByText("paused")).toBeTruthy();
+    fireEvent.click(card().getByLabelText("Let it go"));
+    await waitFor(() => expect(holdRun).toHaveBeenLastCalledWith("m1", false));
+    expect(screen.getByTestId("node-draft").className).not.toContain("is-selected");
+    // No member on a state that has none.
+    expect(within(screen.getByTestId("node-review")).queryByLabelText("Pause")).toBeNull();
+  });
+
+  it("opens the member's conversation over the canvas", async () => {
+    const { emit } = await open({ holdRun: async () => undefined, ...chat });
+    await start();
+    emit(walk(), member("m1", "draft"));
+    fireEvent.click(await card().findByLabelText("Chat"));
+    expect(await screen.findByRole("button", { name: "Close the conversation" })).toBeTruthy();
+  });
+
+  it("offers the conversation alone where the host cannot stop a member, and nothing where it can do neither", async () => {
+    const { emit } = await open(chat);
+    await start();
+    emit(walk(), member("m1", "draft"));
+    expect(await card().findByLabelText("Chat")).toBeTruthy();
+    expect(card().queryByLabelText("Pause")).toBeNull();
+    cleanup();
+    const bare = await open();
+    await start();
+    bare.emit(walk(), member("m1", "draft"));
+    await screen.findByTestId("trace-run-m1");
+    expect(card().queryByLabelText("Chat")).toBeNull();
+  });
+
+  it("offers nothing for a finished member, one held for a verdict, or several at once", async () => {
+    const { emit } = await open({ holdRun: async () => undefined, ...chat });
+    await start();
+    emit(walk(), finished("m1"), member("m2", "review", { awaited: "review" }));
+    await screen.findByTestId("trace-run-m1");
+    expect(screen.queryByLabelText("Pause")).toBeNull();
+    emit(walk(), member("m3", "draft"), member("m4", "draft"));
+    await screen.findByTestId("trace-run-m4");
+    expect(card().queryByLabelText("Pause")).toBeNull();
+  });
+});

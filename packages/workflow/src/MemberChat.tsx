@@ -27,10 +27,12 @@ export interface MemberChatProps {
   send: NonNullable<WorkflowDataLayer["sendRunMessage"]>;
   /** Stop the member, or let it go, from here. */
   holdRun?: WorkflowDataLayer["holdRun"];
+  /** Cut off its turn, once asked to stop. */
+  stopRun?: WorkflowDataLayer["stopRunTurn"];
   onClose?: () => void;
 }
 
-export function MemberChat({ row, watch, send, holdRun, onClose }: MemberChatProps) {
+export function MemberChat({ row, watch, send, holdRun, stopRun, onClose }: MemberChatProps) {
   const { t } = useWorkflowI18n();
   const [lines, setLines] = useState<RunLine[]>();
   const [failed, setFailed] = useState<string>();
@@ -115,7 +117,7 @@ export function MemberChat({ row, watch, send, holdRun, onClose }: MemberChatPro
         )}
         <div ref={end} />
       </div>
-      {holdRun && <HoldBar row={row} onHold={holdRun} />}
+      {holdRun && <HoldBar row={row} onHold={holdRun} onStop={stopRun} />}
       {!over && (
         <div className="lb-wf-chat__compose">
           <textarea

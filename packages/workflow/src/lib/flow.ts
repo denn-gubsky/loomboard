@@ -43,6 +43,7 @@ import {
   type Side,
 } from "./routes";
 import type { ResultItem } from "./output";
+import type { WalkRunRow } from "./runs";
 import type { RunLine } from "../types";
 import { fromState, type VariableFrame, type VariableNodeView } from "./variables";
 import { en, type WorkflowMessages } from "../i18n/en";
@@ -64,6 +65,17 @@ export interface NodeStops {
   /** Turning review off on a live walk also approves what is held now. */
   live: boolean;
   onToggle: (phase: BreakPhase) => void;
+}
+
+/** A working member as its node's card offers it. */
+export interface NodeMember {
+  row: WalkRunRow;
+  /** Stop it at the end of its turn, or let it go. Absent: the host cannot. */
+  onHold?: (runId: string, hold: boolean) => Promise<void>;
+  /** Open the canvas's conversation with it. Absent: no such way. */
+  onChat?: (runId: string) => void;
+  /** Cut off its turn, once asked to stop. */
+  onStop?: (runId: string) => Promise<void>;
 }
 
 export interface FlowNodeData {
@@ -100,6 +112,9 @@ export interface FlowNodeData {
   lines?: RunLine[];
   /** A Decision node's latest recorded answer in this walk, in a few words. */
   decided?: string;
+  /** The state's one working member, when a person can stop it or open its
+   *  conversation from the card (lib/runs.ts `steerableRow`). */
+  member?: NodeMember;
   /** End nodes only: what the walk that finished here produced. */
   result?: ResultItem[];
   /** The entry Input node only, when a walk can be started: opens Start. */

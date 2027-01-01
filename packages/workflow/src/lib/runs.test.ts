@@ -9,6 +9,7 @@ import {
   rowPhase,
   lastState,
   rowsForState,
+  steerableRow,
   statePulses,
   visitNumbers,
   waitingNote,
@@ -217,6 +218,23 @@ describe("waitingNote — what a waiting run is waiting on", () => {
     expect(waitingNote(row({ runId: "p", awaited: "review", awaitedOn: "gate" }))).toBeUndefined();
     // A stale awaited on a run that has ended must not read as waiting.
     expect(waitingNote(row({ runId: "p", status: "completed", awaited: "children", awaitedOn: "r_a1" }))).toBeUndefined();
+  });
+});
+
+describe("steerableRow", () => {
+  const of = (...rows: Parameters<typeof row>[0][]) => foldWalk(emptyWalk(WALK), rows.map((r) => row({ state: "s", ...r })));
+
+  it("is a state's one live member, past those that have ended", () => {
+    const v = of({ runId: "old", status: "completed", stateVisit: 1 }, { runId: "now", stateVisit: 2 });
+    expect(steerableRow(v, "s")?.runId).toBe("now");
+    expect(steerableRow(of({ runId: "parked", awaited: "input" }), "s")?.runId).toBe("parked");
+  });
+
+  it("is none for a member held for a verdict, a finished state, several at once, or another state", () => {
+    expect(steerableRow(of({ runId: "a", awaited: "review" }), "s")).toBeUndefined();
+    expect(steerableRow(of({ runId: "a", status: "completed" }), "s")).toBeUndefined();
+    expect(steerableRow(of({ runId: "a" }, { runId: "b" }), "s")).toBeUndefined();
+    expect(steerableRow(of({ runId: "a" }), "elsewhere")).toBeUndefined();
   });
 });
 

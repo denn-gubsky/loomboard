@@ -654,6 +654,13 @@ export const en = {
     release: "Let it go",
     releaseTitle: "The agent finishes on its last answer, and the walk goes on.",
     failed: (error: string) => `Not done: ${error}`,
+    // The same on a node's card, where there is room for a word or two.
+    stopNow: "Stop now",
+    stopNowTitle: "Cuts off what the agent is doing right now: the answer it is writing and the tools it started. It then waits for a message.",
+    pause: "Pause",
+    pausing: "pausing…",
+    keep: "Cancel",
+    paused: "paused",
   },
   // The canvas's own conversation with one member of a walk.
   chat: {

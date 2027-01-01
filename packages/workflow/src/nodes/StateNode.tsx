@@ -2,6 +2,8 @@ import { Handle, Position, type NodeProps } from "@xyflow/react";
 import { HANDLE, type FlowNodeData } from "../lib/flow";
 import { RunLines } from "./RunLines";
 import { StopToggles } from "./StopToggles";
+import { MessageSquare } from "lucide-react";
+import { HoldBar } from "../HoldBar";
 import { promptFields } from "../lib/bindings";
 import { inputFields } from "../lib/inputForm";
 import { isInputStarter } from "../lib/validate";
@@ -24,7 +26,7 @@ import { useWorkflowI18n } from "../i18n";
 export function StateNode({ data, selected }: NodeProps) {
   const { t } = useWorkflowI18n();
   const d = data as unknown as FlowNodeData;
-  const { node, agents, wait, consolidator, channels, fanout, assigns, hooks, isEntry, findings, pulse, held, result, start, progress, current, round, lines, decided, stops } =
+  const { node, agents, wait, consolidator, channels, fanout, assigns, hooks, isEntry, findings, pulse, held, result, start, progress, current, round, lines, decided, stops, member } =
     d;
   // A Starter reading the walk's input is the team's front door, like an
   // Input state: it shows the form and Start.
@@ -228,6 +230,25 @@ export function StateNode({ data, selected }: NodeProps) {
             </div>
           )}
           {lines && <RunLines lines={lines} testId={`lines-${node.id}`} />}
+          {member && (member.onHold || member.onChat) && (
+            // `nodrag` and `nopan`, and the click stays here: a button on the
+            // card moves neither the node nor the view, and selects nothing.
+            <div className="lb-wf-node__member nodrag nopan" onClick={(e) => e.stopPropagation()}>
+              {member.onHold ? (
+                <HoldBar row={member.row} onHold={member.onHold} onChat={member.onChat} onStop={member.onStop} compact />
+              ) : (
+                <button
+                  type="button"
+                  className="lb-wf-btn lb-wf-btn--icon lb-wf-hold__icon"
+                  title={`${t.chat.open}. ${t.chat.openTitle}`}
+                  aria-label={t.chat.open}
+                  onClick={() => member.onChat!(member.row.runId)}
+                >
+                  <MessageSquare size={13} aria-hidden />
+                </button>
+              )}
+            </div>
+          )}
           {decided && (
             <div className="lb-wf-node__pulse" data-testid={`decided-${node.id}`} title={decided}>
               {decided}

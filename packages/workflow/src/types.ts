@@ -486,6 +486,11 @@ export interface WorkflowDataLayer {
    *  walk goes on; one not parked yet no longer will be. Optional: without it
    *  a member can only be stopped with its whole walk. */
   holdRun?(runId: string, hold: boolean): Promise<void>;
+  /** Cut off the turn a member asked to stop (`holdRun`) is in the middle of:
+   *  the answer it is writing and the tool calls it started. The member then
+   *  waits for a message, as at the end of a turn. Never given a walk's own
+   *  run: that would end the walk. */
+  stopRunTurn?(runId: string): Promise<void>;
   /** The answer a held run waits on, or null when the runtime does not say
    *  (before loomcycle 1.192) or the run is no longer held. Optional: without
    *  it a verdict is ruled from the run's conversation, and names no round. */
