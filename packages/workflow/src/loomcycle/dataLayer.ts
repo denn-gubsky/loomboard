@@ -264,6 +264,12 @@ export function workflowDataLayer(client: LoomcycleClient, options: WorkflowData
     async holdRun(runId, hold) {
       await client.retuneRun(runId, { interactive: hold });
     },
+    // The turn under way is cut off and the member parks now (RFC BH). Only
+    // after `holdRun`: a run that is not interactive is refused (409), which
+    // reaches the canvas as it is.
+    async stopRunTurn(runId) {
+      await client.cancelTurn(runId);
+    },
     // What a held run waits on. A runtime before 1.192 does not say.
     async readHeldAnswer(runId) {
       const held = (await client.getRun(runId)).held_review;

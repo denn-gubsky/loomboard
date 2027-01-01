@@ -2132,6 +2132,22 @@
   gap: 6px 8px;
   padding: 4px 8px 8px;
 }
+/* The same on a node's card: one row, no padding of its own. */
+.loomboard-workflow .lb-wf-hold--compact {
+  padding: 0;
+  gap: 4px 6px;
+}
+.loomboard-workflow .lb-wf-node__member {
+  /* Never widens its card: the row wraps inside the width the card has. */
+  width: 0;
+  min-width: 100%;
+  margin-top: 6px;
+  cursor: default;
+}
+.loomboard-workflow .lb-wf-hold__icon {
+  width: 26px;
+  height: 22px;
+}
 /* The canvas's own conversation with one member, a card over the canvas. */
 .loomboard-workflow .lb-wf-chat-panel {
   z-index: 6;

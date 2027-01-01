@@ -56,6 +56,7 @@ import { TeamJsonView, type TeamJsonViewHandle } from "./TeamJsonView";
 import { LOCAL_KINDS, localKind, localNames, localRef, teamOwnEntries, teamVars, type LocalKind } from "./lib/teamLocal";
 import { addLocal, localNameError, removeLocal, renameLocal, setLocal } from "./lib/localEdit";
 import { MemberChat } from "./MemberChat";
+import { HoldAskedContext, type HoldAsked } from "./HoldBar";
 import { WalkPicker } from "./WalkPicker";
 import { RunChatColumn } from "./RunChatColumn";
 import { InputFieldsPanel } from "./inspector/InputFieldsPanel";
@@ -98,6 +99,7 @@ import {
   isTerminal,
   pulseLabel,
   rowsForState,
+  steerableRow,
   statePulses,
   walkSignal,
   type WalkRunRow,
@@ -549,6 +551,22 @@ function WorkflowCanvasInner({
   // conversation and write to it.
   const [chatRunId, setChatRunId] = useState<string>();
   const canChat = !!(dataLayer.watchRunChat && dataLayer.sendRunMessage);
+  // The members asked to stop and not parked yet, for every hold bar here.
+  const [askedRuns, setAskedRuns] = useState<ReadonlySet<string>>(() => new Set());
+  const holdAsked = useMemo<HoldAsked>(
+    () => ({
+      asked: askedRuns,
+      mark: (runId, on) =>
+        setAskedRuns((prev) => {
+          if (prev.has(runId) === on) return prev;
+          const next = new Set(prev);
+          if (on) next.add(runId);
+          else next.delete(runId);
+          return next;
+        }),
+    }),
+    [askedRuns],
+  );
   const chatRow = chatRunId ? walk?.members.get(chatRunId) : undefined;
   useEffect(() => setFocusRun((f) => (f?.state === selectedId ? f : undefined)), [selectedId]);
   const onTraceSelect = useCallback((state: string, runId: string) => {
@@ -703,11 +721,15 @@ function WorkflowCanvasInner({
               const last = n.data.node.kind === "decision" ? decisionsOf(decided, n.id)[0] : undefined;
               const routed = last ? handlerOf(n.data.node).route : undefined;
               const route = typeof routed === "string" ? routed : undefined;
-              return p || lines || last
+              // The state's one working member: stopped, let go and written to
+              // from the card. Not while looking at a finished walk's trace.
+              const row = walk && live && !readonly && (dataLayer.holdRun || canChat) ? steerableRow(walk, n.id) : undefined;
+              return p || lines || last || row
                 ? {
                     ...n,
                     data: {
                       ...n.data,
+                      ...(row ? { member: { row, onHold: dataLayer.holdRun, onStop: dataLayer.stopRunTurn, ...(canChat ? { onChat: setChatRunId } : {}) } } : {}),
                       ...(p ? { progress: p, current: p === "active" } : {}),
                       // Which entry of its state the walk is on, beside "now".
                       ...(p === "active" && counts?.state === n.id && counts.iteration
@@ -741,7 +763,7 @@ function WorkflowCanvasInner({
             ...(showVariables ? toVariableFlowNodes(variableViews, selectedId, measured) : []),
           ]
         : [],
-    [model, findings, selectedId, measured, channelViews, bindingViews, variableViews, showVariables, variablesFrame, editable, agentViews, pulses, progress, runLines, decided, endedAt, result, plan, canRun, openStart, canArm, armed, live, busy, stops.saving, stops.toggle, counts],
+    [model, findings, selectedId, measured, channelViews, bindingViews, variableViews, showVariables, variablesFrame, editable, agentViews, pulses, progress, runLines, decided, endedAt, result, plan, canRun, openStart, canArm, armed, live, busy, stops.saving, stops.toggle, counts, walk, readonly, dataLayer.holdRun, dataLayer.stopRunTurn, canChat],
   );
   // Control edges and the DERIVED data edges, in one array because xyflow takes
   // one. Data edges come second so a control edge wins the z-order where they
@@ -1412,6 +1434,7 @@ function WorkflowCanvasInner({
   };
 
   return (
+    <HoldAskedContext.Provider value={holdAsked}>
     <div
       className={["loomboard-workflow", className].filter(Boolean).join(" ")}
       data-theme={theme}
@@ -1768,6 +1791,7 @@ function WorkflowCanvasInner({
                   watch={dataLayer.watchRunChat}
                   send={dataLayer.sendRunMessage}
                   holdRun={dataLayer.holdRun}
+                  stopRun={dataLayer.stopRunTurn}
                   onClose={() => setChatRunId(undefined)}
                 />
               </Panel>
@@ -1975,6 +1999,7 @@ function WorkflowCanvasInner({
         )}
       </div>
     </div>
+    </HoldAskedContext.Provider>
   );
 }
 

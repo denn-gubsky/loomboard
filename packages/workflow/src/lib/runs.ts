@@ -286,6 +286,15 @@ export function rowsForState(view: WalkView, state: string): WalkRunRow[] {
     );
 }
 
+/** The one member of `state` a person can stop or write to from the node's
+ *  card: live, and not waiting on a verdict. A state with several such runs at
+ *  once (a fan-out) has none here; each is reached from its row in the panel,
+ *  where it can be told from the others. */
+export function steerableRow(view: WalkView, state: string): WalkRunRow | undefined {
+  const live = rowsForState(view, state).filter((r) => !isTerminal(r.status) && rowPhase(r) !== "held");
+  return live.length === 1 ? live[0] : undefined;
+}
+
 /** The runs `runId` started itself, oldest first. */
 export function childRows(view: WalkView, runId: string): WalkRunRow[] {
   return [...(view.children?.values() ?? [])]

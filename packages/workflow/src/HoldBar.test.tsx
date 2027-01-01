@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { HoldBar } from "./HoldBar";
+import { useState } from "react";
+import { HoldAskedContext, HoldBar } from "./HoldBar";
 import { RunsPanel } from "./inspector/RunsPanel";
 import type { WalkRunRow } from "./lib/runs";
 
@@ -18,6 +19,65 @@ const row = (over: Partial<WalkRunRow> = {}): WalkRunRow => ({
 });
 
 describe("HoldBar", () => {
+  it("shows the same on every bar under one canvas, whichever was clicked", async () => {
+    function Two() {
+      const [asked, setAsked] = useState<ReadonlySet<string>>(new Set());
+      const mark = (id: string, on: boolean) => setAsked(on ? new Set([id]) : new Set());
+      return (
+        <HoldAskedContext.Provider value={{ asked, mark }}>
+          <HoldBar row={row()} onHold={async () => undefined} compact />
+          <HoldBar row={row()} onHold={async () => undefined} />
+        </HoldAskedContext.Provider>
+      );
+    }
+    render(<Two />);
+    fireEvent.click(screen.getByRole("button", { name: "Pause" }));
+    expect(await screen.findByRole("button", { name: "Do not stop" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Do not stop" }));
+    expect(await screen.findByRole("button", { name: "Pause" })).toBeTruthy();
+  });
+
+  it("cuts the turn off once the member was asked to stop, where the host can", async () => {
+    const onStop = vi.fn(async () => undefined);
+    render(<HoldBar row={row()} onHold={vi.fn(async () => undefined)} onStop={onStop} />);
+    // Not before: a run that was not asked to stop is not one the runtime parks.
+    expect(screen.queryByRole("button", { name: "Stop now" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Stop after this turn" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Stop now" }));
+    await waitFor(() => expect(onStop).toHaveBeenCalledWith("m1"));
+    // Still "asked": parked is read from the row.
+    expect(screen.getByText("Stops at the end of this turn.")).toBeTruthy();
+  });
+
+  it("says why a turn could not be cut off, and offers no such button without the host's way", async () => {
+    const onStop = vi.fn(async () => Promise.reject(new Error("run is not mid-turn")));
+    const { unmount } = render(<HoldBar row={row()} onHold={vi.fn(async () => undefined)} onStop={onStop} />);
+    fireEvent.click(screen.getByRole("button", { name: "Stop after this turn" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Stop now" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("run is not mid-turn");
+    unmount();
+    render(<HoldBar row={row()} onHold={vi.fn(async () => undefined)} />);
+    fireEvent.click(screen.getByRole("button", { name: "Stop after this turn" }));
+    await screen.findByText("Stops at the end of this turn.");
+    expect(screen.queryByRole("button", { name: "Stop now" })).toBeNull();
+  });
+
+  it("says the same in a word or two on a node's card", async () => {
+    const onHold = vi.fn(async () => undefined);
+    const { rerender } = render(<HoldBar row={row()} onHold={onHold} compact />);
+    fireEvent.click(screen.getByRole("button", { name: "Pause" }));
+    await waitFor(() => expect(onHold).toHaveBeenCalledWith("m1", true));
+    expect((await screen.findByText("pausing…")).title).toBe("Stops at the end of this turn.");
+    // A button on a card is an icon: its word is its name, and starts its tooltip.
+    expect(screen.getByRole("button", { name: "Cancel" }).textContent).toBe("");
+    expect(screen.getByRole("button", { name: "Cancel" }).title).toBe("Cancel. The agent finishes as usual.");
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(onHold).toHaveBeenLastCalledWith("m1", false));
+    rerender(<HoldBar row={row({ awaited: "input" })} onHold={onHold} compact />);
+    expect(screen.getByText("paused").title).toMatch(/Stopped; the walk waits/);
+    expect(screen.getByRole("button", { name: "Let it go" })).toBeTruthy();
+  });
+
   it("asks a running member to stop after its turn, and can take that back before it has stopped", async () => {
     const onHold = vi.fn(async () => undefined);
     render(<HoldBar row={row()} onHold={onHold} />);
