@@ -198,6 +198,13 @@ Built against loomcycle 1.192. Saving needs 1.104 or later (a team's own definit
 
 ## Changes
 
+### 0.7.0
+
+- A Layout menu that arranges a team's states as a line, a snake, top to bottom, a circle, a triangle or a rectangle. The positions are saved in the definition's `layout.nodes`, as before.
+- A team's variables drawn as one block beside the graph, joined to the states that read them by curved lines; a toggle hides the block and its lines without changing the definition.
+- A working member on its node's card: icon buttons to open its chat, stop it at the end of its turn, and let it go. A host gets them with `holdRun` and the chat methods it already supplies.
+- Stop now: cut off the turn a stopped member is in the middle of. New optional data-layer method `stopRunTurn`, which the loomcycle binding answers with `cancelTurn`; new exports `HoldAskedContext` and `HoldAsked`, so that every `HoldBar` of one run shows the same state.
+
 ### 0.6.0
 
 - `@loomboard/workflow/loomcycle`: `workflowDataLayer(client, options)`, a complete data layer over `@loomcycle/client`, which is now an optional peer dependency. The main entry still imports no SDK.
