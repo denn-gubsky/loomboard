@@ -12,6 +12,8 @@ import {
   scanBindings,
   type Binding,
 } from "./bindings";
+import { LAYOUT_PATTERNS, rearrange } from "./layouts";
+import { crosses, loopBoxes, straightRuns } from "./routes";
 import { fromDefinition, toDefinition } from "./model";
 
 // The TypeScript half of the shared scan cases. The Go half runs the same file
@@ -109,6 +111,128 @@ describe("bindingNodes", () => {
 
   it("ids a binding by kind and ref", () => {
     expect(bindingNodeId({ kind: "document", ref: "/specs/a" })).toBe("binding:document:/specs/a");
+  });
+});
+
+describe("bindingNodes — the default place", () => {
+  /** Agent states at the given places; "a" reads `refs`. */
+  const at = (
+    nodes: Record<string, { x: number; y: number }>,
+    refs = ["/d"],
+    transitions: { from: string; to: string; on: string }[] = [],
+  ) =>
+    bindingNodes(
+      fromDefinition({
+        entry: "a",
+        states: Object.keys(nodes).map((state) => ({
+          state,
+          handler: { kind: "agent", agent: "x", ...(state === "a" ? { system_prompt: refs.map((r) => `{{document:${r}}}`).join(" ") } : {}) },
+        })),
+        transitions,
+        layout: { nodes },
+      }),
+    ).map((v) => v.position);
+  const a = { x: 0, y: 0 };
+
+  it("is below in a row, and several step to the right there", () => {
+    const row = { a, b: { x: 340, y: 0 }, c: { x: 680, y: 0 } };
+    expect(at(row)).toEqual([{ x: 0, y: 170 }]);
+    expect(at(row, ["/d", "/e"])).toEqual([{ x: 0, y: 170 }, { x: 250, y: 170 }]);
+  });
+
+  it("is beside in a column: right, then left", () => {
+    const column = { a, b: { x: 0, y: 190 } };
+    expect(at(column)).toEqual([{ x: 300, y: 0 }]);
+    expect(at(column, ["/d", "/e"])).toEqual([{ x: 300, y: 0 }, { x: -330, y: 0 }]);
+  });
+
+  it("is above with states on the other three sides, and past them with one on each", () => {
+    const three = { a, below: { x: 0, y: 190 }, right: { x: 340, y: 0 }, left: { x: -340, y: 0 } };
+    expect(at(three)).toEqual([{ x: 0, y: -170 }]);
+    expect(at({ ...three, above: { x: 0, y: -190 } })).toEqual([{ x: 250, y: 170 }]);
+  });
+
+  it("keeps off a transition that runs where it would stand", () => {
+    // As on a circle: the next state is below, further than a binding is high.
+    const ring = { a, b: { x: 0, y: 380 } };
+    expect(at(ring)).toEqual([{ x: 0, y: 170 }]);
+    expect(at(ring, ["/d"], [{ from: "a", to: "b", on: "success" }])).toEqual([{ x: 300, y: 0 }]);
+  });
+
+  it("stands outside every return beside a column, and its label", () => {
+    const column = { a, b: { x: 0, y: 190 }, c: { x: 0, y: 380 }, d: { x: 0, y: 570 } };
+    const back = (from: string, on: string) => ({ from, to: "a", on: `pushback:${on}` });
+    // Its run, its label a little further, and the margin: from the side of a
+    // state as wide as a long name makes it.
+    const x = (run: number, letters: number) => 220 + 26 + run + 8 + Math.ceil(letters * 5.5) + 12;
+    expect(at(column, ["/d"], [back("b", "an early look")])).toEqual([{ x: x(30, 13), y: 0 }]);
+    expect(at(column, ["/d"], [back("b", "x"), back("c", "y"), back("d", "far")])).toEqual([{ x: x(90, 3), y: 0 }]);
+  });
+
+  it("stands below every return under a row", () => {
+    const row = Object.fromEntries(["a", "b", "c", "d", "e"].map((id, i) => [id, { x: i * 340, y: 0 }]));
+    const back = ["b", "c", "d", "e"].map((from) => ({ from, to: "a", on: "pushback:x" }));
+    // Three end above the usual place; the fourth does not.
+    expect(at(row, ["/d"], back.slice(0, 3))[0].y).toBe(170);
+    expect(at(row, ["/d"], back)[0].y).toBeGreaterThan(170 + 12);
+  });
+
+  it("stands on no transition and no loop in any arrangement", () => {
+    const ids = ["plan", "code", "test", "review", "ship", "done"];
+    const m = fromDefinition({
+      entry: "plan",
+      states: ids.map((state) => ({
+        state,
+        handler: { kind: "agent", agent: "x", ...(state === "code" ? { system_prompt: "{{document:/guides/style}}" } : {}) },
+      })),
+      transitions: [
+        ...ids.slice(1).map((to, i) => ({ from: ids[i], to, on: "success" })),
+        { from: "test", to: "code", on: "pushback:fix" },
+        { from: "review", to: "plan", on: "pushback:redo" },
+        { from: "ship", to: "code", on: "pushback:security findings left" },
+      ],
+    });
+    for (const [pattern, options] of [
+      ...LAYOUT_PATTERNS.map((p) => [p, {}] as const),
+      ["polygon", { sides: 4 }] as const,
+    ]) {
+      const next = rearrange(m, pattern, options);
+      const { x, y } = bindingNodes(next)[0].position;
+      const box = { left: x, top: y, right: x + 250, bottom: y + 100 };
+      for (const [from, to] of straightRuns(next)) expect(crosses(from, to, box), pattern).toBe(false);
+      for (const l of loopBoxes(next)) {
+        expect(l.left < box.right && l.right > box.left && l.top < box.bottom && l.bottom > box.top, pattern).toBe(false);
+      }
+    }
+  });
+
+  it("covers no state and no other binding in any arrangement", () => {
+    const ids = ["a", "b", "c", "d", "e", "f"];
+    const m = fromDefinition({
+      entry: "a",
+      states: ids.map((state) => ({ state, handler: { kind: "agent", agent: "x", system_prompt: `{{document:/${state}}} {{memory:key:${state}}}` } })),
+      transitions: ids.slice(1).map((to, i) => ({ from: ids[i], to, on: "success" })),
+    });
+    for (const [pattern, options] of [
+      ...LAYOUT_PATTERNS.map((p) => [p, {}] as const),
+      ["polygon", { sides: 3 }] as const,
+      ["polygon", { sides: 4 }] as const,
+    ]) {
+      const next = rearrange(m, pattern, options);
+      const views = bindingNodes(next);
+      expect(views).toHaveLength(12);
+      views.forEach((v, i) => {
+        for (const n of next.nodes) {
+          const dx = v.position.x - n.position.x;
+          const dy = v.position.y - n.position.y;
+          expect(dx < 220 && dx > -250 && dy < 110 && dy > -100, `${pattern}: ${v.ref} on ${n.id}`).toBe(false);
+        }
+        for (const w of views.slice(i + 1)) {
+          const apart = Math.abs(v.position.x - w.position.x) >= 250 || Math.abs(v.position.y - w.position.y) >= 100;
+          expect(apart, `${pattern}: ${v.ref} on ${w.ref}`).toBe(true);
+        }
+      });
+    }
   });
 });
 

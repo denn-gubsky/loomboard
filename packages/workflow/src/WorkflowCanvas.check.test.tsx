@@ -150,7 +150,8 @@ describe("WorkflowCanvas — Check with the runtime (RFC DX)", () => {
     const { l, forkTeam, verifyTeam } = layer(unrunnable);
     render(<WorkflowCanvas dataLayer={l} teamName="blog" />);
     await screen.findByTestId("node-write");
-    fireEvent.click(screen.getByRole("button", { name: "Auto-layout" }));
+    fireEvent.click(screen.getByText("Layout"));
+    fireEvent.click(screen.getByRole("button", { name: "Line" }));
     fireEvent.click(await screen.findByRole("button", { name: "Save new version" }));
     await waitFor(() => expect(forkTeam).toHaveBeenCalled());
     expect((await screen.findByTestId("runtime-check")).textContent).toMatch(/a walk could not run it/);
@@ -166,7 +167,8 @@ describe("WorkflowCanvas — Check with the runtime (RFC DX)", () => {
     const { l, verifyTeam } = layer(unrunnable, { forkTeam });
     render(<WorkflowCanvas dataLayer={l} teamName="blog" />);
     await screen.findByTestId("node-write");
-    fireEvent.click(screen.getByRole("button", { name: "Auto-layout" }));
+    fireEvent.click(screen.getByText("Layout"));
+    fireEvent.click(screen.getByRole("button", { name: "Line" }));
     fireEvent.click(await screen.findByRole("button", { name: "Save new version" }));
     expect((await screen.findByTestId("runtime-check")).textContent).toMatch(/a walk could not run it/);
     fireEvent.click(screen.getByRole("button", { name: "Check" }));
@@ -178,7 +180,8 @@ describe("WorkflowCanvas — Check with the runtime (RFC DX)", () => {
     const ok = layer(unrunnable, { promoteTeam: vi.fn(async () => undefined) });
     const { unmount } = render(<WorkflowCanvas dataLayer={ok.l} teamName="blog" />);
     await screen.findByTestId("node-write");
-    fireEvent.click(screen.getByRole("button", { name: "Auto-layout" }));
+    fireEvent.click(screen.getByText("Layout"));
+    fireEvent.click(screen.getByRole("button", { name: "Line" }));
     fireEvent.click(await screen.findByRole("button", { name: "Save new version" }));
     expect(await screen.findByText("Saved version 2. It is now the team's active version.")).toBeTruthy();
     unmount();
@@ -187,7 +190,8 @@ describe("WorkflowCanvas — Check with the runtime (RFC DX)", () => {
     const bad = layer(unrunnable, { forkTeam, promoteTeam: vi.fn(async () => Promise.reject(new Error("403 insufficient_scope"))) });
     render(<WorkflowCanvas dataLayer={bad.l} teamName="blog" />);
     await screen.findByTestId("node-write");
-    fireEvent.click(screen.getByRole("button", { name: "Auto-layout" }));
+    fireEvent.click(screen.getByText("Layout"));
+    fireEvent.click(screen.getByRole("button", { name: "Line" }));
     fireEvent.click(await screen.findByRole("button", { name: "Save new version" }));
     expect(
       await screen.findByText(/Version 2 is saved, but it could not be made the team's active version: 403 insufficient_scope\. The team still runs the version before it\./),

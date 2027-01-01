@@ -23,6 +23,7 @@ import { promptFields, promptText, type PromptField } from "./bindings";
 import { inputFields, startPlan } from "./inputForm";
 import { handlerOf, storedDerivedPosition, VARIABLE_LAYOUT_PREFIX, type CanvasModel, type JsonObject, type XY } from "./model";
 import { teamVars } from "./teamLocal";
+import { blockTopBelow, VARIABLE_CELL, variableGrid } from "./variableBlock";
 import type { Finding } from "./validate";
 
 export type VariableSource =
@@ -61,10 +62,6 @@ const VAR_REF = /\$\{var\.([a-zA-Z0-9_-]{1,64})(?::-[^{}]*)?\}/g;
 function isObj(v: unknown): v is JsonObject {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
-
-/** Below the binding row, which sits below the states. */
-export const VARIABLE_DROP = 300;
-export const VARIABLE_CLEARANCE = { x: 230, y: 90 };
 
 export function variableNodes(model: CanvasModel): VariableNodeView[] {
   const sources = new Map<string, VariableSource[]>();
@@ -126,27 +123,72 @@ export function variableNodes(model: CanvasModel): VariableNodeView[] {
     }
   }
 
-  const pos = new Map(model.nodes.map((n) => [n.id, n.position]));
-  const taken: XY[] = [];
-  const overlaps = (p: XY) =>
-    taken.some((t) => Math.abs(t.x - p.x) < VARIABLE_CLEARANCE.x && Math.abs(t.y - p.y) < VARIABLE_CLEARANCE.y);
-  return order.map((name) => {
-    const id = variableNodeId(name);
-    const stored = storedDerivedPosition(model, id);
-    let position = stored;
-    if (!position) {
-      // Under what it touches: its readers, else its sources.
-      const near = (readers.get(name)!.length ? readers.get(name)! : sources.get(name)!.filter(fromState))
-        .map((r) => pos.get(r.state))
-        .filter((p): p is XY => !!p);
-      const x = near.reduce((a, p) => a + p.x, 0) / Math.max(1, near.length);
-      const y = near.length ? Math.max(...near.map((p) => p.y)) + VARIABLE_DROP : VARIABLE_DROP;
-      position = { x: Math.round(x), y: Math.round(y) };
-      while (overlaps(position)) position = { x: position.x + VARIABLE_CLEARANCE.x, y: position.y };
-    }
-    taken.push(position);
-    return { id, name, sources: sources.get(name)!, readers: readers.get(name)!, position, placed: !!stored };
-  });
+  // The ones nobody placed stand together under the states (variableBlock.ts),
+  // in the order they were found. One with a place keeps it and takes no cell.
+  const stored = new Map(order.map((name) => [name, storedDerivedPosition(model, variableNodeId(name))]));
+  const unplaced = order.filter((name) => !stored.get(name));
+  const top = blockTopBelow(model.nodes.map((n) => n.position));
+  let grid = variableGrid(unplaced.length, top);
+  // An arrangement, or a drag, places every variable there is, and may well
+  // leave them where this grid starts: a new one then goes under them.
+  const taken = [...stored.values()].filter((p) => p !== undefined);
+  if (grid.some((c) => taken.some((p) => Math.abs(p.x - c.x) < VARIABLE_CELL.x && Math.abs(p.y - c.y) < VARIABLE_CELL.y))) {
+    grid = variableGrid(unplaced.length, { x: top.x, y: Math.max(...taken.map((p) => p.y)) + VARIABLE_CELL.y });
+  }
+  const cells = new Map(unplaced.map((name, i) => [name, grid[i]]));
+  return order.map((name) => ({
+    id: variableNodeId(name),
+    name,
+    sources: sources.get(name)!,
+    readers: readers.get(name)!,
+    position: stored.get(name) ?? cells.get(name)!,
+    placed: !!stored.get(name),
+  }));
+}
+
+/** Room between the variables and the frame around them; more on top, for its
+ *  caption. */
+export const VARIABLE_FRAME_PADDING = { side: 20, top: 36 };
+
+export interface VariableFrame {
+  position: XY;
+  width: number;
+  height: number;
+}
+
+/** The frame around every variable: their bounding box and its padding.
+ *  `measured` is what xyflow reported, by node id; a variable it has not
+ *  measured yet counts as one cell. Undefined when there are none. */
+export function variableFrame(
+  views: readonly VariableNodeView[],
+  measured: Record<string, { width: number; height: number }> = {},
+): VariableFrame | undefined {
+  if (views.length === 0) return undefined;
+  const { side, top } = VARIABLE_FRAME_PADDING;
+  const left = Math.min(...views.map((v) => v.position.x)) - side;
+  const upper = Math.min(...views.map((v) => v.position.y)) - top;
+  const right = Math.max(...views.map((v) => v.position.x + (measured[v.id]?.width ?? VARIABLE_CELL.x))) + side;
+  const lower = Math.max(...views.map((v) => v.position.y + (measured[v.id]?.height ?? VARIABLE_CELL.y))) + side;
+  return { position: { x: left, y: upper }, width: right - left, height: lower - upper };
+}
+
+/** The frame dragged to `to`: every variable moves by the same step and is
+ *  then placed, as if each had been dragged. The frame's corner depends on
+ *  positions alone, never on sizes, so the next frame lands exactly on `to`.
+ *  Nothing is stored for the frame itself. */
+export function moveVariables(model: CanvasModel, to: XY): CanvasModel {
+  const views = variableNodes(model);
+  const from = variableFrame(views)?.position;
+  if (!from) return model;
+  const moved = views.map((v) => [v.id, { x: v.position.x + to.x - from.x, y: v.position.y + to.y - from.y }]);
+  return { ...model, derivedPositions: { ...(model.derivedPositions ?? {}), ...Object.fromEntries(moved) } };
+}
+
+/** One variable dragged to `to`. The others are placed where they stand: left
+ *  unplaced they would close up into a smaller grid around its empty cell. */
+export function moveVariable(model: CanvasModel, id: string, to: XY): CanvasModel {
+  const places = variableNodes(model).map((v) => [v.id, v.id === id ? to : v.position]);
+  return { ...model, derivedPositions: { ...(model.derivedPositions ?? {}), ...Object.fromEntries(places) } };
 }
 
 /** A variable a prompt reads and nothing sets: it expands to empty, silently.

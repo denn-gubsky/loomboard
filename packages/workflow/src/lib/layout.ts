@@ -185,7 +185,7 @@ export function autoLayout(model: CanvasModel): Record<string, XY> {
 
 /** Apply an autoLayout result: states' positions to their nodes, derived
  *  nodes' (channels, agents) as derived positions. `dirty` says whether the
- *  layout is now the operator's to save — true for the Auto-layout button,
+ *  layout is now the operator's to save — true for the Layout menu,
  *  false for the layout a team with none gets on open (decision 5: opening
  *  never forks). */
 export function withLayout(model: CanvasModel, pos: Record<string, XY>, dirty: boolean): CanvasModel {
