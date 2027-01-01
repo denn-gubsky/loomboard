@@ -140,6 +140,24 @@ describe("bindingNodes — the default place", () => {
     expect(at(row, ["/d", "/e"])).toEqual([{ x: 0, y: 170 }, { x: 250, y: 170 }]);
   });
 
+  it("ends on a saved position too large for a step to change it", () => {
+    // 2^60 + 250 === 2^60 as a float: a place that is taken stays taken however
+    // far it steps, and an unbounded search would hang the canvas for everyone
+    // who opens the team. Positions are whatever was saved in the definition.
+    const far = 2 ** 60;
+    const pushback = (from: string, to: string) => ({ from, to, on: "pushback:redo" });
+    const teams: Record<string, { x: number; y: number }>[] = [
+      { a: { x: far, y: far }, b: { x: far, y: far }, c: { x: far, y: far } },
+      { a: { x: far, y: 0 }, b: { x: far, y: 190 }, c: { x: far, y: 380 }, d: { x: far, y: 570 } },
+      { a: { x: 0, y: far }, b: { x: 340, y: far }, c: { x: 680, y: far }, d: { x: 1020, y: far } },
+    ];
+    for (const nodes of teams) {
+      const names = Object.keys(nodes);
+      const returns = names.slice(1).flatMap((n) => [pushback(n, "a"), pushback(n, names[1])]);
+      expect(at(nodes, ["/d", "/e", "/f"], returns)).toHaveLength(3);
+    }
+  });
+
   it("is beside in a column: right, then left", () => {
     const column = { a, b: { x: 0, y: 190 } };
     expect(at(column)).toEqual([{ x: 300, y: 0 }]);

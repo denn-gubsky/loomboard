@@ -159,6 +159,8 @@ export function bindingNodeId(b: Binding): string {
 export const BINDING_DROP = 170;
 /** A binding node at its widest and its usual height (styles.css). */
 export const BINDING_CLEARANCE = { x: 250, y: 100 };
+/** How far a binding steps aside looking for a free place, in steps. */
+const MAX_STEPS = 200;
 /** A state node as the placement reckons it, and the gap a binding beside one
  *  keeps, when no return runs there. */
 const STATE_BOX = { x: 220, y: 110 };
@@ -199,12 +201,17 @@ function bindingPlace(readers: readonly XY[], solid: readonly XY[], taken: reado
   /** Out past the loops in the way, one after another. */
   const past = (from: XY, out: (loop: Box) => Partial<XY>) => {
     let p = from;
-    for (let l; (l = loopAt(p)); ) p = { ...p, ...out(l) };
+    // Bounded, as `stepped` is: once past each loop is enough.
+    for (let l, n = 0; n <= lines.loops.length && (l = loopAt(p)); n++) p = { ...p, ...out(l) };
     return p;
   };
   const stepped = (from: XY, blocked: (p: XY) => boolean) => {
     let p = from;
-    while (blocked(p)) p = { x: p.x + BINDING_CLEARANCE.x, y: p.y };
+    // Bounded: positions come from a saved definition, and one too large for a
+    // step to change it would never come clear. Past the limit the place is
+    // taken as it is; a binding on top of something is better than a canvas
+    // that hangs for everyone who opens the team.
+    for (let n = 0; n < MAX_STEPS && blocked(p); n++) p = { x: p.x + BINDING_CLEARANCE.x, y: p.y };
     return p;
   };
 

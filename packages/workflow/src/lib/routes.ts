@@ -132,7 +132,13 @@ function spreadLoops(routes: readonly (Route | undefined)[]): (Route | undefined
         Math.abs(p.loop!.run - loop.run) < lane &&
         p.loop!.span[0] < loop.span[1] &&
         loop.span[0] < p.loop!.span[1];
-      while (placed.some(meets)) loop = { ...loop, offset: loop.offset + lane, run: loop.run + lane };
+      // Bounded: a loop moves at most one lane per loop already placed. A stored
+      // position too large for a lane to change it (positions come from a saved
+      // definition, which anyone who can save a team writes) would otherwise
+      // never stop meeting, and hang every canvas that opens the team.
+      for (let moved = 0; moved <= placed.length && placed.some(meets); moved++) {
+        loop = { ...loop, offset: loop.offset + lane, run: loop.run + lane };
+      }
       placed.push((out[i] = { ...r, loop }));
     });
   return out;
