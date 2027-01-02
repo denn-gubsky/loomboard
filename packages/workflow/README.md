@@ -198,6 +198,12 @@ Built against loomcycle 1.192. Saving needs 1.104 or later (a team's own definit
 
 ## Changes
 
+### 0.8.0
+
+- With a host's own chat (`renderRunChat`), every Chat control opens it: the button on a working member's card and the one in the runs list open the host's chat in the column beside the graph, on that run. The canvas's own text-only conversation is left for a host that gives none.
+- Stop now in that column's bar, beside stop at the end of the turn and let it go.
+- The chat column takes the width its splitter gives it.
+
 ### 0.7.0
 
 - A Layout menu that arranges a team's states as a line, a snake, top to bottom, a circle, a triangle or a rectangle. The positions are saved in the definition's `layout.nodes`, as before.
