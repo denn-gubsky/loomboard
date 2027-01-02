@@ -550,7 +550,12 @@ function WorkflowCanvasInner({
   // card over the canvas. Offered when the host can both read a run's
   // conversation and write to it.
   const [chatRunId, setChatRunId] = useState<string>();
-  const canChat = !!(dataLayer.watchRunChat && dataLayer.sendRunMessage);
+  const ownChat = !!(dataLayer.watchRunChat && dataLayer.sendRunMessage);
+  // A host with a chat of its own (`renderRunChat`) shows a member's whole
+  // conversation, tool calls included, in the column beside the graph: every
+  // "Chat" control opens that one, and the card is left for a host without.
+  const hostChat = !!renderRunChat && !readonly;
+  const canChat = hostChat || ownChat;
   // The members asked to stop and not parked yet, for every hold bar here.
   const [askedRuns, setAskedRuns] = useState<ReadonlySet<string>>(() => new Set());
   const holdAsked = useMemo<HoldAsked>(
@@ -575,6 +580,20 @@ function WorkflowCanvasInner({
     setFocusRun({ state, runId });
     setSelectedId(state);
   }, []);
+  const openChat = useCallback(
+    (runId: string) => {
+      const state = hostChat ? walk?.members.get(runId)?.state : undefined;
+      if (!state) {
+        if (ownChat) setChatRunId(runId);
+        return;
+      }
+      setFocusRun({ state, runId });
+      setSelectedId(state);
+      setSideTab("chat");
+      if (!sidePanel.open) sidePanel.toggle();
+    },
+    [hostChat, ownChat, walk, sidePanel.open, sidePanel.toggle],
+  );
   // What Start does, when the team begins with an Input node.
   const plan = useMemo(() => (model ? startPlan(model) : undefined), [model]);
   // The team's declared variables, offered in the Start dialog. Start runs the
@@ -729,7 +748,7 @@ function WorkflowCanvasInner({
                     ...n,
                     data: {
                       ...n.data,
-                      ...(row ? { member: { row, onHold: dataLayer.holdRun, onStop: dataLayer.stopRunTurn, ...(canChat ? { onChat: setChatRunId } : {}) } } : {}),
+                      ...(row ? { member: { row, onHold: dataLayer.holdRun, onStop: dataLayer.stopRunTurn, ...(canChat ? { onChat: openChat } : {}) } } : {}),
                       ...(p ? { progress: p, current: p === "active" } : {}),
                       // Which entry of its state the walk is on, beside "now".
                       ...(p === "active" && counts?.state === n.id && counts.iteration
@@ -763,7 +782,7 @@ function WorkflowCanvasInner({
             ...(showVariables ? toVariableFlowNodes(variableViews, selectedId, measured) : []),
           ]
         : [],
-    [model, findings, selectedId, measured, channelViews, bindingViews, variableViews, showVariables, variablesFrame, editable, agentViews, pulses, progress, runLines, decided, endedAt, result, plan, canRun, openStart, canArm, armed, live, busy, stops.saving, stops.toggle, counts, walk, readonly, dataLayer.holdRun, dataLayer.stopRunTurn, canChat],
+    [model, findings, selectedId, measured, channelViews, bindingViews, variableViews, showVariables, variablesFrame, editable, agentViews, pulses, progress, runLines, decided, endedAt, result, plan, canRun, openStart, canArm, armed, live, busy, stops.saving, stops.toggle, counts, walk, readonly, dataLayer.holdRun, dataLayer.stopRunTurn, canChat, openChat],
   );
   // Control edges and the DERIVED data edges, in one array because xyflow takes
   // one. Data edges come second so a control edge wins the z-order where they
@@ -1862,7 +1881,7 @@ function WorkflowCanvasInner({
             focusRun={focusRun}
             reviewRun={dataLayer.reviewRun}
             holdRun={dataLayer.holdRun}
-            chatRun={canChat ? setChatRunId : undefined}
+            stopRun={dataLayer.stopRunTurn}
             readHeldAnswer={dataLayer.readHeldAnswer}
           />
         ) : !readonly && (
@@ -1905,7 +1924,7 @@ function WorkflowCanvasInner({
                     focusRun={focusRun}
                     reviewRun={dataLayer.reviewRun}
                     holdRun={dataLayer.holdRun}
-                    chatRun={canChat ? setChatRunId : undefined}
+                    chatRun={canChat ? openChat : undefined}
                     readHeldAnswer={dataLayer.readHeldAnswer}
                     noRuns={selected.kind === "decision" ? <DecisionWalkNote visits={decisionsOf(decided, selected.id)} taken={decisionWent(selected.id)} /> : undefined}
                   />

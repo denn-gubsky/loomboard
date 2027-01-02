@@ -622,8 +622,12 @@ export interface WorkflowCanvasProps {
   theme?: "dark" | "light";
   className?: string;
   /** Run mode: the host's chat for one member run, shown on the right when a
-   *  state that ran is selected. The package has no chat of its own — a host
-   *  renders its transcript and composer. Without it, the Inspector shows. */
+   *  state that ran is selected, and opened by every "Chat" control: on a
+   *  working member's card and in the runs list. The column carries the
+   *  member's controls (stop at the end of the turn, stop now, let it go).
+   *  A host renders the transcript, tool calls included, and the composer.
+   *  Without it the Inspector shows, and "Chat" opens the canvas's own small
+   *  text-only conversation where the data layer can read and write one. */
   renderRunChat?: (run: RunChatTarget) => ReactNode;
   /** Show a document in the host's Documents view — offered on a result that
    *  is a chunk. Without it the chunk is shown with no link. */
