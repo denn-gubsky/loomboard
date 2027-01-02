@@ -219,6 +219,25 @@ describe("WorkflowCanvas: a working member on its node's card", () => {
     expect(await screen.findByRole("button", { name: "Close the conversation" })).toBeTruthy();
   });
 
+  it("opens the host's own chat beside the graph where the host has one, with the member's controls on it", async () => {
+    const holdRun = vi.fn(async () => undefined);
+    const stopRunTurn = vi.fn(async () => undefined);
+    // Without the canvas's own chat methods: the host's chat is enough.
+    const { emit } = await open({ holdRun, stopRunTurn }, { renderRunChat: (r) => <p>chat of {r.runId}</p> });
+    await start();
+    emit(walk(), finished("m1"), member("m2", "draft", { ts: at(9), startedAt: at(9) }));
+    fireEvent.click(await card().findByLabelText("Chat"));
+    // The run that works, not the state's earlier one, and no card over the canvas.
+    expect(await screen.findByText("chat of m2")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Close the conversation" })).toBeNull();
+    expect(screen.getByTestId("node-draft").className).toContain("is-selected");
+    const column = within(screen.getByRole("complementary", { name: /draft/ }));
+    fireEvent.click(column.getByRole("button", { name: "Stop after this turn" }));
+    await waitFor(() => expect(holdRun).toHaveBeenCalledWith("m2", true));
+    fireEvent.click(await column.findByRole("button", { name: "Stop now" }));
+    await waitFor(() => expect(stopRunTurn).toHaveBeenCalledWith("m2"));
+  });
+
   it("offers the conversation alone where the host cannot stop a member, and nothing where it can do neither", async () => {
     const { emit } = await open(chat);
     await start();

@@ -1492,6 +1492,15 @@
   border-left: 1px solid var(--lb-wf-border);
   background: var(--lb-wf-surface);
 }
+/* In the resizable column the chat takes the column's width, which the
+ * splitter sets: its own would leave a gap in a wider column and run off the
+ * screen in a narrower one. */
+.loomboard-workflow .lb-wf-side > .lb-wf-runchat {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  border-left: none;
+}
 .loomboard-workflow .lb-wf-runchat__head {
   display: flex;
   align-items: center;

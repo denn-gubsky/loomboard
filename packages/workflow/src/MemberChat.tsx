@@ -11,7 +11,8 @@ import { useWorkflowI18n } from "./i18n";
 //
 // Small on purpose. It shows text, tool names and notices, and sends text: no
 // attachments, no voice, no rendering of markup. A host with a chat of its
-// own gives that one to the canvas (`renderRunChat`) and may leave this out.
+// own gives that one to the canvas (`renderRunChat`): the canvas then opens
+// that one everywhere, and this card is never shown.
 //
 // What the agent wrote is model output, and what a tool returned is anybody's:
 // every line is rendered as text.
